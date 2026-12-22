@@ -32,10 +32,25 @@ public enum MusicRepeatMode: Int, CaseIterable {
 public final class MusicService: ObservableObject {
     public static let shared = MusicService()
     
-    @Published public private(set) var currentTrack: MusicTrack = .placeholder
+    @Published public private(set) var currentTrack: MusicTrack = .placeholder {
+        didSet {
+            // Diagnóstico: la misma canción regresando a 0 (al cambiar al escritorio de Spotify, 24 oct)
+            if oldValue.title == currentTrack.title, !currentTrack.title.isEmpty,
+               oldValue.playbackPosition - currentTrack.playbackPosition > 5 {
+                let caller = Thread.callStackSymbols.dropFirst(2).prefix(4)
+                    .compactMap { $0.split(separator: " ", omittingEmptySubsequences: true).dropFirst(3).first.map(String.init) }
+                    .joined(separator: " ← ")
+                DNDLogger.log("Música: el tiempo regresó \(Int(oldValue.playbackPosition)) → \(Int(currentTrack.playbackPosition)) s (\(currentTrack.appSource)) desde \(caller)")
+            }
+        }
+    }
     @Published public private(set) var hasActiveMusic: Bool = false
     
     private var progressTimer: Timer?
+    /// El tiempo se calcula desde un punto de referencia (posición y hora) en lugar de sumar +1 s por tic: si la app
+    /// se ocupa, el tic se retrasa y el contador se atrasaba para siempre
+    private var positionAnchor: (position: TimeInterval, at: Date) = (0, Date())
+    private var ticksSinceResync = 0
     private var pauseDebounceTimer: Timer?
     private var cachedTrackKey: String = ""
     private var cachedTrackArtwork: NSImage? = nil
@@ -297,9 +312,13 @@ public final class MusicService: ObservableObject {
         let title = userInfo["Name"] as? String ?? "Desconocido"
         let artist = userInfo["Artist"] as? String ?? "Desconocido"
         let album = userInfo["Album"] as? String ?? ""
-        let durationSec = userInfo["Duration"] as? Double ?? 180.0
+        // Spotify manda la duración en milisegundos (138411 = 2:18); antes se tomaba como segundos y una canción
+        // "duraba" 38 h, con la barra casi quieta
+        let rawDuration = (userInfo["Duration"] as? NSNumber)?.doubleValue ?? 180_000
+        let durationSec = rawDuration > 10_000 ? rawDuration / 1000 : rawDuration
         
-        let position = fetchCurrentPlaybackPosition(app: "Spotify")
+        // La posición viene en la misma notificación (segundos); si no, se pregunta
+        let position = (userInfo["Playback Position"] as? NSNumber)?.doubleValue ?? fetchCurrentPlaybackPosition(app: "Spotify")
         let trackKey = "SP_\(title)_\(artist)"
         var artwork: NSImage? = nil
         
@@ -487,6 +506,7 @@ public final class MusicService: ObservableObject {
     
     public func seek(to position: TimeInterval) {
         currentTrack.playbackPosition = position
+        positionAnchor = (position, Date())
         if currentTrack.appSource == "Apple Music" || currentTrack.appSource == "Music" {
             runAppleScript("tell application \"Music\" to set player position to \(Int(position))")
         } else if currentTrack.appSource == "Spotify" {
@@ -500,15 +520,48 @@ public final class MusicService: ObservableObject {
         updateProgressTimer(isPlaying: track.isPlaying)
     }
     
+    private func resyncPosition() {
+        let source = currentTrack.appSource
+        let app: String
+        if source == "Spotify" { app = "Spotify" }
+        else if source == "Apple Music" || source == "Music" { app = "Music" }
+        else { return }
+        let title = currentTrack.title
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            guard let self else { return }
+            let real = self.fetchCurrentPlaybackPosition(app: app)
+            DispatchQueue.main.async {
+                // 0 también es lo que se devuelve si falla la pregunta: no se toma si ya iba avanzada
+                guard self.currentTrack.title == title, self.currentTrack.isPlaying,
+                      real > 0 || self.currentTrack.playbackPosition < 3 else { return }
+                if abs(real - self.currentTrack.playbackPosition) > 1.5 {
+                    DNDLogger.log("Música: posición corregida \(Int(self.currentTrack.playbackPosition)) → \(Int(real)) s (\(app))")
+                    self.currentTrack.playbackPosition = real
+                }
+                self.positionAnchor = (real, Date())
+            }
+        }
+    }
+
     private func updateProgressTimer(isPlaying: Bool) {
         progressTimer?.invalidate()
         progressTimer = nil
         
+        positionAnchor = (currentTrack.playbackPosition, Date())
+        ticksSinceResync = 0
         if isPlaying {
             progressTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
                 guard let self = self else { return }
-                if self.currentTrack.playbackPosition < self.currentTrack.duration {
-                    self.currentTrack.playbackPosition += 1.0
+                let now = Date()
+                let position = min(self.currentTrack.duration, self.positionAnchor.position + now.timeIntervalSince(self.positionAnchor.at))
+                if abs(position - self.currentTrack.playbackPosition) >= 0.5 {
+                    self.currentTrack.playbackPosition = position
+                }
+                // Cada 10 s se pregunta a Spotify / Música dónde va de verdad (corrige lo que llegue atrasado)
+                self.ticksSinceResync += 1
+                if self.ticksSinceResync >= 10 {
+                    self.ticksSinceResync = 0
+                    self.resyncPosition()
                 }
             }
         }

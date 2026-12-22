@@ -7,10 +7,14 @@ public struct ActivityAlertConfiguration: Equatable {
     public var sound: Bool
     /// Cuánto se queda expandida (nil = el ajuste "Duración de las alertas")
     public var duration: TimeInterval?
+    /// Si estás usando la isla la alerta no se expande (para no interrumpir), pero esto hace que suene igual:
+    /// para lo que no puede esperar, como la puerta del refri abierta o la ropa lista
+    public var soundWhenBusy: Bool
 
-    public init(sound: Bool = false, duration: TimeInterval? = nil) {
+    public init(sound: Bool = false, duration: TimeInterval? = nil, soundWhenBusy: Bool = false) {
         self.sound = sound
         self.duration = duration
+        self.soundWhenBusy = soundWhenBusy
     }
 }
 

@@ -20,7 +20,17 @@ extension ActivityCenter {
             let userIsBusy = self.expandedActivity != nil || self.isFusing || app.isHovered
                 || app.mode == .expanded || app.mode == .shelf
             guard ActivityLifecycle.shouldAlert(enabled: app.liveActivityAlertsEnabled, isUrgent: isUrgent,
-                                                userIsBusy: userIsBusy, lastAlertAt: self.lastAlertAt[id], now: Date()) else { return }
+                                                userIsBusy: userIsBusy, lastAlertAt: self.lastAlertAt[id], now: Date()) else {
+                // Usando la isla: no se expande, pero lo importante suena (una vez cada 30 s como mucho)
+                let quietLongEnough = self.lastAlertAt[id].map { Date().timeIntervalSince($0) >= ActivityLifecycle.minimumAlertInterval } ?? true
+                if userIsBusy && configuration.soundWhenBusy && configuration.sound && app.liveActivityAlertsEnabled
+                    && app.liveActivityAlertSound && quietLongEnough {
+                    self.lastAlertAt[id] = Date()
+                    NSSound(named: "Tink")?.play()
+                    DNDLogger.log("ActivityCenter: alerta de '\(id)' sólo con sonido (estás usando la isla)")
+                }
+                return
+            }
             self.lastAlertAt[id] = Date()
             if configuration.sound && app.liveActivityAlertSound {
                 NSSound(named: "Tink")?.play()

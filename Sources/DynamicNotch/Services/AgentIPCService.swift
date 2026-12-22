@@ -572,6 +572,18 @@ public final class AgentIPCService {
             }
             sendHTTPResponse(connection: connection, statusCode: 200, statusText: "OK", jsonObject: info)
 
+        case ("POST", "/debug/whatsapp-open"):
+            let contact = (((try? JSONSerialization.jsonObject(with: bodyData)) as? [String: Any])?["contact"] as? String) ?? ""
+            DispatchQueue.global().async {
+                let result = WhatsAppWebObserverService.shared.debugOpenChat(contact)
+                self.sendHTTPResponse(connection: connection, statusCode: 200, statusText: "OK", jsonObject: result)
+            }
+
+        case ("POST", "/debug/whatsapp-probe"):
+            let json = ((try? JSONSerialization.jsonObject(with: bodyData)) as? [String: Any]) ?? [:]
+            let result = WhatsAppWebObserverService.shared.debugProbe(contact: json["contact"] as? String ?? "", method: json["method"] as? String)
+            sendHTTPResponse(connection: connection, statusCode: 200, statusText: "OK", jsonObject: result)
+
         case ("GET", "/debug/whatsapp"):
             let rows = WhatsAppWebObserverService.shared.debugRows()
             sendHTTPResponse(connection: connection, statusCode: 200, statusText: "OK", jsonObject: ["rows": rows])

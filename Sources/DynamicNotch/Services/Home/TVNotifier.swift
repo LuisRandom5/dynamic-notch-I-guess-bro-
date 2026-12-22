@@ -76,9 +76,48 @@ public final class TVNotifier: ObservableObject {
     }
 
     /// Manda un aviso a la tele (si está activado). Si no contesta, busca la tele por su nombre y lo reintenta una vez.
+    /// Con la pantalla apagada (PiPup acepta el aviso igual, pero nadie lo ve) se guarda y sale al prenderla.
     public func notify(_ notice: Notice) {
         guard isReady else { return }
-        Task { await send(notice, retry: true) }
+        Task {
+            if await TVRemote.shared.isScreenOn() == false {
+                hold(notice)
+                return
+            }
+            await send(notice, retry: true)
+        }
+    }
+
+    /// Avisos que esperan a que prendan la tele (el último de cada título), hasta 2 horas
+    private var waiting: [(notice: Notice, at: Date)] = []
+    private var waitTask: Task<Void, Never>?
+    static let waitLimit: TimeInterval = 2 * 60 * 60
+
+    private func hold(_ notice: Notice) {
+        waiting.removeAll { $0.notice.title == notice.title }
+        waiting.append((notice, Date()))
+        DNDLogger.log("Tele: apagada; \(notice.title) espera a que la prendan")
+        guard waitTask == nil else { return }
+        waitTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 30_000_000_000)
+                guard let self else { return }
+                self.waiting.removeAll { Date().timeIntervalSince($0.at) > Self.waitLimit }
+                if self.waiting.isEmpty { break }
+                if await TVRemote.shared.isScreenOn() == true {
+                    let due = self.waiting
+                    self.waiting = []
+                    DNDLogger.log("Tele: la prendieron; mostrando \(due.count) aviso(s) pendiente(s)")
+                    for item in due {
+                        // Sin reintento: si vuelve a fallar no se encola otra vez (no da vueltas para siempre)
+                        await self.send(item.notice, retry: false)
+                        try? await Task.sleep(nanoseconds: UInt64(item.notice.duration + 2) * 1_000_000_000)
+                    }
+                    break
+                }
+            }
+            self?.waitTask = nil
+        }
     }
 
     public func sendTest() {
@@ -115,6 +154,8 @@ public final class TVNotifier: ObservableObject {
                 return
             }
             lastResult = L("La tele no contestó: ¿está prendida y con PiPup instalado?")
+            // Apagada del todo (sin red): igual que con la pantalla apagada, el aviso espera a que la prendan
+            if retry { hold(notice) }
         }
     }
 

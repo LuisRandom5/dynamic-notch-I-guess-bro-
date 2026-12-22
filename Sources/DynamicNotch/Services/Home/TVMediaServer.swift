@@ -73,7 +73,10 @@ final class TVMediaServer: @unchecked Sendable {
             var body: Data?
             if parts.count >= 2, parts[0] == "GET", parts[1].hasPrefix("/tv/"), parts[1].hasSuffix(".gif") {
                 let id = String(parts[1].dropFirst("/tv/".count).dropLast(".gif".count))
-                if let file = self.files[id], file.expires > Date() { body = file.data }
+                if let file = self.files[id], file.expires > Date() {
+                    body = file.data
+                    DNDLogger.log("Tele: la tele descargó el aviso animado (\(file.data.count / 1024) KB)")
+                }
             }
             let head: String
             if let body {

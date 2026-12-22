@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 
 /// Avisos de la casa en la isla (los datos los trae HomeStore):
@@ -5,6 +6,8 @@ import SwiftUI
 /// - Al terminar: "La ropa está lista" (con sonido); si en 15 min nadie abrió la puerta, lo recuerda una vez.
 /// - Error de la lavadora, puerta del refri abierta, o el refri/congelador calientes por un rato.
 /// Cada alerta también sale en la tele si está activado (TVNotifier).
+/// Mientras la mini app Casa está abierta, las bolitas se reabsorben (Casa ya muestra lo mismo) y vuelven a brotar
+/// al cerrarla.
 @MainActor
 public final class HomeActivityProvider: ObservableObject {
     public static let shared = HomeActivityProvider()
@@ -48,7 +51,57 @@ public final class HomeActivityProvider: ObservableObject {
     /// HomeStore pregunta más seguido mientras hay algo que vigilar de cerca
     public var wantsFastPolling: Bool { finishedAt != nil }
 
-    private init() {}
+    /// Lo que se quitó de la isla mientras Casa está abierta, para regresarlo al cerrarla
+    private var hiddenWhileCasaOpen: [String: LiveActivity] = [:]
+    private var cancellables = Set<AnyCancellable>()
+
+    private init() {
+        AppState.shared.$activeMiniAppOverlay
+            .combineLatest(AppState.shared.$mode)
+            .map { overlay, mode in overlay == .home && mode == .expanded }
+            .removeDuplicates()
+            .dropFirst()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] isOpen in self?.casaVisibilityChanged(isOpen) }
+            .store(in: &cancellables)
+    }
+
+    private var isCasaOpen: Bool {
+        AppState.shared.activeMiniAppOverlay == .home && AppState.shared.mode == .expanded
+    }
+
+    private func casaVisibilityChanged(_ isOpen: Bool) {
+        let center = ActivityCenter.shared
+        if isOpen {
+            for id in [Self.washerActivityId, Self.fridgeActivityId] {
+                guard let activity = center.activeActivities.first(where: { $0.id == id }) else { continue }
+                hiddenWhileCasaOpen[id] = activity
+                center.end(id: id, dismissAfter: 0)
+            }
+        } else {
+            let hidden = hiddenWhileCasaOpen
+            hiddenWhileCasaOpen = [:]
+            for activity in hidden.values { center.publish(activity) }
+        }
+    }
+
+    /// Publica en la isla, salvo con Casa abierta: ahí se guarda para cuando la cierren (y una alerta sólo suena)
+    private func present(_ activity: LiveActivity) {
+        guard isCasaOpen else {
+            hiddenWhileCasaOpen[activity.id] = nil
+            ActivityCenter.shared.publish(activity)
+            return
+        }
+        if activity.alert?.sound == true, AppState.shared.liveActivityAlertSound {
+            NSSound(named: "Tink")?.play()
+        }
+        var quiet = activity
+        quiet.alert = nil
+        hiddenWhileCasaOpen[activity.id] = quiet
+        if ActivityCenter.shared.activeActivities.contains(where: { $0.id == activity.id }) {
+            ActivityCenter.shared.end(id: activity.id, dismissAfter: 0)
+        }
+    }
 
     func update(previous: HomeSnapshot, current: HomeSnapshot) {
         // Mientras se prueba un aviso simulado, los datos reales esperan (si no, lo taparían a los 30 s)
@@ -174,12 +227,12 @@ public final class HomeActivityProvider: ObservableObject {
         // Sin noticias en 6 min (tres consultas perdidas): se atenúa
         activity.staleDate = Date().addingTimeInterval(6 * 60)
         if alert {
-            activity.alert = ActivityAlertConfiguration(sound: true)
+            activity.alert = ActivityAlertConfiguration(sound: true, soundWhenBusy: true)
             TVNotifier.shared.notify(.init(title: washer.name + ": " + headline,
                                            message: L("Revisa la pantalla de la lavadora"),
                                            symbol: "exclamationmark.triangle.fill", tint: DesignTokens.red))
         }
-        ActivityCenter.shared.publish(activity)
+        present(activity)
     }
 
     private func publishFinished(_ washer: WasherStatus, alert: Bool, reminder: Bool = false) {
@@ -234,14 +287,17 @@ public final class HomeActivityProvider: ObservableObject {
         // Bolita verde hasta que abran la puerta; la alerta la expande un momento
         activity.prefersBubble = true
         if alert {
-            activity.alert = ActivityAlertConfiguration(sound: true)
-            TVNotifier.shared.notify(.init(title: title, message: subtitle, symbol: "washer.fill", tint: DesignTokens.green))
+            activity.alert = ActivityAlertConfiguration(sound: true, soundWhenBusy: true)
+            // 30 s: es el aviso que más importa ver
+            TVNotifier.shared.notify(.init(title: title, message: subtitle, symbol: "washer.fill", tint: DesignTokens.green,
+                                           duration: 30))
         }
-        ActivityCenter.shared.publish(activity)
+        present(activity)
     }
 
     private func endWasher() {
         finishedAt = nil
+        hiddenWhileCasaOpen[Self.washerActivityId] = nil
         guard ActivityCenter.shared.activeActivities.contains(where: { $0.id == Self.washerActivityId }) else { return }
         ActivityCenter.shared.end(id: Self.washerActivityId, dismissAfter: 0)
     }
@@ -347,16 +403,17 @@ public final class HomeActivityProvider: ObservableObject {
         )
         activity.prefersBubble = true
         if alert {
-            activity.alert = ActivityAlertConfiguration(sound: true)
+            activity.alert = ActivityAlertConfiguration(sound: true, soundWhenBusy: true)
             let isWarm = symbol == "thermometer.high"
             TVNotifier.shared.notify(.init(title: title,
                                            message: isWarm ? subtitle : L("Ciérrala para que no se pierda el frío"),
                                            symbol: isWarm ? "thermometer.high" : "refrigerator.fill", tint: tint))
         }
-        ActivityCenter.shared.publish(activity)
+        present(activity)
     }
 
     private func endFridge() {
+        hiddenWhileCasaOpen[Self.fridgeActivityId] = nil
         guard fridgeShowing else { return }
         fridgeShowing = false
         ActivityCenter.shared.end(id: Self.fridgeActivityId, dismissAfter: 0)

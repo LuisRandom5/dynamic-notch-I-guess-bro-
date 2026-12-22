@@ -47,6 +47,27 @@ import Testing
         #expect(WasherStatus(name: "", model: "", isOnline: true, status: status).timeline.last == .dry)
     }
 
+    @Test func washerControlsAndStates() {
+        let standby = WasherStatus(name: "", model: "", isOnline: true, status: [
+            "machine_status": "1", "Current_program_phase": "0", "Selected_program_ID": "7", "temperature": "4",
+            "Spin_speed_rpm": "10", "dry_time": "0", "Extra_Rinse": "1", "washing_machine_type_max_speed": "12",
+        ])
+        #expect(standby.canStart && !standby.canPause && !standby.canResume)
+        #expect(standby.programId == 7 && standby.temperatureCode == 4 && standby.spinCode == 10)
+        #expect(standby.extraRinse && !standby.steam && standby.hasDryer)
+        #expect(standby.spins == [6, 8, 10, 12])
+        let running = WasherStatus(name: "", model: "", isOnline: true, status: Self.washingStatus)
+        #expect(running.canPause && !running.canStart)
+        var paused = Self.washingStatus
+        paused["machine_status"] = "3"
+        #expect(WasherStatus(name: "", model: "", isOnline: true, status: paused).canResume)
+        #expect(!WasherStatus(name: "", model: "", isOnline: false, status: [:]).canStart)
+        #expect(WasherControl.program(22).statusKey == "Selected_program_ID" && WasherControl.program(22).statusValue == "22")
+        #expect(WasherControl.childLock(true).statusValue == "1")
+        #expect(WasherStatus.dryLabel(2) == "Para guardar" && WasherStatus.dryLabel(90) == "90 min")
+        #expect(WasherStatus.programs.allSatisfy { WasherStatus.programName($0) != nil })
+    }
+
     @Test func fridgeTemperaturesSkipMissingSensors() {
         let fridge = FridgeStatus(name: "Refri", model: "BCD-668WP1NWF1R1/HC1(H)", isOnline: true, status: [
             "refrigerator_temperature": "4", "refrigerator_real_temperature": "8",

@@ -89,6 +89,27 @@ public struct WasherStatus: Equatable {
     public var errorCode: Int
     /// Programa con secado (para saber si la línea de fases termina en "Secar")
     public var includesDrying: Bool
+    /// Para mandarle comandos
+    public var puid: String
+    /// Lo elegido para el siguiente ciclo (o el que corre): códigos de ConnectLife
+    public var programId: Int?
+    public var temperatureCode: Int?
+    public var spinCode: Int?
+    public var dryCode: Int?
+    public var steam: Bool
+    public var prewash: Bool
+    public var extraRinse: Bool
+    public var isMuted: Bool
+    public var childLock: Bool
+    /// Es lavasecadora (reporta el tiempo de secado)
+    public var hasDryer: Bool
+    /// Centrifugado máximo del modelo (14 = 1400 rpm)
+    public var maxSpinCode: Int
+
+    /// Prendida y esperando: se le puede elegir programa e iniciar a distancia
+    public var canStart: Bool { isOnline && !hasError && (machine == .standby || (machine == .off && phase == .none)) && !isCycleActive }
+    public var canPause: Bool { isOnline && machine == .running && phase != .finished }
+    public var canResume: Bool { isOnline && machine == .paused }
 
     /// Está a la mitad de un ciclo (incluye la pausa y el inicio diferido)
     public var isCycleActive: Bool {
@@ -126,7 +147,8 @@ public struct WasherStatus: Equatable {
         return steps
     }
 
-    public init(name: String, model: String, isOnline: Bool, status: [String: String]) {
+    public init(puid: String = "", name: String, model: String, isOnline: Bool, status: [String: String]) {
+        self.puid = puid
         self.name = name.isEmpty ? L("Lavadora") : name
         self.model = model
         self.isOnline = isOnline
@@ -152,6 +174,33 @@ public struct WasherStatus: Equatable {
         let dryTime = int("dry_time") ?? 0
         let programId = int("Selected_program_ID") ?? 0
         includesDrying = dryTime > 0 || [1, 2, 22].contains(programId) || (int("DryingSwitch") ?? 0) != 0
+        self.programId = int("Selected_program_ID").flatMap { $0 > 0 ? $0 : nil }
+        temperatureCode = int("temperature")
+        spinCode = int("Spin_speed_rpm").flatMap { $0 > 0 ? $0 : nil }
+        dryCode = int("dry_time")
+        steam = int("Steam") == 1
+        prewash = int("Prewash") == 1
+        extraRinse = int("Extra_Rinse") == 1
+        isMuted = int("mute") == 1
+        childLock = int("Child_lock") == 1
+        hasDryer = status["dry_time"] != nil
+        maxSpinCode = int("washing_machine_type_max_speed").flatMap { $0 > 0 ? $0 : nil } ?? 14
+    }
+
+    /// Programas de la WDSE1214 (connectlife-ha, 025-1wj120514v0t.yaml), en el orden de la perilla
+    public static let programs: [Int] = [7, 8, 12, 11, 41, 45, 44, 18, 16, 21, 10, 55, 5, 4, 20, 14, 6, 1, 2, 22]
+    public static let temperatures: [Int] = [0, 2, 3, 4, 6, 9]
+    public var spins: [Int] { [6, 8, 10, 12, 14].filter { $0 <= maxSpinCode } }
+    public static let dryOptions: [Int] = [0, 1, 2, 3, 30, 60, 90, 120, 180, 240]
+
+    public static func dryLabel(_ code: Int) -> String {
+        switch code {
+        case 0: return L("Sin secado")
+        case 1: return L("Para planchar")
+        case 2: return L("Para guardar")
+        case 3: return L("Extra seco")
+        default: return "\(code) min"
+        }
     }
 
     static func programName(_ id: Int) -> String? {
@@ -267,6 +316,59 @@ public struct FridgeStatus: Equatable {
     }
 }
 
+/// Lo que se puede cambiar de la lavadora. A diferencia del refri, se escribe la propiedad por su nombre
+/// (connectlife-ha, data_dictionaries/025.yaml); `Actions`: 1 detener, 2 iniciar o reanudar, 3 pausar.
+public enum WasherControl: Equatable {
+    case program(Int)
+    case temperature(Int)
+    case spin(Int)
+    case dry(Int)
+    case steam(Bool)
+    case prewash(Bool)
+    case extraRinse(Bool)
+    case mute(Bool)
+    case childLock(Bool)
+
+    public var statusKey: String {
+        switch self {
+        case .program: return "Selected_program_ID"
+        case .temperature: return "temperature"
+        case .spin: return "Spin_speed_rpm"
+        case .dry: return "dry_time"
+        case .steam: return "Steam"
+        case .prewash: return "Prewash"
+        case .extraRinse: return "Extra_Rinse"
+        case .mute: return "mute"
+        case .childLock: return "Child_lock"
+        }
+    }
+
+    public var statusValue: String {
+        switch self {
+        case .program(let v), .temperature(let v), .spin(let v), .dry(let v): return "\(v)"
+        case .steam(let on), .prewash(let on), .extraRinse(let on), .mute(let on), .childLock(let on): return on ? "1" : "0"
+        }
+    }
+
+    public var title: String {
+        switch self {
+        case .program: return L("Programa")
+        case .temperature: return L("Temperatura")
+        case .spin: return L("Centrifugado")
+        case .dry: return L("Secado")
+        case .steam: return L("Vapor")
+        case .prewash: return L("Prelavado")
+        case .extraRinse: return L("Extra enjuague")
+        case .mute: return L("Silencio")
+        case .childLock: return L("Bloqueo para niños")
+        }
+    }
+}
+
+public enum WasherAction: Int {
+    case stop = 1, start = 2, pause = 3
+}
+
 /// Lo que se puede cambiar del refri: el comando que se manda y la propiedad que cambia en su estado
 public enum FridgeControl: Equatable {
     case fridgeTemperature(Int)
@@ -328,7 +430,7 @@ public struct HomeSnapshot: Equatable {
         for appliance in appliances {
             switch HomeApplianceKind(typeCode: appliance.typeCode) {
             case .washer:
-                washers.append(WasherStatus(name: appliance.nickname, model: appliance.featureName,
+                washers.append(WasherStatus(puid: appliance.puid, name: appliance.nickname, model: appliance.featureName,
                                             isOnline: appliance.isOnline, status: appliance.status))
             case .fridge:
                 fridges.append(FridgeStatus(puid: appliance.puid, name: appliance.nickname, model: appliance.featureName,

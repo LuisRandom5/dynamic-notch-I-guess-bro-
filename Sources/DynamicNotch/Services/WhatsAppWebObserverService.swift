@@ -626,6 +626,108 @@ public final class WhatsAppWebObserverService: ObservableObject {
     }
     
     /// Diagnóstico (GET /debug/whatsapp): texto crudo y lectura de las primeras filas de chats
+    /// Textos fuera de la lista de chats, en orden (el primero suele ser el nombre de la conversación abierta)
+    private func conversationHeaderStrings(in win: AXUIElement, table: AXUIElement) -> [String] {
+        var out: [String] = []
+        func walk(_ e: AXUIElement, depth: Int) {
+            guard depth < 22, out.count < 60, !CFEqual(e, table) else { return }
+            var role: CFTypeRef?; AXUIElementCopyAttributeValue(e, kAXRoleAttribute as CFString, &role)
+            if (role as? String) == "AXHeading" || (role as? String) == "AXStaticText" || (role as? String) == "AXButton" {
+                for attr in [kAXValueAttribute, kAXTitleAttribute, kAXDescriptionAttribute] {
+                    var v: CFTypeRef?
+                    if AXUIElementCopyAttributeValue(e, attr as CFString, &v) == .success, let t = v as? String,
+                       !t.trimmingCharacters(in: .whitespaces).isEmpty {
+                        out.append("\(role as? String ?? ""):\(t)")
+                        break
+                    }
+                }
+            }
+            var kids: CFTypeRef?
+            if AXUIElementCopyAttributeValue(e, kAXChildrenAttribute as CFString, &kids) == .success {
+                for k in kids as? [AnyObject] ?? [] { walk(k as! AXUIElement, depth: depth + 1) }
+            }
+        }
+        walk(win, depth: 0)
+        return out
+    }
+
+    /// Diagnóstico: abre un chat como lo haría una respuesta (sin escribir nada) y regresa a la app anterior
+    public func debugOpenChat(_ contact: String) -> [String: Any] {
+        let previous = NSWorkspace.shared.frontmostApplication
+        activateWhatsAppWebSync()
+        waitForWhatsAppInFront()
+        let window = selectChatViaAX(recipient: contact)
+        let open = window.flatMap { openConversationName(in: $0) } ?? "(no se confirmó)"
+        if let previous, previous.bundleIdentifier != "com.apple.Safari" { previous.activate() }
+        return ["opened": window != nil, "openChat": open]
+    }
+
+    /// Diagnóstico (/debug/whatsapp-probe): qué acciones tiene la fila de un chat y si se puede seleccionar
+    public func debugProbe(contact: String, method: String?) -> [String: Any] {
+        guard let app = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.Safari").first else { return ["error": "sin Safari"] }
+        let appRef = AXUIElementCreateApplication(app.processIdentifier)
+        var winRef: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(appRef, kAXMainWindowAttribute as CFString, &winRef) == .success,
+              let win = winRef as! AXUIElement?, let table = findAXChatTable(win) else { return ["error": "sin lista"] }
+        var rowsRef: CFTypeRef?
+        AXUIElementCopyAttributeValue(table, kAXRowsAttribute as CFString, &rowsRef)
+        let rows = (rowsRef as? [AnyObject] ?? []).map { $0 as! AXUIElement }
+        func selectedName() -> String {
+            var sel: CFTypeRef?
+            if AXUIElementCopyAttributeValue(table, kAXSelectedRowsAttribute as CFString, &sel) == .success,
+               let first = (sel as? [AnyObject])?.first { return parseChatRow(first as! AXUIElement)?.contact ?? "?" }
+            return "(sin AXSelectedRows)"
+        }
+        func describe(_ e: AXUIElement, depth: Int) -> [String] {
+            guard depth < 4 else { return [] }
+            var role: CFTypeRef?; AXUIElementCopyAttributeValue(e, kAXRoleAttribute as CFString, &role)
+            var actions: CFArray?; AXUIElementCopyActionNames(e, &actions)
+            var settable: DarwinBoolean = false
+            AXUIElementIsAttributeSettable(e, kAXSelectedAttribute as CFString, &settable)
+            var focusable: DarwinBoolean = false
+            AXUIElementIsAttributeSettable(e, kAXFocusedAttribute as CFString, &focusable)
+            var line = [String(repeating: "  ", count: depth) + "\(role as? String ?? "?") actions=\((actions as? [String]) ?? []) selSettable=\(settable.boolValue) focusSettable=\(focusable.boolValue)"]
+            var kids: CFTypeRef?
+            if AXUIElementCopyAttributeValue(e, kAXChildrenAttribute as CFString, &kids) == .success {
+                for k in (kids as? [AnyObject] ?? []).prefix(4) { line += describe(k as! AXUIElement, depth: depth + 1) }
+            }
+            return line
+        }
+        guard let row = rows.first(where: { parseChatRow($0).map { Self.chatNamesMatch($0.contact, contact) } ?? false }) else {
+            return ["error": "no está en la lista", "selected": selectedName()]
+        }
+        var out: [String: Any] = ["selectedBefore": selectedName(), "tree": describe(row, depth: 0)]
+        func frame(_ e: AXUIElement) -> String {
+            var p: CFTypeRef?, z: CFTypeRef?
+            var o = CGPoint.zero, sz = CGSize.zero
+            if AXUIElementCopyAttributeValue(e, kAXPositionAttribute as CFString, &p) == .success { AXValueGetValue(p as! AXValue, .cgPoint, &o) }
+            if AXUIElementCopyAttributeValue(e, kAXSizeAttribute as CFString, &z) == .success { AXValueGetValue(z as! AXValue, .cgSize, &sz) }
+            return "\(Int(o.x)),\(Int(o.y)) \(Int(sz.width))x\(Int(sz.height))"
+        }
+        out["rowFrames"] = rows.prefix(10).map { (parseChatRow($0)?.contact ?? "?").prefix(18) + " @ " + frame($0) }
+        out["windowFrame"] = frame(win)
+        out["tableFrame"] = frame(table)
+        switch method {
+        case "selected":
+            out["result"] = AXUIElementSetAttributeValue(row, kAXSelectedAttribute as CFString, kCFBooleanTrue).rawValue
+        case "selectedRows":
+            out["result"] = AXUIElementSetAttributeValue(table, kAXSelectedRowsAttribute as CFString, [row] as CFArray).rawValue
+        case "press":
+            out["result"] = clickAXElement(row)
+        case "focus":
+            var kids: CFTypeRef?
+            AXUIElementCopyAttributeValue(row, kAXChildrenAttribute as CFString, &kids)
+            if let cell = (kids as? [AnyObject])?.first {
+                out["result"] = AXUIElementSetAttributeValue(cell as! AXUIElement, kAXFocusedAttribute as CFString, kCFBooleanTrue).rawValue
+            }
+        default: break
+        }
+        if method != nil { Thread.sleep(forTimeInterval: 0.5); out["selectedAfter"] = selectedName() }
+        out["conversationStrings"] = conversationHeaderStrings(in: win, table: table).prefix(12).map { $0 }
+        out["openChat"] = openConversationName(in: win) ?? "(no encontrado)"
+        return out
+    }
+
     public func debugRows() -> [[String: Any]] {
         var out: [[String: Any]] = []
         let browsers = ["com.apple.Safari", "com.google.Chrome", "company.thebrowser.Browser", "com.brave.Browser",
@@ -1345,8 +1447,9 @@ public final class WhatsAppWebObserverService: ObservableObject {
                   let table = findAXChatTable(win) else { continue }
             sawChatList = true
 
-            // 1. Abrir el chat de quien escribió (si no está en la lista, no se escribe en ningún otro)
-            guard selectChat(recipient, in: table) else { continue }
+            // 1. Sin traer el navegador al frente sólo se puede escribir si su chat ya es el abierto: las filas de
+            //    WhatsApp Web no tienen acción de clic por accesibilidad (ni "seleccionar" ni "enfocar" abren el chat)
+            guard let open = openConversationName(in: win), Self.chatNamesMatch(open, recipient) else { continue }
 
             // 2. Buscar el área de texto y escribir
             guard let textArea = findAXTextArea(win) else { continue }
@@ -1358,32 +1461,99 @@ public final class WhatsAppWebObserverService: ObservableObject {
                 return .sent
             }
         }
-        // Se vio la lista de chats pero en ninguna estaba (o no se pudo abrir) el de quien escribió
-        return sawChatList ? .wrongChat : .unavailable
+        // Su chat no era el abierto: se intenta después abriéndolo con un clic real (ver activatePasteAndRestore)
+        _ = sawChatList
+        return .unavailable
     }
 
-    /// Selecciona la fila del chat y confirma que quedó seleccionada (si la tabla lo dice)
-    private func selectChat(_ recipient: String, in table: AXUIElement) -> Bool {
+    /// Espera (hasta 1.5 s) a que el navegador con WhatsApp quede al frente, y un instante más para que se dibuje
+    private func waitForWhatsAppInFront() {
+        let browsers: Set<String> = ["com.apple.Safari", "com.google.Chrome", "company.thebrowser.Browser", "com.brave.Browser",
+                                     "com.microsoft.edgemac", "net.whatsapp.WhatsApp"]
+        for _ in 0..<15 {
+            if let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier, browsers.contains(front) { break }
+            Thread.sleep(forTimeInterval: 0.1)
+        }
+        Thread.sleep(forTimeInterval: 0.2)
+    }
+
+    /// Abre el chat con un clic real sobre su fila (el navegador ya debe estar al frente) y confirma con el
+    /// encabezado de la conversación que quedó abierto el de quien escribió
+    private func selectChat(_ recipient: String, in table: AXUIElement, window: AXUIElement) -> Bool {
+        if let open = openConversationName(in: window), Self.chatNamesMatch(open, recipient) { return true }
         var rowsRef: CFTypeRef?
         guard AXUIElementCopyAttributeValue(table, kAXRowsAttribute as CFString, &rowsRef) == .success,
               let rows = rowsRef as? [AnyObject] else { return false }
-        guard let row = rows.prefix(40).map({ $0 as! AXUIElement }).first(where: { row in
+        let candidates = rows.prefix(40).map { $0 as! AXUIElement }
+        guard let index = candidates.firstIndex(where: { row in
             parseChatRow(row).map { Self.chatNamesMatch($0.contact, recipient) } ?? false
         }) else { return false }
-        clickAXElement(row)
-        Thread.sleep(forTimeInterval: 0.25)
-        var selectedRef: CFTypeRef?
-        if AXUIElementCopyAttributeValue(table, kAXSelectedRowsAttribute as CFString, &selectedRef) == .success,
-           let selected = selectedRef as? [AnyObject], let first = selected.first {
-            return parseChatRow(first as! AXUIElement).map { Self.chatNamesMatch($0.contact, recipient) } ?? false
+        let row = candidates[index]
+        AXUIElementPerformAction(row, "AXScrollToVisible" as CFString)
+        Thread.sleep(forTimeInterval: 0.08)
+        func frame(_ e: AXUIElement) -> CGRect? {
+            var posRef: CFTypeRef?, sizeRef: CFTypeRef?
+            var origin = CGPoint.zero, size = CGSize.zero
+            guard AXUIElementCopyAttributeValue(e, kAXPositionAttribute as CFString, &posRef) == .success,
+                  AXUIElementCopyAttributeValue(e, kAXSizeAttribute as CFString, &sizeRef) == .success,
+                  AXValueGetValue(posRef as! AXValue, .cgPoint, &origin),
+                  AXValueGetValue(sizeRef as! AXValue, .cgSize, &size) else { return nil }
+            return CGRect(origin: origin, size: size)
         }
-        var isSelected: CFTypeRef?
-        if AXUIElementCopyAttributeValue(row, kAXSelectedAttribute as CFString, &isSelected) == .success,
-           let value = isSelected as? Bool {
-            return value
+        guard let rowFrame = frame(row), rowFrame.width > 20 else { return false }
+        // WebKit da a cada fila un alto que se acumula desde la primera (77, 148, 224…): el alto real es la
+        // distancia a la fila siguiente (o a la anterior, si es la última)
+        var rowHeight: CGFloat = 72
+        if index + 1 < candidates.count, let next = frame(candidates[index + 1]), next.minY > rowFrame.minY {
+            rowHeight = next.minY - rowFrame.minY
+        } else if index > 0, let previous = frame(candidates[index - 1]), rowFrame.minY > previous.minY {
+            rowHeight = rowFrame.minY - previous.minY
         }
-        // La tabla no dice qué fila está seleccionada: se confía en el clic sobre la fila correcta
-        return true
+        rowHeight = min(rowHeight, rowFrame.height)
+        // A la derecha del avatar (el avatar abre el estado del contacto)
+        let target = CGPoint(x: rowFrame.minX + rowFrame.width * 0.62, y: rowFrame.minY + rowHeight / 2)
+        let previousMouse = CGEvent(source: nil)?.location
+        defer { if let previousMouse { CGWarpMouseCursorPosition(previousMouse) } }
+        for _ in 0..<2 {
+            for type in [CGEventType.leftMouseDown, .leftMouseUp] {
+                CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: target, mouseButton: .left)?.post(tap: .cghidEventTap)
+                usleep(30_000)
+            }
+            // Esperar a que WhatsApp cambie de conversación y confirmar
+            for _ in 0..<10 {
+                Thread.sleep(forTimeInterval: 0.08)
+                if let open = openConversationName(in: window), Self.chatNamesMatch(open, recipient) { return true }
+            }
+        }
+        return false
+    }
+
+    /// Nombre de la conversación abierta: el botón del encabezado que sigue a la foto de perfil
+    /// ("Información del perfil" / "Profile details"). nil si no se encuentra.
+    func openConversationName(in win: AXUIElement) -> String? {
+        var buttons: [String] = []
+        func walk(_ e: AXUIElement, depth: Int) {
+            guard depth < 24, buttons.count < 400 else { return }
+            var role: CFTypeRef?
+            AXUIElementCopyAttributeValue(e, kAXRoleAttribute as CFString, &role)
+            let roleName = role as? String
+            if roleName == "AXTable" { return } // la lista de chats no cuenta
+            if roleName == "AXButton" {
+                var title: CFTypeRef?, desc: CFTypeRef?
+                AXUIElementCopyAttributeValue(e, kAXTitleAttribute as CFString, &title)
+                AXUIElementCopyAttributeValue(e, kAXDescriptionAttribute as CFString, &desc)
+                buttons.append((title as? String).flatMap { $0.isEmpty ? nil : $0 } ?? (desc as? String ?? ""))
+            }
+            var kids: CFTypeRef?
+            if AXUIElementCopyAttributeValue(e, kAXChildrenAttribute as CFString, &kids) == .success {
+                for k in kids as? [AnyObject] ?? [] { walk(k as! AXUIElement, depth: depth + 1) }
+            }
+        }
+        walk(win, depth: 0)
+        let markers = ["información del perfil", "detalles del perfil", "profile details", "contact info", "info. del contacto"]
+        guard let index = buttons.firstIndex(where: { markers.contains($0.lowercased()) }), index + 1 < buttons.count else { return nil }
+        let name = buttons[index + 1].components(separatedBy: .newlines).first ?? ""
+        return name.isEmpty ? nil : name
     }
 
     private func findAXTextArea(_ elem: AXUIElement, depth: Int = 0) -> AXUIElement? {
@@ -1529,12 +1699,17 @@ public final class WhatsAppWebObserverService: ObservableObject {
         pasteboard.setString(message, forType: .string)
         
         activateWhatsAppWebSync()
-        Thread.sleep(forTimeInterval: 0.12)
+        // El clic de abajo tiene que caer en la ventana de WhatsApp ya al frente (si estaba en otro escritorio tarda)
+        waitForWhatsAppInFront()
         
         // Sin confirmar el chat de quien escribió no se pega nada (el texto queda copiado para pegarlo a mano)
-        guard selectChatViaAX(recipient: recipient) else {
+        guard let window = selectChatViaAX(recipient: recipient) else {
             keepReplyForManualSend(message: message, recipient: recipient)
             return
+        }
+        // Tras el clic el foco queda en la lista: llevarlo al cuadro de texto antes de pegar
+        if let textArea = findAXTextArea(window) {
+            AXUIElementSetAttributeValue(textArea, kAXFocusedAttribute as CFString, kCFBooleanTrue)
         }
         Thread.sleep(forTimeInterval: 0.10)
         
@@ -1567,7 +1742,8 @@ public final class WhatsAppWebObserverService: ObservableObject {
         }
     }
     
-    private func selectChatViaAX(recipient: String) -> Bool {
+    /// Abre el chat de quien escribió y devuelve la ventana donde quedó abierto (nil si no se pudo confirmar)
+    private func selectChatViaAX(recipient: String) -> AXUIElement? {
         let runningApps = NSWorkspace.shared.runningApplications
         for app in runningApps where app.bundleIdentifier == "com.apple.Safari" ||
                                      app.bundleIdentifier == "com.google.Chrome" ||
@@ -1578,11 +1754,11 @@ public final class WhatsAppWebObserverService: ObservableObject {
             if AXUIElementCopyAttributeValue(appRef, kAXMainWindowAttribute as CFString, &winRef) == .success,
                let win = winRef as! AXUIElement?,
                let table = findAXChatTable(win),
-               selectChat(recipient, in: table) {
-                return true
+               selectChat(recipient, in: table, window: win) {
+                return win
             }
         }
-        return false
+        return nil
     }
 
     @discardableResult

@@ -67,8 +67,14 @@ func emitNowPlaying() {
                 let artist = dict["kMRMediaRemoteNowPlayingInfoArtist"] as? String ?? ""
                 let album = dict["kMRMediaRemoteNowPlayingInfoAlbum"] as? String ?? ""
                 let rawDuration = (dict["kMRMediaRemoteNowPlayingInfoDuration"] as? NSNumber)?.doubleValue ?? 0.0
-                let elapsed = (dict["kMRMediaRemoteNowPlayingInfoElapsedTime"] as? NSNumber)?.doubleValue ?? 0.0
+                let measuredElapsed = (dict["kMRMediaRemoteNowPlayingInfoElapsedTime"] as? NSNumber)?.doubleValue ?? 0.0
                 let rate = (dict["kMRMediaRemoteNowPlayingInfoPlaybackRate"] as? NSNumber)?.doubleValue ?? 0.0
+                // ElapsedTime es lo que se midió en Timestamp (al dar play, pausa o adelantar), no lo de ahora: si está
+                // sonando se le suma lo que pasó desde entonces. Antes cada envío regresaba la barra a ese momento.
+                var elapsed = measuredElapsed
+                if rate > 0, let measuredAt = dict["kMRMediaRemoteNowPlayingInfoTimestamp"] as? Date {
+                    elapsed += max(0, Date().timeIntervalSince(measuredAt)) * rate
+                }
                 let isPlaying = isAppPlaying || rate > 0.0
                 
                 // Si título y artista están vacíos
@@ -202,7 +208,8 @@ func emitNowPlaying() {
                 else if b.contains("brave") || name.contains("brave") { source = "Brave" }
                 else if !name.isEmpty { source = appName! }
                 
-                let checkKey = "\(title)_\(artist)_\(isPlaying)_\(Int(elapsed))_\(Int(resolvedDuration))_\(hasArtwork)_\(!artworkBase64ToSend.isEmpty)"
+                // Con lo medido (no lo calculado): si no, cambiaría cada segundo y se mandaría en cada consulta
+                let checkKey = "\(title)_\(artist)_\(isPlaying)_\(Int(measuredElapsed))_\(Int(resolvedDuration))_\(hasArtwork)_\(!artworkBase64ToSend.isEmpty)"
                 if checkKey != lastPayloadString {
                     lastPayloadString = checkKey
                     let payload: [String: Any] = [

@@ -43,6 +43,12 @@ public struct HomeMiniAppView: View {
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
+            } else if store.showsWasherControls, let washer = store.washer {
+                WasherControlsCard(washer: washer, pendingKeys: store.pendingKeys, message: store.controlMessage,
+                                   actionInFlight: store.actionInFlight) {
+                    withAnimation(.spring(response: 0.34, dampingFraction: 0.86)) { store.showsWasherControls = false }
+                }
+                .transition(.opacity.combined(with: .scale(scale: 0.97)))
             } else if store.showsFridgeControls, let fridge = store.fridge {
                 FridgeControlsCard(fridge: fridge, pendingKeys: store.pendingKeys, message: store.controlMessage) {
                     withAnimation(.spring(response: 0.34, dampingFraction: 0.86)) { store.showsFridgeControls = false }
@@ -51,7 +57,14 @@ public struct HomeMiniAppView: View {
             } else {
                 HStack(spacing: 8) {
                     if let washer = store.washer {
-                        WasherCard(washer: washer)
+                        Button {
+                            appState.hapticService.triggerSnap()
+                            withAnimation(.spring(response: 0.34, dampingFraction: 0.86)) { store.showsWasherControls = true }
+                        } label: {
+                            WasherCard(washer: washer)
+                        }
+                        .buttonStyle(BouncyButtonStyle(scaleAmount: 0.98))
+                        .help(L("Elegir programa, iniciar, pausar o detener"))
                     }
                     if let fridge = store.fridge {
                         Button {
@@ -98,6 +111,7 @@ public struct HomeMiniAppView: View {
                     appState.hapticService.triggerSnap()
                     withAnimation(.spring(response: 0.34, dampingFraction: 0.86)) {
                         store.showsFridgeControls = false
+                        store.showsWasherControls = false
                         tv.isShowingRemote = true
                     }
                 }) {
@@ -387,20 +401,25 @@ private struct FridgeCard: View {
 
     private func temperatureRow(_ title: String, target: Int?, actual: Int?, tint: Color) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 4) {
+            // El nombre es lo que se encoge; los números siempre completos
             Text(title)
                 .font(.system(size: 10.5, weight: .medium))
                 .foregroundColor(.white.opacity(0.65))
                 .lineLimit(1)
-                .minimumScaleFactor(0.75)
-                .layoutPriority(1)
+                .minimumScaleFactor(0.6)
             Spacer(minLength: 2)
             Text(target.map { "\($0)°" } ?? "—")
                 .font(.system(size: 14, weight: .bold, design: .rounded).monospacedDigit())
                 .foregroundColor(tint)
+                .lineLimit(1)
+                .fixedSize()
+                .layoutPriority(2)
             if let actual, actual != target {
                 Text("\(actual)°")
                     .font(.system(size: 9.5, weight: .medium).monospacedDigit())
                     .foregroundColor(.white.opacity(0.4))
+                    .fixedSize()
+                    .layoutPriority(2)
                     .help(L("Lo que mide el sensor ahora"))
             }
         }
@@ -765,5 +784,257 @@ private struct TVRemoteCard: View {
     private func send(_ key: TVRemote.Key) {
         appState.hapticService.triggerSnap()
         tv.press(key)
+    }
+}
+
+// MARK: - Controles de la lavadora
+
+/// Prendida y esperando: programa (‹ ›), temperatura, centrifugado y secado (cada toque pasa al siguiente),
+/// opciones e Iniciar. Lavando: pausar o reanudar y detener. Iniciar y detener piden un segundo toque.
+private struct WasherControlsCard: View {
+    let washer: WasherStatus
+    let pendingKeys: Set<String>
+    let message: String?
+    let actionInFlight: Bool
+    var onBack: () -> Void
+    @EnvironmentObject var appState: AppState
+    /// La orden que espera el segundo toque
+    @State private var armed: WasherAction?
+
+    private let store = HomeStore.shared
+
+    private func isPending(_ key: String) -> Bool { pendingKeys.contains(washer.puid + "|" + key) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            header
+            if !washer.isOnline || (!washer.canStart && !washer.isCycleActive) {
+                Text(washer.isOnline
+                     ? L("Ahorita no acepta órdenes. Revisa la pantalla de la lavadora.")
+                     : L("Está apagada. Préndela con su botón, mete la ropa y aquí eliges el programa y la inicias."))
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundColor(.white.opacity(0.6))
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+            } else if washer.isCycleActive {
+                runningControls
+            } else {
+                setupControls
+            }
+        }
+        .padding(8)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.white.opacity(0.07)))
+    }
+
+    private var header: some View {
+        HStack(spacing: 5) {
+            Button(action: onBack) {
+                HStack(spacing: 3) {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 9.5, weight: .bold))
+                    Image(systemName: "washer.fill")
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundColor(DesignTokens.blue)
+                    Text(washer.statusTitle)
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .lineLimit(1)
+                    if washer.isCycleActive, washer.remainingMinutes > 0 {
+                        Text("· " + HomeActivityProvider.minutesText(washer.remainingMinutes))
+                            .font(.system(size: 10.5, weight: .medium).monospacedDigit())
+                            .foregroundColor(.white.opacity(0.5))
+                    }
+                }
+                .foregroundColor(.white.opacity(0.75))
+            }
+            .buttonStyle(.plain)
+            Spacer(minLength: 4)
+            if let message {
+                Text(message)
+                    .font(.system(size: 9.5, weight: .medium))
+                    .foregroundColor(DesignTokens.orange)
+                    .lineLimit(1)
+            } else if actionInFlight {
+                ProgressView().controlSize(.mini)
+            }
+            if washer.canStart {
+                if washer.isDoorOpen {
+                    // Con la puerta abierta no arranca: ni desde la app ni desde el panel
+                    Label(L("Cierra la puerta"), systemImage: "door.left.hand.open")
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundColor(DesignTokens.orange)
+                        .padding(.horizontal, 9)
+                        .frame(height: 22)
+                        .background(Capsule().fill(DesignTokens.orange.opacity(0.15)))
+                } else {
+                    actionButton(.start, title: L("Iniciar"), symbol: "play.fill", tint: DesignTokens.green)
+                }
+            }
+        }
+        .frame(height: 24)
+    }
+
+    // MARK: Antes de iniciar
+
+    private var setupControls: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 5) {
+                programPicker
+                cycleChip(washer.temperatureCode.flatMap(WasherStatus.temperatureLabel) ?? "—", symbol: "thermometer.medium",
+                          key: "temperature", options: WasherStatus.temperatures, current: washer.temperatureCode) {
+                    store.setWasher(.temperature($0))
+                }
+                cycleChip(washer.spinCode.map { "\($0 * 100)" } ?? "—", symbol: "tornado",
+                          key: "Spin_speed_rpm", options: washer.spins, current: washer.spinCode) {
+                    store.setWasher(.spin($0))
+                }
+                if washer.hasDryer {
+                    cycleChip(washer.dryCode.map(WasherStatus.dryLabel) ?? "—", symbol: "wind",
+                              key: "dry_time", options: WasherStatus.dryOptions, current: washer.dryCode) {
+                        store.setWasher(.dry($0))
+                    }
+                }
+            }
+            HStack(spacing: 5) {
+                toggle(L("Vapor"), "cloud.fill", washer.steam, "Steam") { store.setWasher(.steam($0)) }
+                toggle(L("Prelavado"), "drop.fill", washer.prewash, "Prewash") { store.setWasher(.prewash($0)) }
+                toggle(L("Extra enjuague"), "arrow.triangle.2.circlepath", washer.extraRinse, "Extra_Rinse") { store.setWasher(.extraRinse($0)) }
+                toggle(nil, washer.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill", washer.isMuted, "mute") { store.setWasher(.mute($0)) }
+                toggle(nil, "lock.fill", washer.childLock, "Child_lock") { store.setWasher(.childLock($0)) }
+            }
+        }
+    }
+
+    private var programPicker: some View {
+        let programs = WasherStatus.programs
+        let index = washer.programId.flatMap { programs.firstIndex(of: $0) } ?? 0
+        return HStack(spacing: 2) {
+            Button { step(-1) } label: {
+                Image(systemName: "chevron.left").font(.system(size: 9, weight: .bold)).frame(width: 16, height: 22)
+            }
+            .buttonStyle(.plain)
+            Text(washer.programId.flatMap(WasherStatus.programName) ?? L("Programa"))
+                .font(.system(size: 10.5, weight: .semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+                .frame(maxWidth: .infinity)
+                .opacity(isPending("Selected_program_ID") ? 0.55 : 1)
+            Button { step(1) } label: {
+                Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold)).frame(width: 16, height: 22)
+            }
+            .buttonStyle(.plain)
+        }
+        .foregroundColor(.white.opacity(0.9))
+        .padding(.horizontal, 2)
+        .background(Capsule().fill(DesignTokens.blue.opacity(0.28)))
+        .frame(maxWidth: .infinity)
+        .help(L("Programa"))
+
+        func step(_ delta: Int) {
+            appState.hapticService.triggerSnap()
+            let next = programs[(index + delta + programs.count) % programs.count]
+            store.setWasher(.program(next))
+        }
+    }
+
+    private func cycleChip(_ label: String, symbol: String, key: String, options: [Int], current: Int?,
+                           set: @escaping (Int) -> Void) -> some View {
+        Button {
+            appState.hapticService.triggerSnap()
+            let index = current.flatMap { options.firstIndex(of: $0) } ?? -1
+            set(options[(index + 1) % options.count])
+        } label: {
+            HStack(spacing: 3) {
+                Image(systemName: symbol).font(.system(size: 8.5, weight: .bold))
+                Text(label).font(.system(size: 10, weight: .semibold).monospacedDigit()).lineLimit(1)
+            }
+            .foregroundColor(.white.opacity(0.88))
+            .padding(.horizontal, 7)
+            .frame(height: 22)
+            .background(Capsule().fill(Color.white.opacity(0.1)))
+            .opacity(isPending(key) ? 0.55 : 1)
+        }
+        .buttonStyle(BouncyButtonStyle(scaleAmount: 0.92))
+        .fixedSize()
+    }
+
+    private func toggle(_ title: String?, _ symbol: String, _ isOn: Bool, _ key: String,
+                        set: @escaping (Bool) -> Void) -> some View {
+        Button {
+            appState.hapticService.triggerSnap()
+            set(!isOn)
+        } label: {
+            HStack(spacing: 3) {
+                Image(systemName: symbol).font(.system(size: 9, weight: .bold))
+                if let title {
+                    Text(title).font(.system(size: 10, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                }
+            }
+            .foregroundColor(isOn ? .black : .white.opacity(0.8))
+            .padding(.horizontal, title == nil ? 0 : 7)
+            .frame(minWidth: 26, minHeight: 22)
+            .background(Capsule().fill(isOn ? Color.cyan : Color.white.opacity(0.09)))
+            .opacity(isPending(key) ? 0.55 : 1)
+        }
+        .buttonStyle(BouncyButtonStyle(scaleAmount: 0.92))
+        .help(title ?? (key == "mute" ? L("Silencio") : L("Bloqueo para niños")))
+    }
+
+    // MARK: Lavando
+
+    private var runningControls: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                if washer.canResume {
+                    // En pausa la lavadora destraba la puerta a los pocos segundos; puede que entonces haya que
+                    // reanudarla en la máquina (se intenta igual y la isla lo dice si no hace caso)
+                    actionButton(.start, title: washer.isDoorOpen ? L("Reanudar (puerta destrabada)") : L("Reanudar"),
+                                 symbol: "play.fill", tint: DesignTokens.green, wide: true, confirm: false)
+                } else {
+                    actionButton(.pause, title: L("Pausar"), symbol: "pause.fill", tint: DesignTokens.orange, wide: true, confirm: false)
+                }
+                actionButton(.stop, title: L("Detener"), symbol: "stop.fill", tint: DesignTokens.red, wide: true)
+            }
+            HStack(spacing: 5) {
+                Text([washer.program, washer.temperature, washer.spin].compactMap { $0 }.joined(separator: " · "))
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundColor(.white.opacity(0.5))
+                    .lineLimit(1)
+                Spacer(minLength: 4)
+                toggle(nil, washer.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill", washer.isMuted, "mute") { store.setWasher(.mute($0)) }
+                toggle(nil, "lock.fill", washer.childLock, "Child_lock") { store.setWasher(.childLock($0)) }
+            }
+        }
+    }
+
+    /// Iniciar y detener piden un segundo toque (3 s para confirmar); pausar y reanudar van directo
+    private func actionButton(_ action: WasherAction, title: String, symbol: String, tint: Color,
+                              wide: Bool = false, confirm: Bool = true) -> some View {
+        let isArmed = armed == action
+        return Button {
+            appState.hapticService.triggerSnap()
+            if !confirm || isArmed {
+                armed = nil
+                store.washerAction(action)
+            } else {
+                withAnimation(.easeOut(duration: 0.15)) { armed = action }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+                    if armed == action { withAnimation(.easeOut(duration: 0.2)) { armed = nil } }
+                }
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: isArmed ? "checkmark" : symbol).font(.system(size: 10, weight: .bold))
+                Text(isArmed ? L("¿Seguro? Toca otra vez") : title)
+                    .font(.system(size: 11, weight: .bold))
+                    .lineLimit(1)
+            }
+            .foregroundColor(.white)
+            .padding(.horizontal, 10)
+            .frame(maxWidth: wide ? .infinity : nil, minHeight: wide ? 30 : 22)
+            .background(Capsule().fill(tint.opacity(isArmed ? 1 : 0.75)))
+        }
+        .buttonStyle(BouncyButtonStyle(scaleAmount: 0.94))
+        .disabled(actionInFlight)
     }
 }

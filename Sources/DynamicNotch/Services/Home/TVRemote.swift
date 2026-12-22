@@ -94,12 +94,21 @@ public final class TVRemote: ObservableObject {
         }
     }
 
+    /// ¿La pantalla está prendida (o en Modo ambiente)? nil si no se pudo preguntar (sin adb o sin respuesta)
+    public func isScreenOn() async -> Bool? {
+        guard isAvailable, let output = await adb(["shell", "dumpsys power | grep -m1 mWakefulness="]) else { return nil }
+        if output.contains("Awake") || output.contains("Dreaming") { return true }
+        return output.contains("mWakefulness=") ? false : nil
+    }
+
     /// Prendida, app abierta y volumen, en una sola llamada
     public func refresh() async {
         guard let output = await adb(["shell",
             "dumpsys power | grep -m1 mWakefulness=; dumpsys window | grep -m1 mCurrentFocus; cmd media_session volume --stream 3 --get 2>/dev/null | tail -1"])
         else { return }
-        isAwake = output.contains("mWakefulness=Awake") ? true : (output.contains("mWakefulness=") ? false : isAwake)
+        // "Dreaming" es el Modo ambiente (protector de pantalla): la pantalla está prendida y los avisos se ven
+        isAwake = output.contains("mWakefulness=Awake") || output.contains("mWakefulness=Dreaming")
+            ? true : (output.contains("mWakefulness=") ? false : isAwake)
         if let range = output.range(of: #"u0 ([a-zA-Z0-9_.]+)/"#, options: .regularExpression) {
             currentPackage = String(output[range].dropFirst(3).dropLast())
         }

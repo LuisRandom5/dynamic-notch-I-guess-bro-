@@ -187,6 +187,16 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             TVNotifier.shared.notify(.init(title: L("La ropa está lista"), message: L("Algodón · 40° · 1000 rpm"),
                                            symbol: "washer.fill", tint: DesignTokens.green, duration: 10))
         }
+        notifCenter.observe("com.luisrandom.DynamicNotch.dumpHome") { _ in
+            HomeStore.shared.dumpLastStatus()
+        }
+        notifCenter.observe("com.luisrandom.DynamicNotch.openWasherControls") { _ in
+            AppState.shared.autoCollapseOnHoverExit = false
+            // La de verdad si está prendida; si no, una de ejemplo
+            if HomeStore.shared.washer?.isOnline != true { HomeStore.shared.previewStandbyWasher() }
+            HomeStore.shared.showsWasherControls = true
+            AppState.shared.openWithMiniApp(.home)
+        }
         notifCenter.observe("com.luisrandom.DynamicNotch.openTVRemote") { _ in
             AppState.shared.autoCollapseOnHoverExit = false
             TVRemote.shared.isShowingRemote = true
