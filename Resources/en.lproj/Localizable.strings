@@ -991,3 +991,10 @@
 "Rellena su depósito" = "Refill its tank";
 "Falta suavizante" = "Low Softener";
 "A la lavadora le falta suavizante" = "The washer is low on softener";
+
+/* Ahorro de batería */
+"Ahorrar batería" = "Save Battery";
+"Con batería" = "On Battery";
+"Siempre" = "Always";
+"Nunca" = "Never";
+"Revisa WhatsApp, llamadas y ventanas menos seguido. Los mensajes de WhatsApp pueden tardar unos segundos más en salir." = "Checks WhatsApp, calls and windows less often. WhatsApp messages may take a few seconds longer to appear.";

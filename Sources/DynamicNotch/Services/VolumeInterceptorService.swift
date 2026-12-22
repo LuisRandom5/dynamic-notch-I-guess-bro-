@@ -20,7 +20,7 @@ public final class VolumeInterceptorService: ObservableObject {
     
     private var eventTap: CFMachPort?
     private var runLoopSource: CFRunLoopSource?
-    private var healthCheckTimer: Timer?
+    private var healthCheckTimer: PacedTimer?
     
     private init() {
         _ = checkPermission()
@@ -47,7 +47,7 @@ public final class VolumeInterceptorService: ObservableObject {
     /// Monitor periódico cada 1.0s: intenta conectar el interceptor en automático
     private func startHealthCheck() {
         healthCheckTimer?.invalidate()
-        healthCheckTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
+        healthCheckTimer = PacedTimer(every: 1.0, saving: 5) { [weak self] in
             guard let self = self else { return }
             if !self.isIntercepting {
                 self.startInterception()

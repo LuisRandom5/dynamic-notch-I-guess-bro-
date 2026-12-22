@@ -1,6 +1,6 @@
 # Dynamic Notch — beta
 
-¡Gracias por probarla! Es la Isla Dinámica del iPhone en tu Mac: música, AirPods, carga, volumen, mensajes de WhatsApp Web, AirDrop, temporizador y más, todo en el notch (o en una isla flotante si tu Mac no tiene notch).
+¡Gracias por probarla! Es la Isla Dinámica del iPhone en tu Mac: música, AirPods, carga, volumen, mensajes de WhatsApp Web, AirDrop, temporizador, tus electrodomésticos ConnectLife y más, todo en el notch (o en una isla flotante si tu Mac no tiene notch).
 
 ## Qué necesitas
 
@@ -18,6 +18,14 @@ La app no tiene ícono en el Dock: vive en el notch y en el menú de la barra su
 
 La primera vez que pongas música en Safari o Spotify, o que llegue un mensaje de WhatsApp Web, macOS te preguntará si Dynamic Notch puede controlar esa app: acepta para ver canciones y mensajes.
 
+## Batería
+
+Con batería, la app revisa menos seguido WhatsApp, llamadas y ventanas. Un mensaje de WhatsApp puede tardar unos segundos más en salir. Se cambia en **Ajustes → General → Ahorrar batería**.
+
+## Casa (opcional)
+
+Si tienes lavadora o refri de Hisense, Gorenje o ASKO con la app ConnectLife, conéctalos en **Ajustes → Casa**. ConnectLife no ofrece una conexión oficial para otras apps: puede dejar de funcionar si la cambian.
+
 ## Si algo falla
 
 Menú de la barra → **Enviar comentarios…** Se guarda en tu escritorio un `.zip` con el registro de la app y datos de tu Mac. Mándamelo y cuéntame qué hacías y a qué hora pasó. No incluye el texto de tus mensajes, pero sí puede traer nombres de contactos o de canciones.
@@ -31,10 +39,11 @@ Sal de la app (menú → Salir), borra la versión anterior de Aplicaciones y po
 Todo se queda en tu Mac. La app sólo se conecta a internet para:
 
 - bajar de Apple la animación oficial de tus AirPods (la primera vez),
-- buscar la letra de la canción (lrclib.net) y carátulas que falten (iTunes de Apple).
+- buscar la letra de la canción (lrclib.net), carátulas que falten y un fragmento de la canción para mover las barras (iTunes de Apple),
+- consultar tus electrodomésticos en ConnectLife, sólo si conectas tu cuenta. La contraseña se guarda en el Llavero de tu Mac.
 
 No se graba audio ni se usa el micrófono: las barras de la música escuchan el audio del sistema sólo mientras algo suena.
 
 ## Desinstalar
 
-Menú → Salir, y borra **DynamicNotch.app** de Aplicaciones. Si quieres borrar también sus datos: en Finder, menú Ir → Ir a la carpeta… y borra `~/Library/Application Support/com.luisrandom.DynamicNotch` y `~/Library/Caches/com.luisrandom.DynamicNotch`.
+Menú → Salir, y borra **DynamicNotch.app** de Aplicaciones. Si quieres borrar también sus datos: en Finder, menú Ir → Ir a la carpeta… y borra `~/Library/Application Support/DynamicNotch` (los archivos de tu repisa), `~/Library/Application Support/com.luisrandom.DynamicNotch` y `~/Library/Caches/com.luisrandom.DynamicNotch`.

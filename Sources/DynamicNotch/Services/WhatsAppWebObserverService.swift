@@ -33,7 +33,7 @@ public final class WhatsAppWebObserverService: ObservableObject {
     /// se sabe que hay mensajes nuevos, no de quién ni qué dicen (Ajustes lo explica)
     @Published public private(set) var javaScriptBlocked = false
 
-    private var timer: Timer?
+    private var timer: PacedTimer?
     private var burstTimer: Timer?
     private var burstAttemptsRemaining: Int = 0
     private var pendingBurstCount: Int = 0
@@ -128,12 +128,8 @@ public final class WhatsAppWebObserverService: ObservableObject {
         }
         
         let interval = max(0.5, pollInterval)
-        let newTimer = Timer(timeInterval: interval, repeats: true) { [weak self] _ in
-            self?.pollWhatsAppWeb()
-        }
-        newTimer.tolerance = 0.08
-        RunLoop.main.add(newTimer, forMode: .common)
-        timer = newTimer
+        // Es lo más caro de la app en reposo, y también le cuesta al navegador: con batería, a un tercio del ritmo
+        timer = PacedTimer(every: interval, saving: max(4.5, interval * 3)) { [weak self] in self?.pollWhatsAppWeb() }
     }
     
     public func stop() {

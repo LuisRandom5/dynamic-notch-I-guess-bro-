@@ -157,7 +157,8 @@ Diagnóstico por HTTP en `127.0.0.1:48123` (`AgentIPCService`):
 |---|---|
 | `GET /debug/activities` | actividades, principal, bolitas, obsoletas y las que se van |
 | `GET /debug/hit` | zonas de clic, estado de arrastre y marco del panel |
-| `GET/POST /debug/hitches` | cuadros lentos (POST reinicia) |
+| `GET/POST /debug/hitches` | cuadros lentos (POST empieza a medir 5 min desde cero; no corre solo) |
+| `GET/POST /debug/energy` | ahorro de batería (`{"active": true}` lo fuerza) |
 | `GET /debug/audio` | captura de audio y niveles |
 | `GET /debug/fullscreen` | detección de pantalla completa |
 | `POST /debug/toggle-notch` | abrir/cerrar el reproductor |

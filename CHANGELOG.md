@@ -87,6 +87,8 @@
 - La animación líquida de las bolitas es un poco más rápida (≈ 12 %): brotan en 1.30 s y se reabsorben en 1.10 s.
 
 ### Rendimiento
+- **Reposo de verdad:** el medidor de cuadros lentos, que es una herramienta de diagnóstico, seguía cada cuadro de la pantalla todo el tiempo y despertaba al procesador unas 60 veces por segundo. Ahora sólo corre cuando se le pide.
+- **Ahorro de batería (nuevo):** con batería o en Modo de bajo consumo, la app revisa menos seguido WhatsApp Web, llamadas, ventanas, cámara y micrófono. Lo que macOS avisa solo (música, volumen, carga, avisos nuevos) sigue siendo inmediato. Ajustes › General › Ahorrar batería: Con batería, Siempre o Nunca.
 - Deslizar para cerrar la isla abierta va fluido: antes cada movimiento de los dedos hacía recalcular casi toda la app (40–55 % de CPU, se sentía trabado con el desenfoque); ahora sólo se redibuja lo que se mueve (≈ 12 %), y el desenfoque cambia en 8 escalones en vez de con cada evento.
 - Con música, el uso de CPU baja de ~22 % a ~13 %.
 - El brillo ya no se consulta casi 7 veces por segundo: se lee sólo al tocar sus teclas.

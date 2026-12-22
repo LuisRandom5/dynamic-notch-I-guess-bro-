@@ -63,7 +63,7 @@ public final class CallDetectorService: ObservableObject {
     private var currentInputDeviceID: AudioObjectID = 0
     private var isRunningListenerBlock: AudioObjectPropertyListenerBlock?
     private var defaultDeviceListenerBlock: AudioObjectPropertyListenerBlock?
-    private var heartbeatTimer: Timer?
+    private var heartbeatTimer: PacedTimer?
     
     private init() {
         if UserDefaults.standard.object(forKey: "enableCallDetector") == nil {
@@ -155,7 +155,8 @@ public final class CallDetectorService: ObservableObject {
         
         heartbeatTimer?.invalidate()
         // Sondeo rápido a 0.35s para detectar llamadas entrantes al instante
-        let timer = Timer(timeInterval: 0.35, repeats: true) { [weak self] _ in
+        // (con batería, una vez por segundo: el tono suena varios segundos)
+        heartbeatTimer = PacedTimer(every: 0.35, saving: 1.0) { [weak self] in
             DispatchQueue.main.async {
                 guard let self = self, self.isEnabled else { return }
                 self.checkTelephonyCalls()
@@ -168,9 +169,6 @@ public final class CallDetectorService: ObservableObject {
                 self.checkInputDeviceRunningState()
             }
         }
-        timer.tolerance = 0.05
-        RunLoop.main.add(timer, forMode: .common)
-        heartbeatTimer = timer
     }
     
     public func stopMonitoring() {

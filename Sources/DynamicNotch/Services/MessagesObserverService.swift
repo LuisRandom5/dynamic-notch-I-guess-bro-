@@ -61,7 +61,8 @@ public final class MessagesObserverService: ObservableObject {
         detachBannerObserver()
     }
 
-    private static let idleInterval: TimeInterval = 1.0
+    /// De respaldo: los avisos nuevos los anuncia el observador de accesibilidad
+    private static var idleInterval: TimeInterval { EnergySaver.shared.isActive ? 3.0 : 1.0 }
     private static let burstInterval: TimeInterval = 0.12
     private var currentInterval: TimeInterval = 0
     private var burstUntil = Date.distantPast
@@ -86,7 +87,8 @@ public final class MessagesObserverService: ObservableObject {
     }
 
     private func timerFired() {
-        if currentInterval < Self.idleInterval && Date() > burstUntil {
+        // También al entrar o salir del ahorro de batería
+        if currentInterval != Self.idleInterval && Date() > burstUntil {
             setPollInterval(Self.idleInterval)
             attachBannerObserverIfNeeded()
         }

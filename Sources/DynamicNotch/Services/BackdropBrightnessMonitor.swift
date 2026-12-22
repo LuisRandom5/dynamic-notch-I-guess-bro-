@@ -19,7 +19,7 @@ public final class BackdropBrightnessMonitor: ObservableObject {
     /// Modo oscuro del sistema (para la "keyline" de la Isla Dinámica)
     @Published public private(set) var isSystemDarkMode = UserDefaults.standard.string(forKey: "AppleInterfaceStyle") == "Dark"
 
-    private var timer: Timer?
+    private var timer: PacedTimer?
     /// La lista de ventanas del sistema cuesta ~decenas de ms: se consulta fuera del hilo principal para no
     /// robar cuadros a las animaciones del notch
     private let queue = DispatchQueue(label: "com.luisrandom.DynamicNotch.Backdrop", qos: .utility)
@@ -31,9 +31,7 @@ public final class BackdropBrightnessMonitor: ObservableObject {
     public func start() {
         guard timer == nil else { return }
         scheduleEvaluate()
-        let timer = Timer(timeInterval: 0.8, repeats: true) { [weak self] _ in self?.scheduleEvaluate() }
-        RunLoop.main.add(timer, forMode: .common)
-        self.timer = timer
+        timer = PacedTimer(every: 0.8, saving: 3) { [weak self] in self?.scheduleEvaluate() }
         // El fondo de pantalla puede cambiar
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main) { _ in
             GlassClearManager.shared.checkWallpaperLuminance()

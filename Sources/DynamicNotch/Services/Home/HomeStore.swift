@@ -42,6 +42,8 @@ public final class HomeStore: ObservableObject {
 
     static let activeInterval: TimeInterval = 30
     static let idleInterval: TimeInterval = 60
+    /// Quieto y con batería
+    static let savingInterval: TimeInterval = 120
     private static let accountKey = "homeConnectLifeAccount"
     /// Para probar contra el servidor de prueba de la librería de Python (`defaults write … homeConnectLifeTestServer http://127.0.0.1:8080`)
     private static let testServerKey = "homeConnectLifeTestServer"
@@ -186,7 +188,7 @@ public final class HomeStore: ObservableObject {
             return min(600, 60 * pow(2, Double(min(consecutiveFailures - 1, 4))))
         }
         let watching = (washer?.isCycleActive ?? false) || HomeActivityProvider.shared.wantsFastPolling || !pending.isEmpty
-        return watching ? Self.activeInterval : Self.idleInterval
+        return watching ? Self.activeInterval : (EnergySaver.shared.isActive ? Self.savingInterval : Self.idleInterval)
     }
 
     // MARK: - Controles

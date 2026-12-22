@@ -11,4 +11,7 @@ public enum BuildFlavor {
 
     /// Herramientas de desarrollo a la vista (menús de prueba, paneles, laboratorios, disparadores de prueba)
     public static var hasDeveloperTools: Bool { !isBeta }
+
+    /// Avisos y control de la tele: necesitan la app Casa TV y ADB, que por ahora se instalan a mano desde el proyecto
+    public static var hasTVSupport: Bool { !isBeta }
 }

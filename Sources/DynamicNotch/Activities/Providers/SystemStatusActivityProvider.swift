@@ -24,7 +24,7 @@ public final class SystemStatusActivityProvider {
     private let networkQueue = DispatchQueue(label: "com.luisrandom.DynamicNotch.Network", qos: .utility)
     private var lastNetwork: (online: Bool, vpn: Bool)?
     private var pendingNetwork: DispatchWorkItem?
-    private var privacyTimer: Timer?
+    private var privacyTimer: PacedTimer?
     private let privacyQueue = DispatchQueue(label: "com.luisrandom.DynamicNotch.Privacy", qos: .utility)
     private var privacyState: (camera: Bool, microphone: Bool, voiceMemo: Bool) = (false, false, false)
     /// Inicio de la grabación de Notas de Voz (para el tiempo que corre en la isla)
@@ -169,10 +169,7 @@ public final class SystemStatusActivityProvider {
     // MARK: Cámara y micrófono en uso
 
     private func startPrivacy() {
-        let timer = Timer(timeInterval: 2.0, repeats: true) { [weak self] _ in self?.pollPrivacy() }
-        timer.tolerance = 0.5
-        RunLoop.main.add(timer, forMode: .common)
-        privacyTimer = timer
+        privacyTimer = PacedTimer(every: 2.0, saving: 4) { [weak self] in self?.pollPrivacy() }
         pollPrivacy()
     }
 

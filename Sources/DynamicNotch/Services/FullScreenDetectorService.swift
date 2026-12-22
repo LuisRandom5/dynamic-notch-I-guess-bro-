@@ -9,7 +9,7 @@ public final class FullScreenDetectorService: ObservableObject {
     
     @Published public private(set) var isFullScreenActive: Bool = false
     
-    private var timer: Timer?
+    private var timer: PacedTimer?
     private var cancellables = Set<AnyCancellable>()
     
     private init() {
@@ -33,10 +33,7 @@ public final class FullScreenDetectorService: ObservableObject {
         
         // 3. Temporizador ligero para detectar cuando una ventana entra o sale de fullscreen
         // (cada 1.5 s: entrar o salir de pantalla completa cambia el Space y eso ya avisa al instante)
-        timer = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self] _ in
-            self?.checkFullScreenState()
-        }
-        timer?.tolerance = 0.3
+        timer = PacedTimer(every: 1.5, saving: 5) { [weak self] in self?.checkFullScreenState() }
     }
     
     /// La lista de ventanas del sistema cuesta decenas de ms: se consulta fuera del hilo principal (antes, cada

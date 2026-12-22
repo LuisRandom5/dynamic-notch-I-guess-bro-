@@ -11,7 +11,7 @@ public final class FullScreenMediaMonitor {
     public static let shared = FullScreenMediaMonitor()
 
     @Published public private(set) var isHidingNotch = false
-    private var timer: Timer?
+    private var timer: PacedTimer?
     /// La lista de ventanas se consulta fuera del hilo principal (cuesta decenas de ms)
     private let queue = DispatchQueue(label: "com.luisrandom.DynamicNotch.FullScreen", qos: .utility)
 
@@ -20,10 +20,7 @@ public final class FullScreenMediaMonitor {
     public func start() {
         guard timer == nil else { return }
         // Cada 1.5 s; entrar o salir de pantalla completa cambia el Space y eso se atiende al instante (abajo)
-        let timer = Timer(timeInterval: 1.5, repeats: true) { [weak self] _ in self?.evaluate() }
-        timer.tolerance = 0.3
-        RunLoop.main.add(timer, forMode: .common)
-        self.timer = timer
+        timer = PacedTimer(every: 1.5, saving: 5) { [weak self] in self?.evaluate() }
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
             // Al entrar o salir de pantalla completa cambia el espacio: reaccionar de inmediato
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { self?.evaluate() }

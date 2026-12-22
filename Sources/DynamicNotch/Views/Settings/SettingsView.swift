@@ -20,6 +20,7 @@ public struct SettingsView: View {
     @ObservedObject var homeStore = HomeStore.shared
     @ObservedObject var homeActivities = HomeActivityProvider.shared
     @ObservedObject var tvNotifier = TVNotifier.shared
+    @ObservedObject var energySaver = EnergySaver.shared
 
     @ObservedObject private var navigation = SettingsNavigation.shared
     @State private var noiseGateDB: Double = Double(SpectrumMetrics.noiseGateDB)
@@ -211,6 +212,11 @@ public struct SettingsView: View {
             SettingToggle("Vibración del trackpad",
                           "Un pequeño golpe en el trackpad al cambiar canción, arrastrar archivos y más.",
                           isOn: $appState.enableHaptics)
+        }
+
+        SettingsGroup("Batería") {
+            SettingPicker("Ahorrar batería", "Revisa WhatsApp, llamadas y ventanas menos seguido. Los mensajes de WhatsApp pueden tardar unos segundos más en salir.",
+                          selection: $energySaver.mode) { $0.title }
         }
 
         SettingsGroup("Isla") {
@@ -752,6 +758,12 @@ public struct SettingsView: View {
                 .disabled(homeStore.account == nil)
         }
 
+        if BuildFlavor.hasTVSupport { tvSection }
+
+        Notice(icon: "info.circle", color: .secondary, text: "ConnectLife no tiene una API pública: se usa la misma que la app. Si Hisense la cambia, Casa deja de actualizarse hasta que se arregle. La contraseña se guarda en el Llavero de tu Mac.")
+    }
+
+    private var tvSection: some View {
         SettingsGroup("En la tele") {
             SettingToggle("Avisos en la tele",
                           "Los avisos de la lavadora y el refri también salen en la pantalla de tu tele, encima de lo que estés viendo. Con la app Casa TV en la tele salen aunque la Mac esté apagada; sin ella, los manda la Mac y se necesita PiPup.",
@@ -787,8 +799,6 @@ public struct SettingsView: View {
                     .disabled(tvNotifier.tvHost == nil)
             }
         }
-
-        Notice(icon: "info.circle", color: .secondary, text: "ConnectLife no tiene una API pública: se usa la misma que la app. Si Hisense la cambia, Casa deja de actualizarse hasta que se arregle. La contraseña se guarda en el Llavero de tu Mac.")
     }
 
     private var homeApplianceRows: [(id: String, name: String, detail: String, icon: String)] {

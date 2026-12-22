@@ -14,7 +14,7 @@ public final class AppVisibilityMonitor: ObservableObject {
     @Published public private(set) var visibleBundleIds: Set<String> = []
 
     private let queue = DispatchQueue(label: "com.luisrandom.DynamicNotch.AppVisibility", qos: .utility)
-    private var timer: Timer?
+    private var timer: PacedTimer?
     private var watched: Set<String> = []
     private var observers: [NSObjectProtocol] = []
     /// Lectura distinta de la publicada que espera confirmarse con la siguiente (evita parpadeos)
@@ -37,10 +37,8 @@ public final class AppVisibilityMonitor: ObservableObject {
             return
         }
         if timer == nil {
-            let timer = Timer(timeInterval: 1.0, repeats: true) { [weak self] _ in self?.refresh() }
-            timer.tolerance = 0.3
-            RunLoop.main.add(timer, forMode: .common)
-            self.timer = timer
+            // Cambiar de app o de escritorio se revisa al instante (abajo); esto es para ventanas que se mueven
+            timer = PacedTimer(every: 1.0, saving: 3) { [weak self] in self?.refresh() }
             let center = NSWorkspace.shared.notificationCenter
             for name in [NSWorkspace.didActivateApplicationNotification,
                          NSWorkspace.didHideApplicationNotification, NSWorkspace.didUnhideApplicationNotification] {

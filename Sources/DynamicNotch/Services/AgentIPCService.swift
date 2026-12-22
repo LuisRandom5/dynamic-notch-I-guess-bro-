@@ -357,6 +357,7 @@ public final class AgentIPCService {
             var info: [String: Any] = [:]
             let reset = method == "POST"
             DispatchQueue.main.sync {
+                if reset { FrameHitchMonitor.shared.start() }
                 info = FrameHitchMonitor.shared.report(reset: reset)
             }
             sendHTTPResponse(connection: connection, statusCode: 200, statusText: "OK", jsonObject: info)
@@ -518,6 +519,15 @@ public final class AgentIPCService {
             let speed = (((try? JSONSerialization.jsonObject(with: bodyData)) as? [String: Any])?["speed"] as? Double) ?? 1.0
             DispatchQueue.main.async { AnimationSpeedManager.shared.setSpeed(speed) }
             sendHTTPResponse(connection: connection, statusCode: 200, statusText: "OK", jsonObject: ["status": "ok"])
+
+        case ("GET", "/debug/energy"), ("POST", "/debug/energy"):
+            // Ahorro de batería: {"active": true} lo fuerza; sin cuerpo o con null, vuelve a lo normal
+            let json = (try? JSONSerialization.jsonObject(with: bodyData)) as? [String: Any]
+            let info: [String: Any] = DispatchQueue.main.sync {
+                if method == "POST" { EnergySaver.shared.debugOverride = json?["active"] as? Bool }
+                return ["active": EnergySaver.shared.isActive, "mode": EnergySaver.shared.mode.rawValue, "onBattery": EnergySaver.isOnBattery]
+            }
+            sendHTTPResponse(connection: connection, statusCode: 200, statusText: "OK", jsonObject: info)
 
         case ("GET", "/debug/fullscreen"):
             var info: [String: Any] = [:]
