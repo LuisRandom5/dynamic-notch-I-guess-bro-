@@ -15,6 +15,9 @@ import SwiftUI
 /// 1. El acceso está 100% aislado en este único archivo.
 /// 2. Todos los símbolos se resuelven dinámicamente con comprobación de nulidad.
 /// 3. Si las APIs no estuvieran disponibles en algún entorno, falla de forma silenciosa y segura.
+///
+/// El brillo se lee sólo al tocar sus teclas (`stepBrightness`). Antes se consultaba cada 0.15 s para nada: los
+/// cambios automáticos de macOS (sensor de luz, ahorro de energía) nunca se muestran en la isla.
 public final class BrightnessService: ObservableObject {
     public static let shared = BrightnessService()
     
@@ -27,16 +30,10 @@ public final class BrightnessService: ObservableObject {
     private var setBrightnessPtr: SetBrightnessFunc?
     private var isFrameworkAvailable: Bool = false
     
-    private var pollingTimer: Timer?
-    private var lastPolledBrightness: Float = 0.5
-    private var isInitialMonitoring: Bool = true
-    
     private init() {
         loadDisplayServices()
         let initial = readCurrentBrightness()
         self.currentBrightness = initial
-        self.lastPolledBrightness = initial
-        startBrightnessMonitoring()
     }
     
     private func loadDisplayServices() {
@@ -65,42 +62,6 @@ public final class BrightnessService: ObservableObject {
         }
     }
     
-    /// Monitoreo activo de brillo (polling ligero cada 150 ms)
-    /// NOTA DE COMPORTAMIENTO:
-    /// macOS ajusta el brillo automáticamente mediante el sensor de luz ambiental, ahorro de energía, etc.
-    /// Para evitar que el notch salte o interrumpa al usuario cuando el sistema hace estos ajustes automáticos,
-    /// este timer sincroniza `currentBrightness` y `lastPolledBrightness` de forma puramente silenciosa.
-    /// Únicamente las interacciones explícitas del usuario (teclas de brillo F1/F2 o controles manuales)
-    /// llamarán a `publishBrightnessActivity` para mostrar el HUD en la Isla Dinámica.
-    private let pollingQueue = DispatchQueue(label: "com.luisrandom.DynamicNotch.Brightness", qos: .utility)
-    private var isPollingBrightness = false
-
-    private func startBrightnessMonitoring() {
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
-            self?.isInitialMonitoring = false
-        }
-        
-        pollingTimer = Timer.scheduledTimer(withTimeInterval: 0.15, repeats: true) { [weak self] _ in
-            guard let self = self, !self.isPollingBrightness, !SystemIdleState.isScreenUnavailable else { return }
-            // La lectura (DisplayServices) se hace fuera del hilo principal: cada 0.15 s robaba tiempo a las
-            // animaciones del notch
-            self.isPollingBrightness = true
-            self.pollingQueue.async { [weak self] in
-                guard let self = self else { return }
-                let current = self.readCurrentBrightness()
-                DispatchQueue.main.async {
-                    self.isPollingBrightness = false
-                    if abs(current - self.lastPolledBrightness) > 0.005 {
-                        self.lastPolledBrightness = current
-                        self.currentBrightness = current
-                        // Omitir en automático: NO publicar actividad en polling del sistema
-                        // para que el notch no salte cuando macOS ajusta el brillo por sensor ambiental.
-                    }
-                }
-            }
-        }
-    }
-    
     /// Lee el brillo del monitor principal (0.0 a 1.0)
     public func readCurrentBrightness() -> Float {
         guard isFrameworkAvailable, let getFn = getBrightnessPtr else {
@@ -119,7 +80,6 @@ public final class BrightnessService: ObservableObject {
     public func setBrightness(_ value: Float) {
         let clamped = max(0.0, min(1.0, value))
         self.currentBrightness = clamped
-        self.lastPolledBrightness = clamped
         
         if isFrameworkAvailable, let setFn = setBrightnessPtr {
             _ = setFn(CGMainDisplayID(), clamped)

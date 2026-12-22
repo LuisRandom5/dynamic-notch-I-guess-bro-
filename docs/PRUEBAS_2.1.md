@@ -66,6 +66,14 @@ Conecta el ASUS. En **Isla Dinámica › Dónde se ve** elige su pantalla, y en 
     - Toca la tarjeta del refri en Casa: cambia una temperatura y un modo, y revisa que la app ConnectLife lo muestre igual.
     - Menú de la barra › Banco de pruebas › "Casa y tele": revisa cada aviso, en la isla y sólo en la tele, y dime cuál cambiar.
 
+22e. **Casa TV (avisos sin la Mac):**
+    - Después de instalarla y escribir la cuenta en la tele, "Mostrar un aviso de prueba" debe dibujar la cápsula arriba a la derecha.
+    - Cierra Dynamic Notch en la Mac y deja abierta la puerta del refri más de un minuto: debe salir el aviso; al cerrarla se va.
+    - Pon una lavada y apaga la tele antes de que termine: al prenderla sale "La ropa está lista".
+    - Desenchufa la tele un minuto y vuelve a prenderla: la app arranca sola (Ajustes › Casa › "Comprobar" debe decir "Funcionando").
+    - Con Dynamic Notch abierto, cada aviso sale una sola vez en la tele.
+22f. **Teclas de brillo:** suben y bajan igual que antes, también después de que macOS cambie el brillo solo.
+
 ## C. Pendientes que dependen de ti
 
 23. **WhatsApp con la pestaña de fondo:**

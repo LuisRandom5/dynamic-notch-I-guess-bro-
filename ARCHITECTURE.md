@@ -109,6 +109,10 @@ Ubicación: `Sources/DynamicNotch/Activities/`
 - Bloq Mayús (monitor de `flagsChanged`), red/VPN (`NWPathMonitor` + interfaz principal en `SCDynamicStore`), cámara y micrófono en uso (`kCMIODevicePropertyDeviceIsRunningSomewhere` / `kAudioDevicePropertyDeviceIsRunningSomewhere`: **sólo se consulta, nunca se abren**).
 - Descargas: `Progress.addSubscriber(forFileURL:)` sobre `~/Downloads`; una sola actividad con el progreso conjunto.
 
+### Casa y la tele (`Services/Home/`, `tv-app/`)
+- `HomeStore` pregunta a ConnectLife y `HomeActivityProvider` decide los avisos de la isla. En la tele los muestra la app **Casa TV** (`tv-app/`, Kotlin), que funciona sin la Mac; `TVNotifier` sólo los manda por PiPup si `http://<tele>:7981/status` no confirma que la app está avisando.
+- Las reglas de los avisos están en dos lugares, `HomeActivityProvider.swift` y `tv-app/…/AlertEngine.kt`: si cambia una, cambia la otra.
+
 ### H. Pantalla completa (`FullScreenMediaMonitor.swift`)
 - Señal: `AXFullScreen` de la ventana enfocada de la app al frente (en MacBook con notch la ventana "Menubar" del Window Server nunca desaparece) y, en pantallas sin notch, la ausencia de "Menubar". Se esconde el notch si algo suena o la app es de video o un navegador; al volver, `ActivityCenter.holdBareNotchThenRestore()`.
 - Todo lo que consulta `CGWindowList` corre fuera del hilo principal.

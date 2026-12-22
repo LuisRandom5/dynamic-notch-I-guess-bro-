@@ -1,0 +1,152 @@
+package com.luisrandom.casatv
+
+import com.luisrandom.casatv.AlertEngine.Companion.MINUTE
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Test
+
+class AlertEngineTest {
+    private val t0 = 1_700_000_000_000L
+
+    private fun washer(online: Boolean = true, vararg status: Pair<String, String>) =
+        Washer(Appliance("025", "Lavadora", online, mapOf("machine_status" to "2", "Current_program_phase" to "3",
+            "Selected_program_ID" to "7", "Selected_program_remaining_time_in_minutes" to "40", "Door_status" to "3",
+            "error_code" to "0") + status))
+
+    private fun fridge(online: Boolean = true, vararg status: Pair<String, String>) =
+        Fridge(Appliance("026", "Refri", online, mapOf("refrigerator_real_temperature" to "4",
+            "freeze_real_temperature" to "-18", "refr_room_open" to "0") + status))
+
+    private fun titles(events: List<AlertEvent>) = events.filterIsInstance<AlertEvent.Show>().map { it.notice.title }
+    private val done = arrayOf("machine_status" to "1", "Current_program_phase" to "10")
+
+    @Test fun `avisa una vez al terminar y recuerda a los 15 min`() {
+        val e = AlertEngine()
+        assertTrue(e.update(washer(), null, t0).isEmpty())
+        assertEquals(listOf("La ropa está lista"), titles(e.update(washer(true, *done), null, t0 + 40 * MINUTE)))
+        assertTrue(e.update(washer(true, *done), null, t0 + 41 * MINUTE).isEmpty())
+        assertEquals(listOf("La ropa sigue en la lavadora"), titles(e.update(washer(true, *done), null, t0 + 56 * MINUTE)))
+        assertTrue(e.update(washer(true, *done), null, t0 + 57 * MINUTE).isEmpty())
+    }
+
+    @Test fun `al abrir la puerta se quita el aviso y no recuerda`() {
+        val e = AlertEngine()
+        e.update(washer(), null, t0)
+        e.update(washer(true, *done), null, t0 + 40 * MINUTE)
+        assertEquals(listOf(AlertEvent.Clear("washer")), e.update(washer(true, *done, "Door_status" to "1"), null, t0 + 42 * MINUTE))
+        assertTrue(e.update(washer(true, *done), null, t0 + 70 * MINUTE).isEmpty())
+    }
+
+    @Test fun `si la cancelan a la mitad no avisa`() {
+        val e = AlertEngine()
+        e.update(washer(), null, t0)
+        assertTrue(e.update(washer(true, "machine_status" to "1", "Current_program_phase" to "0"), null, t0 + 5 * MINUTE).isEmpty())
+        assertFalse(e.wantsFastPolling)
+    }
+
+    @Test fun `un corte de Wi-Fi a media lavada no es el final`() {
+        val e = AlertEngine()
+        e.update(washer(), null, t0)
+        assertTrue(e.update(washer(false), null, t0 + 10 * MINUTE).isEmpty())
+        assertTrue(e.update(washer(true, "Selected_program_remaining_time_in_minutes" to "20"), null, t0 + 20 * MINUTE).isEmpty())
+        assertEquals(1, titles(e.update(washer(true, *done), null, t0 + 40 * MINUTE)).size)
+    }
+
+    @Test fun `terminó y se apagó mientras la tele dormía`() {
+        val saved = AlertEngine().also { it.update(washer(), null, t0) }.state.toJson()
+        // La tele se prende 3 h después, incluso tras reiniciarse
+        val e = AlertEngine(EngineState.fromJson(saved))
+        val events = e.update(washer(false), null, t0 + 180 * MINUTE)
+        assertEquals(listOf("La ropa está lista"), titles(events))
+        assertEquals("Algodón", (events[0] as AlertEvent.Show).notice.message)
+        assertTrue(e.update(washer(false), null, t0 + 181 * MINUTE).isEmpty())
+        // Al día siguiente ya no viene al caso
+        val late = AlertEngine(EngineState.fromJson(saved))
+        assertTrue(late.update(washer(false), null, t0 + 24 * 60 * MINUTE).isEmpty())
+        assertFalse(late.state.washerActive)
+    }
+
+    @Test fun `si ya sacaron la ropa no avisa`() {
+        val e = AlertEngine()
+        e.update(washer(), null, t0)
+        assertTrue(titles(e.update(washer(true, *done, "Door_status" to "1"), null, t0 + 40 * MINUTE)).isEmpty())
+    }
+
+    @Test fun `una respuesta incompleta de la nube no cambia nada`() {
+        val e = AlertEngine()
+        e.update(washer(), fridge(true, "refr_room_open" to "1"), t0)
+        val before = e.state
+        val events = e.update(Washer(Appliance("025", "Lavadora", true, emptyMap())),
+            Fridge(Appliance("026", "Refri", true, mapOf("sf_mode" to "0"))), t0 + MINUTE)
+        assertTrue(events.isEmpty())
+        assertEquals(before.copy(lastUpdateAt = t0 + MINUTE), e.state)
+        assertEquals(1, titles(e.update(washer(true, *done), null, t0 + 40 * MINUTE)).size)
+    }
+
+    @Test fun `error una sola vez y se quita al resolverse`() {
+        val e = AlertEngine()
+        assertEquals(listOf("Lavadora: Error F05"), titles(e.update(washer(true, "error_code" to "5"), null, t0)))
+        assertTrue(e.update(washer(true, "error_code" to "5"), null, t0 + MINUTE).isEmpty())
+        assertEquals(listOf(AlertEvent.Clear("washer")), e.update(washer(), null, t0 + 2 * MINUTE))
+    }
+
+    @Test fun `puerta del refri abierta un minuto, y se quita al cerrarla`() {
+        val e = AlertEngine()
+        assertTrue(e.update(null, fridge(true, "refr_room_open" to "1"), t0).isEmpty())
+        assertTrue(e.wantsFastPolling)
+        assertEquals(listOf("La puerta del refri está abierta"), titles(e.update(null, fridge(true, "refr_room_open" to "1"), t0 + MINUTE)))
+        assertTrue(e.update(null, fridge(true, "refr_room_open" to "1"), t0 + 2 * MINUTE).isEmpty())
+        assertEquals(listOf(AlertEvent.Clear("fridge")), e.update(null, fridge(), t0 + 3 * MINUTE))
+    }
+
+    @Test fun `si pita avisa de inmediato y dice que es el congelador`() {
+        assertEquals(listOf("La puerta del congelador está abierta"),
+            titles(AlertEngine().update(null, fridge(true, "open_freeze_door_alarm" to "1"), t0)))
+    }
+
+    @Test fun `dos aperturas separadas por horas no son una puerta olvidada`() {
+        val e = AlertEngine()
+        e.update(null, fridge(true, "refr_room_open" to "1"), t0)
+        assertTrue(e.update(null, fridge(true, "refr_room_open" to "1"), t0 + 300 * MINUTE).isEmpty())
+    }
+
+    @Test fun `refri caliente por 15 minutos`() {
+        val e = AlertEngine()
+        val hot = "refrigerator_real_temperature" to "11"
+        for (m in 0..14) assertTrue(e.update(null, fridge(true, hot), t0 + m * MINUTE).isEmpty())
+        assertEquals(listOf("El refri está a 11°"), titles(e.update(null, fridge(true, hot), t0 + 15 * MINUTE)))
+        assertTrue(e.update(null, fridge(true, hot), t0 + 16 * MINUTE).isEmpty())
+        assertEquals(listOf(AlertEvent.Clear("fridge")), e.update(null, fridge(), t0 + 17 * MINUTE))
+    }
+
+    @Test fun `el estado sobrevive guardarse`() {
+        val s = EngineState(1, true, 2, "Algodón", true, 3, true, 4, true, 5, 6, true)
+        assertEquals(s, EngineState.fromJson(s.toJson()))
+        assertEquals(EngineState(), EngineState.fromJson(EngineState().toJson()))
+        assertEquals(EngineState(), EngineState.fromJson("roto"))
+    }
+}
+
+class ConnectLifeClientTest {
+    /** Idéntico a lo que firma la librería de Python y la app de la Mac (HomeApplianceTests.swift) */
+    @Test fun `la cadena que se firma es la misma que en la Mac`() {
+        val params = ConnectLifeClient.gatewayParameters("tok", "1700000000000", "00112233445566778899aabbccddeeff")
+        assertEquals("accessToken=tok&appId=47110565134383&appSecret=yOzhz6junYno-nmULM3Wr7PU_dpSZN22ZdluvVWZ4uW5ZwwG8fIGCHTbrhcnU-iv&languageId=12&randStr=00112233445566778899aabbccddeeff&timeStamp=1700000000000&timezone=1.0&version=5.0D9519A4B756946F081B7BB5B5E8D1197",
+            ConnectLifeClient.signingString(params - "sign"))
+        assertEquals(256, java.util.Base64.getDecoder().decode(params["sign"]).size)
+    }
+
+    @Test fun `escapa todo lo que no es seguro`() {
+        assertEquals("sign=a%2Bb%2Fc%3D", ConnectLifeClient.formEncode(mapOf("sign" to "a+b/c=")))
+        assertEquals("p=%C3%B1%20%26", ConnectLifeClient.formEncode(mapOf("p" to "ñ &")))
+    }
+
+    @Test fun `lee los aparatos`() {
+        val a = ConnectLifeClient.parseAppliance(JSONObject(
+            """{"deviceId":"a","deviceTypeCode":"025","deviceNickName":null,"offlineState":1,"statusList":{"machine_status":"2","Current_program_phase":3}}"""))!!
+        assertTrue(a.isWasher && a.isOnline)
+        assertEquals("Lavadora", Washer(a).name)
+        assertTrue(Washer(a).isCycleActive)
+        assertNull(ConnectLifeClient.parseAppliance(JSONObject("{}")))
+    }
+}

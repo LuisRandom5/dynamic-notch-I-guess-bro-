@@ -30,6 +30,7 @@
   - También por HTTP local o con `dynamicnotch://` desde Atajos.
   - Ver [docs/API.md](docs/API.md).
 - 🗣️ **Atajos, Siri e inglés:** acciones nativas en la app Atajos, y la interfaz en inglés si tu Mac está en inglés.
+- 🏠 **Casa:** lavadora y refri de ConnectLife (Hisense, Gorenje, ASKO) y control de tu Google TV desde la isla. Con [Casa TV](tv-app/README.md), los avisos salen en la tele aunque la Mac esté apagada.
 - 📁 **Repisa:** arrastra archivos al notch para guardarlos un rato y llevarlos a otra app.
 - ⚡ **Nativa y ligera:**
   - Swift, SwiftUI y AppKit, sin Electron.

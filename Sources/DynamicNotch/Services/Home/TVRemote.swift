@@ -101,6 +101,14 @@ public final class TVRemote: ObservableObject {
         return output.contains("mWakefulness=") ? false : nil
     }
 
+    /// Abre el servicio de PiPup, sin mostrar su pantalla ni interrumpir lo que estén viendo. `am` termina con 0 aunque
+    /// no lo encuentre: el error viene en el texto.
+    public func startPiPup() async -> Bool {
+        guard isAvailable, let output = await adb(["shell", "am", "start-foreground-service", "-n", "nl.rogro82.pipup/.PiPupService"])
+        else { return false }
+        return output.contains("Starting service") && !output.contains("Error")
+    }
+
     /// Prendida, app abierta y volumen, en una sola llamada
     public func refresh() async {
         guard let output = await adb(["shell",

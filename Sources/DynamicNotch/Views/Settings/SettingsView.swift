@@ -754,7 +754,7 @@ public struct SettingsView: View {
 
         SettingsGroup("En la tele") {
             SettingToggle("Avisos en la tele",
-                          "Los avisos de la lavadora y el refri también salen en la pantalla de tu tele, encima de lo que estés viendo. Necesita la app PiPup en la tele.",
+                          "Los avisos de la lavadora y el refri también salen en la pantalla de tu tele, encima de lo que estés viendo. Con la app Casa TV en la tele salen aunque la Mac esté apagada; sin ella, los manda la Mac y se necesita PiPup.",
                           isOn: $tvNotifier.isEnabled)
             SettingRow(tvNotifier.tvName ?? L("Ninguna tele elegida"),
                        tvNotifier.tvHost.map { String(format: L("En %@"), $0) } ?? L("Busca tu tele con Google TV en la red de tu casa.")) {
@@ -774,6 +774,13 @@ public struct SettingsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+            SettingRow(L("App Casa TV"), tvNotifier.tvAppHandlesNotices
+                       ? L("Funcionando: la tele avisa sola, sin la Mac")
+                       : L("Sin responder: los avisos los manda esta Mac")) {
+                Button(L("Comprobar")) { Task { await tvNotifier.refreshTVApp() } }
+                    .disabled(tvNotifier.tvHost == nil)
+            }
+            .task { await tvNotifier.refreshTVApp() }
             SettingPicker("Dónde aparece", nil, selection: $tvNotifier.corner) { $0.title }
             SettingRow(L("Probar"), tvNotifier.lastResult) {
                 Button(L("Mandar aviso de prueba")) { tvNotifier.sendTest() }

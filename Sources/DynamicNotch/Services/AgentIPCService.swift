@@ -101,6 +101,8 @@ public final class AgentIPCService {
             tcpOptions.enableKeepalive = true
             let params = NWParameters(tls: nil, tcp: tcpOptions)
             params.allowLocalEndpointReuse = true
+            // Sólo en la interfaz interna: sin esto el puerto se abría también en la Wi-Fi y dependía del filtro de abajo
+            params.requiredInterfaceType = .loopback
             
             guard let nwPort = NWEndpoint.Port(rawValue: self.port) else {
                 DNDLogger.log("AgentIPCService: Puerto inválido: \(self.port)")
@@ -142,14 +144,10 @@ public final class AgentIPCService {
     
     private func handleNewConnection(_ connection: NWConnection) {
         // Enforce strictly local loopback
-        if case let .hostPort(host, _) = connection.endpoint {
-            let hostStr = "\(host)"
-            let isLocal = hostStr.contains("127.0.0.1") || hostStr.contains("::1") || hostStr.contains("localhost")
-            if !isLocal {
-                DNDLogger.log("AgentIPCService: Rechazada conexión no local desde: \(hostStr)")
-                connection.cancel()
-                return
-            }
+        guard case let .hostPort(host, _) = connection.endpoint, Self.isLoopback(host) else {
+            DNDLogger.log("AgentIPCService: Rechazada conexión no local desde: \(connection.endpoint)")
+            connection.cancel()
+            return
         }
         
         connection.start(queue: queue)
@@ -169,6 +167,12 @@ public final class AgentIPCService {
             var currentData = accumulatedData
             if let data = data, !data.isEmpty {
                 currentData.append(data)
+            }
+            // Nadie manda tanto (un diff grande pesa cientos de KB): se corta antes de llenar la memoria
+            guard currentData.count <= Self.maxRequestBytes else {
+                DNDLogger.log("AgentIPCService: petición demasiado grande, se descarta")
+                connection.cancel()
+                return
             }
             
             // Buscar fin de encabezados HTTP
@@ -209,7 +213,7 @@ public final class AgentIPCService {
                 let lower = line.lowercased()
                 if lower.hasPrefix("content-length:") {
                     let valStr = line.dropFirst("content-length:".count).trimmingCharacters(in: .whitespaces)
-                    contentLength = Int(valStr) ?? 0
+                    contentLength = max(0, Int(valStr) ?? 0)
                     break
                 }
             }
@@ -238,6 +242,18 @@ public final class AgentIPCService {
         }
     }
     
+    static let maxRequestBytes = 8 * 1024 * 1024
+
+    /// Direcciones de esta misma Mac. Se compara la dirección, no su texto: buscar "::1" también aceptaba las de
+    /// otros equipos de la red, como fe80::1234:5678.
+    static func isLoopback(_ host: NWEndpoint.Host) -> Bool {
+        switch host {
+        case .ipv4(let address): return address.isLoopback
+        case .ipv6(let address): return address.isLoopback || (address.asIPv4?.isLoopback ?? false)
+        default: return false
+        }
+    }
+
     /// Sólo programas de esta Mac (scripts, hooks, `dynamicnotch`): una página web abierta en el navegador podría
     /// mandar peticiones a 127.0.0.1 y leer o mostrar cosas en la isla. Los navegadores siempre agregan `Origin` o
     /// `Sec-Fetch-*` (las herramientas de línea de comandos no), y `Host` distinto de localhost delata un DNS rebinding.

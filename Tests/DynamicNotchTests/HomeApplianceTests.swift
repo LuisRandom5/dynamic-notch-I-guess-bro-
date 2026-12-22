@@ -68,6 +68,44 @@ import Testing
         #expect(WasherStatus.programs.allSatisfy { WasherStatus.programName($0) != nil })
     }
 
+    /// Reanudar se reintenta con el programa sólo si se acaba de confirmar que sigue en pausa
+    @Test func resumeRetriesOnlyWithFreshData() {
+        var status = Self.washingStatus
+        status["machine_status"] = "3"
+        let paused = WasherStatus(name: "", model: "", isOnline: true, status: status)
+        let running = WasherStatus(name: "", model: "", isOnline: true, status: Self.washingStatus)
+        let now = Date()
+        #expect(HomeStore.shouldRetryResume(paused, lastPollAt: now.addingTimeInterval(-3), now: now))
+        #expect(!HomeStore.shouldRetryResume(paused, lastPollAt: now.addingTimeInterval(-60), now: now))
+        #expect(!HomeStore.shouldRetryResume(paused, lastPollAt: nil, now: now))
+        #expect(!HomeStore.shouldRetryResume(running, lastPollAt: now, now: now))
+    }
+
+    /// Una respuesta incompleta de la nube conserva lo último que se supo
+    @Test func incompleteAnswersKeepLastKnownState() {
+        func appliance(_ puid: String, _ status: [String: String]) -> ConnectLifeAppliance {
+            ConnectLifeAppliance(deviceId: puid, puid: puid, nickname: "", typeCode: "025", featureCode: "",
+                                 featureName: "", isOnline: true, status: status)
+        }
+        let last = [appliance("a", Self.washingStatus), appliance("b", ["x": "1"])]
+        let result = HomeStore.completed([appliance("a", ["Current_program_phase": "4"])], with: last)
+        #expect(result.map(\.puid) == ["a", "b"])
+        let washer = WasherStatus(name: "", model: "", isOnline: true, status: result[0].status)
+        #expect(washer.isCycleActive && washer.phase == .rinse)
+        #expect(HomeStore.completed([appliance("c", [:])], with: []).map(\.puid) == ["c"])
+    }
+
+    /// Con la app de la tele funcionando la Mac no repite el aviso; ante cualquier duda, lo manda la Mac
+    @Test func tvAppStatus() {
+        func working(_ json: String) -> Bool { TVNotifier.tvAppIsWorking(status: Data(json.utf8)) }
+        #expect(working(#"{"app":"casa-tv","signedIn":true,"canDraw":true,"secondsSinceUpdate":40}"#))
+        #expect(!working(#"{"app":"casa-tv","signedIn":true,"canDraw":true,"secondsSinceUpdate":900}"#))
+        #expect(!working(#"{"app":"casa-tv","signedIn":true,"canDraw":true,"secondsSinceUpdate":-1}"#))
+        #expect(!working(#"{"app":"casa-tv","signedIn":false,"canDraw":true,"secondsSinceUpdate":4}"#))
+        #expect(!working(#"{"app":"casa-tv","signedIn":true,"canDraw":false,"secondsSinceUpdate":4}"#))
+        #expect(!working("no es json"))
+    }
+
     @Test func fridgeTemperaturesSkipMissingSensors() {
         let fridge = FridgeStatus(name: "Refri", model: "BCD-668WP1NWF1R1/HC1(H)", isOnline: true, status: [
             "refrigerator_temperature": "4", "refrigerator_real_temperature": "8",

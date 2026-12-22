@@ -80,6 +80,11 @@ public final class TVNotifier: ObservableObject {
     public func notify(_ notice: Notice) {
         guard isReady else { return }
         Task {
+            // Con la app Casa TV funcionando, la tele avisa sola: mandarlo también desde aquí lo mostraría dos veces
+            if await refreshTVApp() {
+                DNDLogger.log("Tele: \(notice.title) lo muestra la app Casa TV")
+                return
+            }
             if await TVRemote.shared.isScreenOn() == false {
                 hold(notice)
                 return
@@ -107,6 +112,8 @@ public final class TVNotifier: ObservableObject {
                 if await TVRemote.shared.isScreenOn() == true {
                     let due = self.waiting
                     self.waiting = []
+                    // La app de la tele también los guardó y los muestra al prenderla
+                    if await self.refreshTVApp() { break }
                     DNDLogger.log("Tele: la prendieron; mostrando \(due.count) aviso(s) pendiente(s)")
                     for item in due {
                         // Sin reintento: si vuelve a fallar no se encola otra vez (no da vueltas para siempre)
@@ -118,6 +125,33 @@ public final class TVNotifier: ObservableObject {
             }
             self?.waitTask = nil
         }
+    }
+
+    // MARK: - App Casa TV
+
+    /// La app de la tele (carpeta tv-app) pregunta a ConnectLife por su cuenta y avisa sin la Mac. Su estado se lee en
+    /// http://<tele>:7981/status.
+    @Published public private(set) var tvAppHandlesNotices = false
+    static let tvAppPort = 7981
+
+    @discardableResult
+    public func refreshTVApp() async -> Bool {
+        var handles = false
+        if let host = tvHost, let url = URL(string: "http://\(host):\(Self.tvAppPort)/status"),
+           let (data, _) = try? await URLSession.shared.data(for: URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 2)) {
+            handles = Self.tvAppIsWorking(status: data)
+        }
+        if tvAppHandlesNotices != handles { tvAppHandlesNotices = handles }
+        return handles
+    }
+
+    /// Tiene cuenta, puede dibujar encima y supo de los aparatos hace menos de 5 minutos. Si algo falla, avisa la Mac.
+    nonisolated static func tvAppIsWorking(status data: Data) -> Bool {
+        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              json["app"] as? String == "casa-tv",
+              json["signedIn"] as? Bool == true, json["canDraw"] as? Bool == true,
+              let age = (json["secondsSinceUpdate"] as? NSNumber)?.doubleValue else { return false }
+        return age >= 0 && age < 300
     }
 
     public func sendTest() {
@@ -150,6 +184,13 @@ public final class TVNotifier: ObservableObject {
             if retry, let name = tvName, let tv = await findTV(named: name), tv.host != host {
                 DNDLogger.log("Tele: \(name) ahora está en \(tv.host)")
                 choose(tv)
+                await send(notice, retry: false)
+                return
+            }
+            // Prendida pero con PiPup cerrada (la TCL no la deja arrancar sola): se abre su servicio y se reintenta
+            if retry, await TVRemote.shared.startPiPup() {
+                DNDLogger.log("Tele: PiPup estaba cerrada; se abrió y se reintenta")
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
                 await send(notice, retry: false)
                 return
             }

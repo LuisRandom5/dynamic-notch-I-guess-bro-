@@ -49,6 +49,8 @@ public final class HomeStore: ObservableObject {
     private var client: ConnectLifeClient?
     private var pollTask: Task<Void, Never>?
     private var consecutiveFailures = 0
+    /// Cuándo contestó la nube por última vez
+    private var lastPollAt: Date?
     /// Lo último que reportó la nube, sin los cambios pendientes encima
     private var lastAppliances: [ConnectLifeAppliance] = []
     private var pending: [String: PendingChange] = [:]
@@ -134,6 +136,7 @@ public final class HomeStore: ObservableObject {
         sendTasks = [:]
         pending = [:]
         pendingKeys = []
+        missedPolls = [:]
         lastAppliances = []
         apply(HomeSnapshot())
     }
@@ -161,8 +164,9 @@ public final class HomeStore: ObservableObject {
         guard let client else { return Self.idleInterval }
         if snapshot.isEmpty { connection = .connecting }
         do {
-            let appliances = try await client.appliances()
+            let appliances = completed(try await client.appliances())
             consecutiveFailures = 0
+            lastPollAt = Date()
             logChanges(from: lastAppliances, to: appliances)
             lastAppliances = appliances
             reconcilePending(with: appliances)
@@ -215,7 +219,10 @@ public final class HomeStore: ObservableObject {
             // Iniciar lleva el programa y sus ajustes en la misma orden: la lavadora sólo usa los que llegan junto
             // con el "iniciar" y, si "iniciar" va solo, lo ignora (connectlife-ha #655, verificado en una lavadora)
             var worked = await self.sendAndConfirm(action, properties: Self.payload(action, washer, withProgram: action == .start && !resuming))
-            if !worked && resuming, let now = self.washer, now.canResume {
+            // Sólo si una consulta reciente confirma que sigue en pausa: sin conexión se vería la pausa de antes, y
+            // mandar el programa completo podría reiniciar un ciclo que ya iba corriendo
+            if !worked && resuming, let now = self.washer,
+               Self.shouldRetryResume(now, lastPollAt: self.lastPollAt, now: Date()) {
                 // Reanudar con "iniciar" solo no le hizo caso (23 oct): se intenta una vez como lo hace al iniciar
                 DNDLogger.log("Casa: reanudar solo no funcionó; reintento con el programa")
                 worked = await self.sendAndConfirm(action, properties: Self.payload(action, now, withProgram: true))
@@ -267,6 +274,11 @@ public final class HomeStore: ObservableObject {
         }
         DNDLogger.log("Casa: la lavadora no hizo caso a \(summary) (machine_status \(washerStatusValue("machine_status") ?? "?"), Door_status \(washerStatusValue("Door_status") ?? "?"))")
         return false
+    }
+
+    nonisolated static func shouldRetryResume(_ washer: WasherStatus, lastPollAt: Date?, now: Date) -> Bool {
+        guard washer.canResume, let lastPollAt else { return false }
+        return now.timeIntervalSince(lastPollAt) < 10
     }
 
     static func actionTookEffect(_ action: WasherAction, _ washer: WasherStatus) -> Bool {
@@ -371,6 +383,29 @@ public final class HomeStore: ObservableObject {
                                         typeCode: appliance.typeCode, featureCode: appliance.featureCode,
                                         featureName: appliance.featureName, isOnline: appliance.isOnline, status: status)
         }
+    }
+
+    /// Consultas seguidas en las que la nube omitió un aparato
+    private var missedPolls: [String: Int] = [:]
+
+    /// La nube a veces manda un aparato sin parte de su estado, o lo omite. Se completa con lo último que se supo: si
+    /// no, un ciclo en marcha parecía detenido y se perdía el aviso de "La ropa está lista".
+    private func completed(_ new: [ConnectLifeAppliance]) -> [ConnectLifeAppliance] {
+        for appliance in lastAppliances {
+            missedPolls[appliance.puid] = new.contains { $0.puid == appliance.puid } ? nil : (missedPolls[appliance.puid] ?? 0) + 1
+        }
+        return Self.completed(new, with: lastAppliances.filter { (missedPolls[$0.puid] ?? 0) <= 3 })
+    }
+
+    nonisolated static func completed(_ new: [ConnectLifeAppliance], with last: [ConnectLifeAppliance]) -> [ConnectLifeAppliance] {
+        let merged = new.map { appliance -> ConnectLifeAppliance in
+            guard let before = last.first(where: { $0.puid == appliance.puid }) else { return appliance }
+            return ConnectLifeAppliance(deviceId: appliance.deviceId, puid: appliance.puid, nickname: appliance.nickname,
+                                        typeCode: appliance.typeCode, featureCode: appliance.featureCode,
+                                        featureName: appliance.featureName, isOnline: appliance.isOnline,
+                                        status: before.status.merging(appliance.status) { _, new in new })
+        }
+        return merged + last.filter { before in !new.contains { $0.puid == before.puid } }
     }
 
     /// Qué cambió desde la consulta anterior (para saber qué manda cada aparato y cuándo; p. ej. al abrir la puerta)

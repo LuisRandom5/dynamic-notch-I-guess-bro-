@@ -59,6 +59,20 @@
 - **Lo que no se puede:** encender la lavadora a distancia. Al apagarse sola también apaga su Wi-Fi, así que ni la app ConnectLife la alcanza.
 - **Banco de pruebas nuevo** (compilación de desarrollo, directo en el menú de la barra): barra lateral por tema (Avisos, Batería y sistema, Casa y tele, Actividades, Música, AirPods, Herramientas) y una tarjeta por prueba. En "Casa y tele" está cada aviso en la isla y en la tele, y sólo en la tele. El panel de antes sigue como "Vidrio y capas".
 
+### Casa TV: avisos en la tele sin la Mac (nuevo)
+- **App para la tele** (`tv-app/`): pregunta a ConnectLife por su cuenta y avisa cuando la ropa está lista, si sigue en la lavadora, si hay un error, si el refri o el congelador se quedan abiertos o si se calientan. Funciona con la Mac apagada o fuera de casa. Se instala con `./scripts/tv_app.sh install <ip>`.
+- **Con la tele apagada:** guarda el aviso y, al prenderla, muestra sólo lo que sigue siendo cierto.
+- **Sin avisos dobles:** si la app de la tele está funcionando, la Mac no manda los suyos; si falla, la Mac los vuelve a mandar. Ajustes › Casa dice quién está avisando.
+
+### Correcciones de Casa
+- **PiPup cerrada:** los avisos ya no se pierden; la Mac abre su servicio sin interrumpir la tele y reintenta. La TCL no la dejaba arrancar sola.
+- **Respuestas incompletas de ConnectLife:** a veces la nube omite un aparato o parte de su estado, y eso podía perder "La ropa está lista". Ahora se completa con lo último que se supo.
+- **Reanudar la lavadora:** el segundo intento, que manda el programa completo, sólo se hace si se acaba de confirmar que sigue en pausa. Sin conexión podía reiniciar un ciclo en marcha.
+- **En inglés:** traducidos los textos de Casa y de la tele que faltaban.
+
+### Seguridad
+- **Servidor local (48123) sólo en esta Mac:** antes el puerto se abría también en la red y el filtro aceptaba algunas direcciones IPv6 de otros equipos. Ahora escucha sólo en la interfaz interna, compara la dirección exacta y descarta peticiones de más de 8 MB.
+
 ### Integraciones nuevas (Ajustes › Actividades › Integraciones del sistema)
 - **Carga completa:** aviso al llegar al 100 % con el cargador conectado (una vez por conexión).
 - **Notas de Voz:** mientras grabas, la isla muestra la onda roja y el tiempo, como en el iPhone.
@@ -72,6 +86,7 @@
 ### Rendimiento
 - Deslizar para cerrar la isla abierta va fluido: antes cada movimiento de los dedos hacía recalcular casi toda la app (40–55 % de CPU, se sentía trabado con el desenfoque); ahora sólo se redibuja lo que se mueve (≈ 12 %), y el desenfoque cambia en 8 escalones en vez de con cada evento.
 - Con música, el uso de CPU baja de ~22 % a ~13 %.
+- El brillo ya no se consulta casi 7 veces por segundo: se lee sólo al tocar sus teclas.
 - Fuga de memoria: el interceptor de volumen y brillo retenía cada tecla pulsada (miles de eventos por hora que nunca se liberaban).
 - El monitor de "app a la vista" acumulaba observadores cada vez que se reactivaba.
 - Cachés de letras y carátulas con límite.
