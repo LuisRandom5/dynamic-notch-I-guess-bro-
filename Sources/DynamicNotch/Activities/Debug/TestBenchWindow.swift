@@ -463,7 +463,7 @@ private struct HomeBenchSection: View {
                         ForEach(HomeActivityProvider.Simulation.allCases) { simulation in
                             BenchTile(item: BenchItem(title: simulation.title, detail: tv.tvName ?? "Tele",
                                                       icon: "tv", color: color(simulation)) {
-                                TVNotifier.shared.notify(HomeActivityProvider.tvNotice(for: simulation))
+                                TVNotifier.shared.notify(HomeActivityProvider.tvNotice(for: simulation), isTest: true)
                             })
                         }
                     }

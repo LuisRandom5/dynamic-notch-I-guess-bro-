@@ -71,7 +71,8 @@ Conecta el ASUS. En **Isla Dinámica › Dónde se ve** elige su pantalla, y en 
     - Cierra Dynamic Notch en la Mac y deja abierta la puerta del refri más de un minuto: debe salir el aviso; al cerrarla se va.
     - Pon una lavada y apaga la tele antes de que termine: al prenderla sale "La ropa está lista".
     - Desenchufa la tele un minuto y vuelve a prenderla: la app arranca sola (Ajustes › Casa › "Comprobar" debe decir "Funcionando").
-    - Con Dynamic Notch abierto, cada aviso sale una sola vez en la tele.
+    - Con Dynamic Notch abierto, cada aviso real sale una sola vez en la tele.
+    - Banco de pruebas › "Casa y tele": cada botón muestra su aviso en la tele, en la esquina elegida.
 22f. **Teclas de brillo:** suben y bajan igual que antes, también después de que macOS cambie el brillo solo.
 
 ## C. Pendientes que dependen de ti

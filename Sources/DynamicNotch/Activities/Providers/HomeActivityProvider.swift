@@ -230,7 +230,7 @@ public final class HomeActivityProvider: ObservableObject {
             activity.alert = ActivityAlertConfiguration(sound: true, soundWhenBusy: true)
             TVNotifier.shared.notify(.init(title: washer.name + ": " + headline,
                                            message: L("Revisa la pantalla de la lavadora"),
-                                           symbol: "exclamationmark.triangle.fill", tint: DesignTokens.red))
+                                           symbol: "exclamationmark.triangle.fill", tint: DesignTokens.red), isTest: isSimulating)
         }
         present(activity)
     }
@@ -290,7 +290,7 @@ public final class HomeActivityProvider: ObservableObject {
             activity.alert = ActivityAlertConfiguration(sound: true, soundWhenBusy: true)
             // 30 s: es el aviso que más importa ver
             TVNotifier.shared.notify(.init(title: title, message: subtitle, symbol: "washer.fill", tint: DesignTokens.green,
-                                           duration: 30))
+                                           duration: 30), isTest: isSimulating)
         }
         present(activity)
     }
@@ -407,7 +407,8 @@ public final class HomeActivityProvider: ObservableObject {
             let isWarm = symbol == "thermometer.high"
             TVNotifier.shared.notify(.init(title: title,
                                            message: isWarm ? subtitle : L("Ciérrala para que no se pierda el frío"),
-                                           symbol: isWarm ? "thermometer.high" : "refrigerator.fill", tint: tint))
+                                           symbol: isWarm ? "thermometer.high" : "refrigerator.fill", tint: tint),
+                                       isTest: isSimulating)
         }
         present(activity)
     }
@@ -448,6 +449,7 @@ public final class HomeActivityProvider: ObservableObject {
 
     /// Hasta cuándo manda la simulación sobre los datos reales
     private var simulationEndsAt: Date?
+    private var isSimulating: Bool { simulationEndsAt.map { Date() < $0 } ?? false }
     static let simulationDuration: TimeInterval = 45
 
     private static func sampleWasher(_ status: [String: String] = [:]) -> WasherStatus {

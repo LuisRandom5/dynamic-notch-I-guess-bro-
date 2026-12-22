@@ -101,6 +101,27 @@ public final class TVRemote: ObservableObject {
         return output.contains("mWakefulness=") ? false : nil
     }
 
+    public enum CasaTVResult: Equatable {
+        case shown, screenOff
+        /// No está instalada, le falta el permiso o la tele no contestó
+        case unavailable
+    }
+
+    /// Le pasa un aviso a la app Casa TV. Va por ADB y no por la red: sólo esta Mac, autorizada en la tele, puede hacerlo.
+    /// En base64 para que los acentos y las comillas lleguen intactos.
+    public func showInCasaTV(_ payload: Data) async -> CasaTVResult {
+        guard isAvailable, let output = await adb(["shell", "am", "broadcast", "-f", "0x10000000", "-n",
+            "com.luisrandom.casatv/.MacReceiver", "--es", "n", payload.base64EncodedString()]) else { return .unavailable }
+        return Self.casaTVResult(output)
+    }
+
+    /// `am broadcast` termina con 0 aunque nadie lo reciba: la respuesta de la app viene en `data="…"`
+    nonisolated static func casaTVResult(_ output: String) -> CasaTVResult {
+        if output.contains(#"data="shown""#) { return .shown }
+        if output.contains(#"data="screen-off""#) { return .screenOff }
+        return .unavailable
+    }
+
     /// Abre el servicio de PiPup, sin mostrar su pantalla ni interrumpir lo que estén viendo. `am` termina con 0 aunque
     /// no lo encuentre: el error viene en el texto.
     public func startPiPup() async -> Bool {

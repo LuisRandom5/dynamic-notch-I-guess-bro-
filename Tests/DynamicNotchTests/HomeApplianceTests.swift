@@ -95,6 +95,25 @@ import Testing
         #expect(HomeStore.completed([appliance("c", [:])], with: []).map(\.puid) == ["c"])
     }
 
+    /// Lo que se le pasa a Casa TV y lo que contesta
+    @MainActor @Test func casaTVNotice() throws {
+        let notice = HomeActivityProvider.tvNotice(for: .fridgeDoor)
+        let data = try #require(TVNotifier.casaTVPayload(notice, corner: .bottomLeft))
+        let json = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        #expect(json["title"] as? String == notice.title)
+        #expect(json["icon"] as? String == "FRIDGE" && json["corner"] as? Int == 3)
+        #expect((json["color"] as? String)?.count == 6)
+        // Cada aviso del banco tiene su ícono en la tele (HOUSE es el de "no sé cuál")
+        for simulation in HomeActivityProvider.Simulation.allCases {
+            let payload = try #require(TVNotifier.casaTVPayload(HomeActivityProvider.tvNotice(for: simulation), corner: .topRight))
+            #expect(!String(decoding: payload, as: UTF8.self).contains("HOUSE"))
+        }
+        #expect(TVRemote.casaTVResult(#"Broadcast completed: result=-1, data="shown""#) == .shown)
+        #expect(TVRemote.casaTVResult(#"Broadcast completed: result=-1, data="screen-off""#) == .screenOff)
+        // Sin la app instalada `am` no marca error
+        #expect(TVRemote.casaTVResult("Broadcast completed: result=0") == .unavailable)
+    }
+
     /// Con la app de la tele funcionando la Mac no repite el aviso; ante cualquier duda, lo manda la Mac
     @Test func tvAppStatus() {
         func working(_ json: String) -> Bool { TVNotifier.tvAppIsWorking(status: Data(json.utf8)) }

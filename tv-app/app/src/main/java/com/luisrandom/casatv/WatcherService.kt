@@ -57,7 +57,7 @@ class WatcherService : Service() {
     override fun onCreate() {
         super.onCreate()
         store = Store(this)
-        overlay = NoticeOverlay(this)
+        overlay = NoticeOverlay(this) { store.corner }
         startInForeground()
         registerReceiver(screen, IntentFilter(Intent.ACTION_SCREEN_ON).apply { addAction(Intent.ACTION_SCREEN_OFF) })
         server = StatusServer(::statusJson).also { it.start() }
@@ -67,6 +67,11 @@ class WatcherService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_RELOAD -> worker.post { reload() }
+            // La cola es la misma que la de los avisos propios: salen uno tras otro, no encimados
+            ACTION_SHOW -> MacNotice.parse(intent.getStringExtra(EXTRA_NOTICE))?.let {
+                store.corner = it.corner
+                main.post { overlay.show(it.notice) }
+            }
             ACTION_TEST -> main.post {
                 overlay.show(Notice("test", "Así se ven los avisos", "Casa TV · funciona sin la Mac", NoticeIcon.WASHER,
                     AlertEngine.BLUE, 8))
@@ -193,13 +198,18 @@ class WatcherService : Service() {
     companion object {
         const val ACTION_RELOAD = "reload"
         const val ACTION_TEST = "test"
+        const val ACTION_SHOW = "show"
+        private const val EXTRA_NOTICE = "n"
         private const val PENDING_LIMIT = 6 * 60 * 60 * 1000L
 
-        fun start(context: Context, action: String? = null) {
-            try {
-                context.startForegroundService(Intent(context, WatcherService::class.java).setAction(action))
+        fun start(context: Context, action: String? = null, notice: String? = null): Boolean {
+            return try {
+                context.startForegroundService(Intent(context, WatcherService::class.java).setAction(action)
+                    .putExtra(EXTRA_NOTICE, notice))
+                true
             } catch (e: Exception) {
                 Log.w(NoticeOverlay.TAG, "Android no dejó arrancar el servicio: ${e.javaClass.simpleName}")
+                false
             }
         }
     }

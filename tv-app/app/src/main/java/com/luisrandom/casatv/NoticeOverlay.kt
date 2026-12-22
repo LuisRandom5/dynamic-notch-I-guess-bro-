@@ -23,7 +23,7 @@ import android.widget.TextView
 import kotlin.math.min
 
 /** Dibuja los avisos encima de lo que estén viendo, uno a la vez, con la forma de la isla. Sólo desde el hilo principal. */
-class NoticeOverlay(private val context: Context) {
+class NoticeOverlay(private val context: Context, private val corner: () -> Int) {
     private val windows = context.getSystemService(WindowManager::class.java)
     private val handler = Handler(Looper.getMainLooper())
     private val queue = ArrayDeque<Notice>()
@@ -66,8 +66,14 @@ class NoticeOverlay(private val context: Context) {
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
             PixelFormat.TRANSLUCENT,
         ).apply {
-            gravity = Gravity.TOP or Gravity.END
-            y = dp(12)
+            gravity = when (corner()) {
+                1 -> Gravity.TOP or Gravity.START
+                2 -> Gravity.BOTTOM or Gravity.END
+                3 -> Gravity.BOTTOM or Gravity.START
+                4 -> Gravity.CENTER
+                else -> Gravity.TOP or Gravity.END
+            }
+            if (gravity != Gravity.CENTER) y = dp(12)
             title = "Casa TV"
         }
         try {
@@ -132,6 +138,7 @@ class NoticeOverlay(private val context: Context) {
                 NoticeIcon.FRIDGE -> R.drawable.ic_fridge
                 NoticeIcon.WARNING -> R.drawable.ic_warning
                 NoticeIcon.THERMOMETER -> R.drawable.ic_thermometer
+                NoticeIcon.HOUSE -> R.drawable.ic_house
             })
             setColorFilter(notice.color, android.graphics.PorterDuff.Mode.MULTIPLY)
             setPadding(dp(11), dp(11), dp(11), dp(11))

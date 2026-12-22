@@ -2,10 +2,10 @@ package com.luisrandom.casatv
 
 import org.json.JSONObject
 
-enum class NoticeIcon { WASHER, FRIDGE, WARNING, THERMOMETER }
+enum class NoticeIcon { WASHER, FRIDGE, WARNING, THERMOMETER, HOUSE }
 
 data class Notice(
-    /** "washer" o "fridge": un aviso nuevo del mismo aparato reemplaza al anterior */
+    /** "washer", "fridge", "mac" (lo mandó la Mac) o "test": un aviso nuevo del mismo aparato reemplaza al anterior */
     val key: String,
     val title: String,
     val message: String,

@@ -62,6 +62,7 @@
 ### Casa TV: avisos en la tele sin la Mac (nuevo)
 - **App para la tele** (`tv-app/`): pregunta a ConnectLife por su cuenta y avisa cuando la ropa está lista, si sigue en la lavadora, si hay un error, si el refri o el congelador se quedan abiertos o si se calientan. Funciona con la Mac apagada o fuera de casa. Se instala con `./scripts/tv_app.sh install <ip>`.
 - **Con la tele apagada:** guarda el aviso y, al prenderla, muestra sólo lo que sigue siendo cierto.
+- **Banco de pruebas:** sus avisos los dibuja Casa TV (PiPup queda de respaldo), en la esquina elegida en Ajustes, que la tele recuerda para los suyos. Van por ADB: nadie más en la red puede mostrar algo en la tele.
 - **Sin avisos dobles:** si la app de la tele está funcionando, la Mac no manda los suyos; si falla, la Mac los vuelve a mandar. Ajustes › Casa dice quién está avisando.
 
 ### Correcciones de Casa

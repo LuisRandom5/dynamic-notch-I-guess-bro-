@@ -127,6 +127,26 @@ class AlertEngineTest {
     }
 }
 
+class MacNoticeTest {
+    private fun parse(json: String) = MacNotice.parse(java.util.Base64.getEncoder().encodeToString(json.toByteArray()))
+
+    @Test fun `lee el aviso de la Mac`() {
+        val n = parse("""{"title":"La ropa está lista","message":"Algodón · 40°","icon":"WASHER","color":"30D158","seconds":30,"corner":2}""")!!
+        assertEquals(Notice("mac", "La ropa está lista", "Algodón · 40°", NoticeIcon.WASHER, AlertEngine.GREEN, 30), n.notice)
+        assertEquals(2, n.corner)
+    }
+
+    @Test fun `acota lo raro y descarta lo roto`() {
+        val n = parse("""{"title":"${"x".repeat(500)}","icon":"NADA","color":"zz","seconds":99999,"corner":9}""")!!
+        assertEquals(80, n.notice.title.length)
+        assertEquals(60, n.notice.seconds)
+        assertEquals(NoticeIcon.HOUSE to 0, n.notice.icon to n.corner)
+        assertNull(parse("""{"title":"  "}"""))
+        assertNull(MacNotice.parse("esto no es base64"))
+        assertNull(MacNotice.parse(null))
+    }
+}
+
 class ConnectLifeClientTest {
     /** Idéntico a lo que firma la librería de Python y la app de la Mac (HomeApplianceTests.swift) */
     @Test fun `la cadena que se firma es la misma que en la Mac`() {

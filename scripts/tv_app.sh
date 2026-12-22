@@ -26,10 +26,13 @@ echo "✅ $APK"
 
 TV="$2:5555"
 adb connect "$TV"
+WAS_INSTALLED=$(adb -s "$TV" shell pm list packages "$PACKAGE" | grep -c "$PACKAGE" || true)
 adb -s "$TV" install -r "$APK"
 # Dibujar encima de otras apps (como PiPup)
 adb -s "$TV" shell appops set "$PACKAGE" SYSTEM_ALERT_WINDOW allow
 # Las TCL bloquean el arranque automático con un permiso propio; en otras marcas no existe
 adb -s "$TV" shell appops set "$PACKAGE" AUTO_START allow 2>/dev/null || true
+# Al actualizar, el servicio se reabre solo: no hace falta interrumpir lo que estén viendo
+if [ "$WAS_INSTALLED" != 0 ]; then echo "📺 Casa TV actualizada"; exit 0; fi
 adb -s "$TV" shell am start -n "$PACKAGE/.MainActivity"
 echo "📺 Listo: escribe tu cuenta de ConnectLife en la tele"

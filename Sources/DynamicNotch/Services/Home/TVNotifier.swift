@@ -77,9 +77,14 @@ public final class TVNotifier: ObservableObject {
 
     /// Manda un aviso a la tele (si está activado). Si no contesta, busca la tele por su nombre y lo reintenta una vez.
     /// Con la pantalla apagada (PiPup acepta el aviso igual, pero nadie lo ve) se guarda y sale al prenderla.
-    public func notify(_ notice: Notice) {
+    /// `isTest`: del banco de pruebas. La tele no sabe de él, así que se manda siempre, y no se guarda para después.
+    public func notify(_ notice: Notice, isTest: Bool = false) {
         guard isReady else { return }
         Task {
+            if isTest {
+                await send(notice, retry: true, isTest: true)
+                return
+            }
             // Con la app Casa TV funcionando, la tele avisa sola: mandarlo también desde aquí lo mostraría dos veces
             if await refreshTVApp() {
                 DNDLogger.log("Tele: \(notice.title) lo muestra la app Casa TV")
@@ -157,14 +162,48 @@ public final class TVNotifier: ObservableObject {
     public func sendTest() {
         Task {
             await send(Notice(title: L("Así se ven los avisos"), message: L("Casa · Dynamic Notch"),
-                              symbol: "house.fill", tint: DesignTokens.blue, duration: 8), retry: true)
+                              symbol: "house.fill", tint: DesignTokens.blue, duration: 8), retry: true, isTest: true)
         }
     }
 
     /// Píxeles de la tele (1920 de ancho) por punto de la tarjeta: 372 pt quedan en unos 710 px
     static let pixelsPerPoint: CGFloat = 1.9
 
-    private func send(_ notice: Notice, retry: Bool) async {
+    /// Lo que recibe Casa TV (tv-app, MacReceiver.kt): lo dibuja la tele, con la misma cola que sus propios avisos
+    static func casaTVPayload(_ notice: Notice, corner: Corner) -> Data? {
+        let icon: String
+        switch notice.symbol {
+        case "washer.fill": icon = "WASHER"
+        case "refrigerator.fill": icon = "FRIDGE"
+        case "exclamationmark.triangle.fill": icon = "WARNING"
+        case "thermometer.high": icon = "THERMOMETER"
+        default: icon = "HOUSE"
+        }
+        let rgb = NSColor(notice.tint).usingColorSpace(.sRGB) ?? .systemBlue
+        let hex = [rgb.redComponent, rgb.greenComponent, rgb.blueComponent]
+            .map { String(format: "%02X", Int((min(1, max(0, $0)) * 255).rounded())) }.joined()
+        return try? JSONSerialization.data(withJSONObject: [
+            "title": notice.title, "message": notice.message, "icon": icon, "color": hex,
+            "seconds": notice.duration, "corner": corner.rawValue,
+        ] as [String: Any], options: [.sortedKeys])
+    }
+
+    /// Primero Casa TV; si no está, PiPup
+    private func send(_ notice: Notice, retry: Bool, isTest: Bool = false) async {
+        if let payload = Self.casaTVPayload(notice, corner: corner) {
+            switch await TVRemote.shared.showInCasaTV(payload) {
+            case .shown:
+                lastResult = L("Último aviso enviado") + " · " + Date().formatted(date: .omitted, time: .shortened)
+                DNDLogger.log("Tele: aviso mostrado por Casa TV (\(notice.title))")
+                return
+            case .screenOff:
+                lastResult = L("La tele está apagada")
+                if retry && !isTest { hold(notice) }
+                return
+            case .unavailable:
+                break
+            }
+        }
         guard let host = tvHost, let url = URL(string: "http://\(host):\(Self.port)/notify") else { return }
         do {
             // Animado (GIF servido desde la Mac); si no se puede, la tarjeta fija
@@ -184,19 +223,19 @@ public final class TVNotifier: ObservableObject {
             if retry, let name = tvName, let tv = await findTV(named: name), tv.host != host {
                 DNDLogger.log("Tele: \(name) ahora está en \(tv.host)")
                 choose(tv)
-                await send(notice, retry: false)
+                await send(notice, retry: false, isTest: isTest)
                 return
             }
             // Prendida pero con PiPup cerrada (la TCL no la deja arrancar sola): se abre su servicio y se reintenta
             if retry, await TVRemote.shared.startPiPup() {
                 DNDLogger.log("Tele: PiPup estaba cerrada; se abrió y se reintenta")
                 try? await Task.sleep(nanoseconds: 2_000_000_000)
-                await send(notice, retry: false)
+                await send(notice, retry: false, isTest: isTest)
                 return
             }
-            lastResult = L("La tele no contestó: ¿está prendida y con PiPup instalado?")
+            lastResult = L("La tele no contestó: ¿está prendida y con Casa TV o PiPup?")
             // Apagada del todo (sin red): igual que con la pantalla apagada, el aviso espera a que la prendan
-            if retry { hold(notice) }
+            if retry && !isTest { hold(notice) }
         }
     }
 

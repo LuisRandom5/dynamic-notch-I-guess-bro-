@@ -185,7 +185,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         notifCenter.observe("com.luisrandom.DynamicNotch.testTVCard") { _ in
             TVNotifier.shared.notify(.init(title: L("La ropa está lista"), message: L("Algodón · 40° · 1000 rpm"),
-                                           symbol: "washer.fill", tint: DesignTokens.green, duration: 10))
+                                           symbol: "washer.fill", tint: DesignTokens.green, duration: 10), isTest: true)
         }
         notifCenter.observe("com.luisrandom.DynamicNotch.dumpHome") { _ in
             HomeStore.shared.dumpLastStatus()

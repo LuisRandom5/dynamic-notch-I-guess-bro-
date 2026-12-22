@@ -868,7 +868,8 @@
 "Así se ven los avisos" = "This is how alerts look";
 "Casa · Dynamic Notch" = "Home · Dynamic Notch";
 "Último aviso enviado" = "Last alert sent";
-"La tele no contestó: ¿está prendida y con PiPup instalado?" = "The TV didn't answer: is it on, with PiPup installed?";
+"La tele no contestó: ¿está prendida y con Casa TV o PiPup?" = "The TV didn't answer: is it on, with Casa TV or PiPup?";
+"La tele está apagada" = "The TV is off";
 "Inicio" = "Home";
 "Falta adb en la Mac (brew install --cask android-platform-tools)" = "adb is missing on this Mac (brew install --cask android-platform-tools)";
 "Elige tu tele en Ajustes › Casa" = "Choose your TV in Settings › Home";

@@ -25,8 +25,9 @@ class Store(context: Context) {
 
     fun signIn(email: String, password: String) {
         val encrypted = encrypt(password)
+        val corner = corner
         prefs.edit().clear().putString("email", email).putString("password", encrypted)
-            .apply { testServer?.let { putString("testServer", it) } }.apply()
+            .putInt("corner", corner).apply { testServer?.let { putString("testServer", it) } }.apply()
     }
 
     fun signOut() = prefs.edit().clear().apply()
@@ -34,6 +35,11 @@ class Store(context: Context) {
     var engineState: EngineState
         get() = EngineState.fromJson(prefs.getString("engine", null))
         set(value) = prefs.edit().putString("engine", value.toJson()).apply()
+
+    /** Esquina donde salen los avisos: la elegida en Dynamic Notch (los valores de TVNotifier.Corner) */
+    var corner: Int
+        get() = prefs.getInt("corner", 0)
+        set(value) = prefs.edit().putInt("corner", value).apply()
 
     /** Última vez que ConnectLife contestó bien */
     var lastSuccessAt: Long
