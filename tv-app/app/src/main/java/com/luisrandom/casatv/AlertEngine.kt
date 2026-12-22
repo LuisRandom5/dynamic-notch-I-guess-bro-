@@ -2,10 +2,10 @@ package com.luisrandom.casatv
 
 import org.json.JSONObject
 
-enum class NoticeIcon { WASHER, FRIDGE, WARNING, THERMOMETER, HOUSE }
+enum class NoticeIcon { WASHER, FRIDGE, WARNING, THERMOMETER, DROP, HOUSE }
 
 data class Notice(
-    /** "washer", "fridge", "mac" (lo mandó la Mac) o "test": un aviso nuevo del mismo aparato reemplaza al anterior */
+    /** "washer", "supply", "fridge", "mac" (lo mandó la Mac) o "test": un aviso nuevo del mismo aparato reemplaza al anterior */
     val key: String,
     val title: String,
     val message: String,
@@ -34,13 +34,20 @@ data class EngineState(
     val fridgeWarmSince: Long = 0,
     val freezerWarmSince: Long = 0,
     val warmAlerted: Boolean = false,
+    val problemKey: String? = null,
+    val problemAt: Long = 0,
+    val supplyKey: String? = null,
+    val supplyAt: Long = 0,
+    val supplyShowing: Boolean = false,
 ) {
     fun toJson(): String = JSONObject()
         .put("lastUpdateAt", lastUpdateAt).put("washerActive", washerActive).put("washerEndsAt", washerEndsAt)
         .put("washerProgram", washerProgram ?: JSONObject.NULL).put("washerHadError", washerHadError)
         .put("finishedAt", finishedAt).put("reminded", reminded).put("doorOpenSince", doorOpenSince)
         .put("doorAlerted", doorAlerted).put("fridgeWarmSince", fridgeWarmSince)
-        .put("freezerWarmSince", freezerWarmSince).put("warmAlerted", warmAlerted).toString()
+        .put("freezerWarmSince", freezerWarmSince).put("warmAlerted", warmAlerted)
+        .put("problemKey", problemKey ?: JSONObject.NULL).put("problemAt", problemAt)
+        .put("supplyKey", supplyKey ?: JSONObject.NULL).put("supplyAt", supplyAt).put("supplyShowing", supplyShowing).toString()
 
     companion object {
         fun fromJson(text: String?): EngineState = try {
@@ -51,6 +58,9 @@ data class EngineState(
                 o.optLong("finishedAt"), o.optBoolean("reminded"), o.optLong("doorOpenSince"),
                 o.optBoolean("doorAlerted"), o.optLong("fridgeWarmSince"), o.optLong("freezerWarmSince"),
                 o.optBoolean("warmAlerted"),
+                if (o.isNull("problemKey")) null else o.optString("problemKey"), o.optLong("problemAt"),
+                if (o.isNull("supplyKey")) null else o.optString("supplyKey"), o.optLong("supplyAt"),
+                o.optBoolean("supplyShowing"),
             )
         } catch (_: Exception) {
             EngineState()
@@ -79,11 +89,17 @@ class AlertEngine(var state: EngineState = EngineState()) {
     }
 
     private fun updateWasher(washer: Washer, now: Long, events: MutableList<AlertEvent>) {
-        if (washer.isOnline && washer.hasError) {
-            if (!state.washerHadError) {
-                state = state.copy(washerHadError = true)
-                events += AlertEvent.Show(Notice(WASHER, "${washer.name}: ${washer.errorTitle}",
-                    "Revisa la pantalla de la lavadora", NoticeIcon.WARNING, RED))
+        if (washer.isOnline) updateSupply(washer, now, events)
+        val problem = washer.problem
+        if (washer.isOnline && problem != null) {
+            // Si lo que falta es detergente o suavizante, ya lo avisó updateSupply
+            if (problem == washer.supply || (state.washerHadError && state.problemKey == problem.key)) return
+            // Uno que va y viene no se repite a cada rato
+            val repeated = state.problemKey == problem.key && now - state.problemAt < PROBLEM_REPEAT
+            state = state.copy(washerHadError = true, problemKey = problem.key,
+                problemAt = if (repeated) state.problemAt else now)
+            if (!repeated) {
+                events += AlertEvent.Show(Notice(WASHER, problem.title, problem.advice, NoticeIcon.WARNING, RED, 30))
             }
             return
         }
@@ -131,6 +147,19 @@ class AlertEngine(var state: EngineState = EngineState()) {
                     "Sácala para que no se arrugue", NoticeIcon.WASHER, GREEN))
             }
         }
+    }
+
+    /** Va con su propia clave: la lavada sigue y su aviso de "ropa lista" no debe reemplazarlo */
+    private fun updateSupply(washer: Washer, now: Long, events: MutableList<AlertEvent>) {
+        val supply = washer.supply
+        if (supply == null) {
+            if (state.supplyShowing) events += AlertEvent.Clear(SUPPLY)
+            state = state.copy(supplyShowing = false)
+            return
+        }
+        if (state.supplyKey == supply.key && now - state.supplyAt < SUPPLY_REPEAT) return
+        state = state.copy(supplyKey = supply.key, supplyAt = now, supplyShowing = true)
+        events += AlertEvent.Show(Notice(SUPPLY, supply.title, supply.advice, NoticeIcon.DROP, ORANGE))
     }
 
     private fun updateFridge(fridge: Fridge, now: Long, events: MutableList<AlertEvent>) {
@@ -181,8 +210,11 @@ class AlertEngine(var state: EngineState = EngineState()) {
     companion object {
         const val WASHER = "washer"
         const val FRIDGE = "fridge"
+        const val SUPPLY = "supply"
         const val MINUTE = 60_000L
         const val MAX_GAP = 5 * MINUTE
+        const val PROBLEM_REPEAT = 10 * MINUTE
+        const val SUPPLY_REPEAT = 12 * 60 * MINUTE
         const val UNLOAD_REMINDER = 15 * MINUTE
         const val UNLOAD_GIVE_UP = 120 * MINUTE
         const val FINISHED_WHILE_AWAY_LIMIT = 6 * 60 * MINUTE

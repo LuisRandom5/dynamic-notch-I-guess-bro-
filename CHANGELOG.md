@@ -66,6 +66,8 @@
 - **Sin avisos dobles:** si la app de la tele está funcionando, la Mac no manda los suyos; si falla, la Mac los vuelve a mandar. Ajustes › Casa dice quién está avisando.
 
 ### Correcciones de Casa
+- **La lavadora dice qué le pasa:** en vez de "Revisa la pantalla de la lavadora" (no tiene), el aviso explica el problema y qué hacer: "A la lavadora no le llega agua · Revisa que la llave del agua esté abierta". Cubre los códigos del catálogo de ConnectLife; con uno desconocido, muestra el número y manda a la app.
+- **Falta suavizante o detergente (nuevo):** aviso aparte, porque no detiene la lavada. Sale como mucho cada 12 horas y no si esa dosis automática está apagada. Un error que va y viene no se repite antes de 10 minutos.
 - **PiPup cerrada:** los avisos ya no se pierden; la Mac abre su servicio sin interrumpir la tele y reintenta. La TCL no la dejaba arrancar sola.
 - **Respuestas incompletas de ConnectLife:** a veces la nube omite un aparato o parte de su estado, y eso podía perder "La ropa está lista". Ahora se completa con lo último que se supo.
 - **Reanudar la lavadora:** el segundo intento, que manda el programa completo, sólo se hace si se acaba de confirmar que sigue en pausa. Sin conexión podía reiniciar un ciclo en marcha.

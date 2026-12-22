@@ -177,6 +177,7 @@ public final class TVNotifier: ObservableObject {
         case "refrigerator.fill": icon = "FRIDGE"
         case "exclamationmark.triangle.fill": icon = "WARNING"
         case "thermometer.high": icon = "THERMOMETER"
+        case "drop.fill": icon = "DROP"
         default: icon = "HOUSE"
         }
         let rgb = NSColor(notice.tint).usingColorSpace(.sRGB) ?? .systemBlue

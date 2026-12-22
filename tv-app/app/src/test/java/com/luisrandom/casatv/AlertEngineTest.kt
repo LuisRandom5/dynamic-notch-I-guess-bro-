@@ -85,9 +85,44 @@ class AlertEngineTest {
 
     @Test fun `error una sola vez y se quita al resolverse`() {
         val e = AlertEngine()
-        assertEquals(listOf("Lavadora: Error F05"), titles(e.update(washer(true, "error_code" to "5"), null, t0)))
-        assertTrue(e.update(washer(true, "error_code" to "5"), null, t0 + MINUTE).isEmpty())
+        val dry = "error_code" to "1"
+        val event = e.update(washer(true, dry), null, t0).single() as AlertEvent.Show
+        assertEquals("A la lavadora no le llega agua", event.notice.title)
+        assertEquals("Revisa que la llave del agua esté abierta", event.notice.message)
+        assertTrue(e.update(washer(true, dry), null, t0 + MINUTE).isEmpty())
         assertEquals(listOf(AlertEvent.Clear("washer")), e.update(washer(), null, t0 + 2 * MINUTE))
+        // Va y viene: no se repite antes de 10 min; un error distinto sí sale
+        assertTrue(e.update(washer(true, dry), null, t0 + 3 * MINUTE).isEmpty())
+        assertEquals(listOf("La lavadora no saca el agua"), titles(e.update(washer(true, "error_code" to "3"), null, t0 + 4 * MINUTE)))
+        e.update(washer(), null, t0 + 5 * MINUTE)
+        assertEquals(1, titles(e.update(washer(true, dry), null, t0 + 20 * MINUTE)).size)
+    }
+
+    @Test fun `falta suavizante sin perder el aviso de ropa lista`() {
+        val e = AlertEngine()
+        val low = "Softener_state" to "1"
+        val event = e.update(washer(true, low, "Softener" to "1"), null, t0).single() as AlertEvent.Show
+        assertEquals("supply" to "A la lavadora le falta suavizante", event.notice.key to event.notice.title)
+        assertTrue(e.update(washer(true, low), null, t0 + MINUTE).isEmpty())
+        assertEquals(listOf("La ropa está lista"), titles(e.update(washer(true, *done, low), null, t0 + 40 * MINUTE)))
+        // Rellenado: se quita; en la lavada del día siguiente avisa otra vez si sigue faltando
+        assertEquals(listOf(AlertEvent.Clear("supply")), e.update(washer(true, *done), null, t0 + 41 * MINUTE))
+        assertEquals(1, titles(e.update(washer(true, low), null, t0 + 24 * 60 * MINUTE)).size)
+        // Con la dosis automática apagada no importa
+        assertTrue(AlertEngine().update(washer(true, low, "Softener" to "0"), null, t0).isEmpty())
+    }
+
+    @Test fun `en alarma sin código por falta de detergente avisa sólo eso`() {
+        val events = AlertEngine().update(washer(true, "machine_status" to "4", "Detergent_state" to "1"), null, t0)
+        assertEquals(listOf("A la lavadora le falta detergente"), titles(events))
+    }
+
+    @Test fun `ningún aviso manda a ver una pantalla que no existe`() {
+        for (code in 0..200) {
+            val p = WasherProblem.error(code)
+            assertFalse((p.title + p.advice).contains("pantalla"))
+            assertTrue(p.advice.isNotEmpty() && p.title.length <= 60 && p.advice.length <= 60)
+        }
     }
 
     @Test fun `puerta del refri abierta un minuto, y se quita al cerrarla`() {
@@ -120,7 +155,7 @@ class AlertEngineTest {
     }
 
     @Test fun `el estado sobrevive guardarse`() {
-        val s = EngineState(1, true, 2, "Algodón", true, 3, true, 4, true, 5, 6, true)
+        val s = EngineState(1, true, 2, "Algodón", true, 3, true, 4, true, 5, 6, true, "error-1", 7, "supply-both", 8, true)
         assertEquals(s, EngineState.fromJson(s.toJson()))
         assertEquals(EngineState(), EngineState.fromJson(EngineState().toJson()))
         assertEquals(EngineState(), EngineState.fromJson("roto"))

@@ -234,7 +234,7 @@ public final class HomeStore: ObservableObject {
             } else if action == .start, let now = self.washer, now.isDoorOpen {
                 self.showMessage(L("Cierra la puerta de la lavadora"))
             } else {
-                self.showMessage(L("La lavadora no hizo caso: revisa su pantalla"))
+                self.showMessage(L("La lavadora no hizo caso: inténtalo en sus botones"))
             }
         }
     }

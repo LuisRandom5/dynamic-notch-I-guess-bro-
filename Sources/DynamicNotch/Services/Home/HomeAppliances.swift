@@ -22,6 +22,53 @@ public enum HomeApplianceKind: Equatable {
 
 // MARK: Lavadora / lavasecadora
 
+/// Qué le pasa a la lavadora y qué hacer. La WDSE1214 no tiene pantalla: el aviso tiene que decirlo todo.
+/// Los códigos salen del catálogo de ConnectLife (connectlife-ha, mappings/025.yaml). La misma tabla está en
+/// tv-app/…/WasherProblem.kt.
+public struct WasherProblem: Equatable {
+    public let key: String
+    /// Para la tarjeta de Casa
+    public let short: String
+    public let title: String
+    public let advice: String
+
+    static func error(code: Int) -> WasherProblem {
+        let make = { (short: String, title: String, advice: String) in
+            WasherProblem(key: "error-\(code)", short: short, title: title, advice: advice)
+        }
+        let service = L("Apágala y préndela; si sigue, llama a servicio")
+        let label = "F" + String(format: "%02d", code)
+        switch code {
+        case 0: return make(L("Necesita atención"), L("La lavadora necesita atención"), L("Mira qué es en la app ConnectLife"))
+        case 1: return make(L("Sin agua"), L("A la lavadora no le llega agua"), L("Revisa que la llave del agua esté abierta"))
+        case 3: return make(L("No desagua"), L("La lavadora no saca el agua"), L("Limpia el filtro y revisa la manguera"))
+        case 13: return make(L("Puerta mal cerrada"), L("La puerta de la lavadora no cerró bien"), L("Ábrela y ciérrala otra vez"))
+        case 14: return make(L("Puerta trabada"), L("La puerta de la lavadora no se destraba"), L("Espera unos minutos y vuelve a intentarlo"))
+        case 24: return make(L("Demasiada agua"), L("La lavadora tiene demasiada agua"), L("Cierra la llave; si sigue, llama a servicio"))
+        case 29: return make(L("Filtro de pelusa"), L("Revisa el filtro de pelusa de la lavadora"), L("Sácalo, límpialo y ponlo otra vez"))
+        case 99: return make(L("Cajón abierto"), L("El cajón del detergente está abierto"), L("Ciérralo bien para que siga lavando"))
+        case 100: return make(L("Ropa mal repartida"), L("La ropa quedó de un solo lado"), L("Acomódala para que pueda centrifugar"))
+        case 9: return make(L("Falla de voltaje"), String(format: L("La lavadora detectó una falla de voltaje (%@)"), label), service)
+        case 15...18: return make(L("Falla al secar"), String(format: L("La lavadora tuvo una falla al secar (%@)"), label), service)
+        case 4...12, 21...23: return make(L("Falla") + " " + label, String(format: L("La lavadora tiene una falla (%@)"), label), service)
+        case 180...185: return make(L("Falla del ventilador"), String(format: L("Falla del ventilador de la lavadora (%@)"), "\(code)"), service)
+        default: return make(L("Código") + " \(code)", String(format: L("La lavadora marca el código %@"), "\(code)"), L("Mira qué es en la app ConnectLife"))
+        }
+    }
+
+    static func supply(detergent: Bool, softener: Bool) -> WasherProblem? {
+        switch (detergent, softener) {
+        case (true, true): return .init(key: "supply-both", short: L("Falta detergente y suavizante"),
+                                        title: L("A la lavadora le falta detergente y suavizante"), advice: L("Rellena sus depósitos"))
+        case (true, false): return .init(key: "supply-detergent", short: L("Falta detergente"),
+                                         title: L("A la lavadora le falta detergente"), advice: L("Rellena su depósito"))
+        case (false, true): return .init(key: "supply-softener", short: L("Falta suavizante"),
+                                         title: L("A la lavadora le falta suavizante"), advice: L("Rellena su depósito"))
+        case (false, false): return nil
+        }
+    }
+}
+
 public struct WasherStatus: Equatable {
     public enum Machine: Equatable {
         case off, standby, running, paused, alarm, unknown
@@ -87,6 +134,8 @@ public struct WasherStatus: Equatable {
     public var spin: String?
     public var isDoorOpen: Bool
     public var errorCode: Int
+    /// Casi vacío el depósito de detergente o de suavizante (no detiene la lavada). Sin avisar si esa dosis está apagada.
+    public var supply: WasherProblem?
     /// Programa con secado (para saber si la línea de fases termina en "Secar")
     public var includesDrying: Bool
     /// Para mandarle comandos
@@ -121,6 +170,12 @@ public struct WasherStatus: Equatable {
     }
 
     public var hasError: Bool { errorCode != 0 || machine == .alarm }
+    /// En alarma sin código y con un depósito vacío, lo que pasa es el depósito
+    public var problem: WasherProblem? {
+        guard hasError else { return nil }
+        if errorCode == 0, let supply { return supply }
+        return .error(code: errorCode)
+    }
 
     /// 0…1 según el tiempo que lleva
     public var progress: Double {
@@ -131,7 +186,7 @@ public struct WasherStatus: Equatable {
     /// "Lavando", "En pausa · Lavando"…
     public var statusTitle: String {
         if !isOnline { return L("Sin conexión") }
-        if hasError { return L("Error") + (errorCode != 0 ? " F\(String(format: "%02d", errorCode))" : "") }
+        if let problem { return problem.short }
         switch machine {
         case .paused: return L("En pausa")
         case .off: return L("Apagada")
@@ -171,6 +226,9 @@ public struct WasherStatus: Equatable {
         // Door_status: 1 abierta, 3 cerrada (2 "otro")
         isDoorOpen = int("Door_status") == 1
         errorCode = int("error_code") ?? 0
+        // *_state: 0 normal, 1 casi vacío. Detergent / Softener: 0 es la dosis automática apagada
+        supply = WasherProblem.supply(detergent: int("Detergent_state") == 1 && int("Detergent") != 0,
+                                      softener: int("Softener_state") == 1 && int("Softener") != 0)
         let dryTime = int("dry_time") ?? 0
         let programId = int("Selected_program_ID") ?? 0
         includesDrying = dryTime > 0 || [1, 2, 22].contains(programId) || (int("DryingSwitch") ?? 0) != 0

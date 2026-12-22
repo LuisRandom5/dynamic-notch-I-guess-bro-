@@ -41,10 +41,27 @@ import Testing
         status["error_code"] = "5"
         let washer = WasherStatus(name: "", model: "", isOnline: true, status: status)
         #expect(washer.hasError)
-        #expect(washer.statusTitle == "Error F05")
+        #expect(washer.statusTitle == "Falla F05")
+        #expect(washer.problem?.title == "La lavadora tiene una falla (F05)")
+        status["error_code"] = "1"
+        #expect(WasherStatus(name: "", model: "", isOnline: true, status: status).problem?.advice == "Revisa que la llave del agua esté abierta")
         status["error_code"] = "0"
         status["Selected_program_ID"] = "1"
         #expect(WasherStatus(name: "", model: "", isOnline: true, status: status).timeline.last == .dry)
+    }
+
+    /// La falta de suavizante no detiene la lavada; en alarma sin código, es lo que pasa
+    @Test func washerSupplies() {
+        var status = Self.washingStatus
+        #expect(WasherStatus(name: "", model: "", isOnline: true, status: status).supply == nil)
+        status["Softener_state"] = "1"
+        let low = WasherStatus(name: "", model: "", isOnline: true, status: status)
+        #expect(low.supply?.short == "Falta suavizante" && low.isCycleActive && low.problem == nil)
+        status["machine_status"] = "4"
+        #expect(WasherStatus(name: "", model: "", isOnline: true, status: status).problem?.key == "supply-softener")
+        status["Softener"] = "0"
+        #expect(WasherStatus(name: "", model: "", isOnline: true, status: status).problem?.key == "error-0")
+        for code in 0...200 { #expect(!WasherProblem.error(code: code).advice.contains("pantalla")) }
     }
 
     @Test func washerControlsAndStates() {

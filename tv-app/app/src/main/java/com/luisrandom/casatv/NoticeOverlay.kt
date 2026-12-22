@@ -138,6 +138,7 @@ class NoticeOverlay(private val context: Context, private val corner: () -> Int)
                 NoticeIcon.FRIDGE -> R.drawable.ic_fridge
                 NoticeIcon.WARNING -> R.drawable.ic_warning
                 NoticeIcon.THERMOMETER -> R.drawable.ic_thermometer
+                NoticeIcon.DROP -> R.drawable.ic_drop
                 NoticeIcon.HOUSE -> R.drawable.ic_house
             })
             setColorFilter(notice.color, android.graphics.PorterDuff.Mode.MULTIPLY)

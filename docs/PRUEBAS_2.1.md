@@ -73,6 +73,7 @@ Conecta el ASUS. En **Isla Dinámica › Dónde se ve** elige su pantalla, y en 
     - Desenchufa la tele un minuto y vuelve a prenderla: la app arranca sola (Ajustes › Casa › "Comprobar" debe decir "Funcionando").
     - Con Dynamic Notch abierto, cada aviso real sale una sola vez en la tele.
     - Banco de pruebas › "Casa y tele": cada botón muestra su aviso en la tele, en la esquina elegida.
+    - Banco de pruebas: "Lavadora sin agua", "Falta suavizante" y "Falla de la lavadora (F05)". Cuando salga uno de verdad, compara con lo que dice ConnectLife en el celular.
 22f. **Teclas de brillo:** suben y bajan igual que antes, también después de que macOS cambie el brillo solo.
 
 ## C. Pendientes que dependen de ti

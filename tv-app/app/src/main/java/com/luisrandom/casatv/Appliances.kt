@@ -24,27 +24,38 @@ class Washer(appliance: Appliance) {
     private val machine = appliance.int("machine_status") ?: -1
     private val phase = appliance.int("Current_program_phase") ?: 0
     val remainingMinutes = appliance.int("Selected_program_remaining_time_in_minutes") ?: 0
-    val errorCode = appliance.int("error_code") ?: 0
+    private val errorCode = appliance.int("error_code") ?: 0
+    /** *_state: 0 normal, 1 casi vacío (no detiene la lavada). Detergent / Softener en 0: esa dosis está apagada */
+    val supply = WasherProblem.supply(
+        detergent = appliance.int("Detergent_state") == 1 && appliance.int("Detergent") != 0,
+        softener = appliance.int("Softener_state") == 1 && appliance.int("Softener") != 0,
+    )
     /** Door_status: 1 abierta, 3 cerrada */
     val isDoorOpen = appliance.int("Door_status") == 1
     val program = appliance.int("Selected_program_ID")?.let { PROGRAMS[it] }
 
     val hasError get() = errorCode != 0 || machine == 4
+    /** En alarma sin código y con un depósito vacío, lo que pasa es el depósito */
+    val problem get() = if (!hasError) null else supply.takeIf { errorCode == 0 } ?: WasherProblem.error(errorCode)
     val isFinished get() = phase == 10
     val isCycleActive get() = isOnline && (machine == 2 || machine == 3) && !isFinished
 
     val title: String
         get() = when {
             !isOnline -> "Sin conexión"
-            hasError -> errorTitle
+            hasError -> problem!!.short
+            supply != null -> "${stateTitle} · ${supply.short.lowercase()}"
+            else -> stateTitle
+        }
+
+    private val stateTitle: String
+        get() = when {
             isFinished -> "Terminó"
             machine == 3 -> "En pausa"
             machine == 0 -> "Apagada"
             machine == 1 -> "Lista"
             else -> PHASES[phase] ?: "Lavando"
         }
-
-    val errorTitle get() = if (errorCode != 0) "Error F%02d".format(errorCode) else "Error"
 
     companion object {
         private val PHASES = mapOf(1 to "Pesando", 2 to "Prelavado", 3 to "Lavando", 4 to "Enjuagando",

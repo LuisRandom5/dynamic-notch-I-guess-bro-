@@ -421,8 +421,8 @@ private struct HomeBenchSection: View {
         switch simulation {
         case .washing: return .blue
         case .finished, .reminder: return .green
-        case .error, .fridgeWarm: return .red
-        case .fridgeDoor: return .orange
+        case .noWater, .fault, .fridgeWarm: return .red
+        case .fridgeDoor, .softener: return .orange
         }
     }
 

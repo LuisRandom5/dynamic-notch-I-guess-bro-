@@ -298,9 +298,14 @@ private struct WasherCard: View {
 
             Spacer(minLength: 0)
 
-            let details = [washer.program, washer.temperature, washer.spin].compactMap { $0 }
+            let details = washer.problem.map { [$0.advice] }
+                ?? [washer.program, washer.temperature, washer.spin].compactMap { $0 }
             HStack(spacing: 5) {
-                if !details.isEmpty {
+                if let supply = washer.supply, !washer.hasError {
+                    Label(supply.short, systemImage: "drop.fill")
+                        .foregroundColor(DesignTokens.orange)
+                        .lineLimit(1)
+                } else if !details.isEmpty {
                     Text(details.joined(separator: " · "))
                         .lineLimit(1)
                 }
@@ -810,7 +815,7 @@ private struct WasherControlsCard: View {
             header
             if !washer.isOnline || (!washer.canStart && !washer.isCycleActive) {
                 Text(washer.isOnline
-                     ? L("Ahorita no acepta órdenes. Revisa la pantalla de la lavadora.")
+                     ? washer.problem.map { "\($0.title). \($0.advice)." } ?? L("Ahorita no acepta órdenes. Inténtalo en unos minutos.")
                      : L("Está apagada. Préndela con su botón, mete la ropa y aquí eliges el programa y la inicias."))
                     .font(.system(size: 11, weight: .medium))
                     .foregroundColor(.white.opacity(0.6))

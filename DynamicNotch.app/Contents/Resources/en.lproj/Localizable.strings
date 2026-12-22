@@ -777,7 +777,6 @@
 
 /* Casa y tele */
 "Termina a las %@" = "Ends at %@";
-"Revisa la pantalla de la lavadora" = "Check the washer's display";
 "La ropa sigue en la lavadora" = "Laundry is still in the washer";
 "La ropa está lista" = "Laundry is done";
 "Sácala para que no se arrugue" = "Take it out so it doesn't wrinkle";
@@ -792,7 +791,6 @@
 "Lavando" = "Washing";
 "Algodón · faltan 24 min" = "Cotton · 24 min left";
 "Algodón" = "Cotton";
-"Lavadora: Error F05" = "Washer: Error F05";
 "Algodón · 40° · 1000 rpm" = "Cotton · 40° · 1000 rpm";
 "El correo o la contraseña no son correctos." = "The email or password is incorrect.";
 "Abre la app ConnectLife y acepta los términos nuevos; luego vuelve a intentarlo." = "Open the ConnectLife app and accept the new terms, then try again.";
@@ -855,7 +853,6 @@
 "Escribe el correo y la contraseña." = "Enter the email and password.";
 "Se destrabó la puerta: reanúdala en la lavadora" = "The door unlocked: resume it on the washer";
 "Cierra la puerta de la lavadora" = "Close the washer door";
-"La lavadora no hizo caso: revisa su pantalla" = "The washer didn't respond: check its display";
 "La lavadora no aceptó la orden" = "The washer didn't accept the command";
 "Sin conexión: no se cambió" = "Offline: nothing was changed";
 "ConnectLife no aceptó el cambio" = "ConnectLife didn't accept the change";
@@ -905,7 +902,6 @@
 "Silenciar" = "Mute";
 "Apagar la tele" = "Turn Off TV";
 "Prender la tele" = "Turn On TV";
-"Ahorita no acepta órdenes. Revisa la pantalla de la lavadora." = "It isn't accepting commands right now. Check the washer's display.";
 "Está apagada. Préndela con su botón, mete la ropa y aquí eliges el programa y la inicias." = "It's off. Turn it on with its button, load the laundry, then choose the program and start it here.";
 "Cierra la puerta" = "Close the door";
 "Iniciar" = "Start";
@@ -945,3 +941,53 @@
 "Si una puerta se queda abierta, o si el refri o el congelador se calientan durante 15 minutos." = "If a door is left open, or if the fridge or freezer stays warm for 15 minutes.";
 "Los avisos de la lavadora y el refri también salen en la pantalla de tu tele, encima de lo que estés viendo. Con la app Casa TV en la tele salen aunque la Mac esté apagada; sin ella, los manda la Mac y se necesita PiPup." = "Washer and fridge alerts also appear on your TV, over whatever you're watching. With the Casa TV app on the TV they appear even if the Mac is off; without it, the Mac sends them and PiPup is required.";
 "ConnectLife no tiene una API pública: se usa la misma que la app. Si Hisense la cambia, Casa deja de actualizarse hasta que se arregle. La contraseña se guarda en el Llavero de tu Mac." = "ConnectLife has no public API: this uses the same one as its app. If Hisense changes it, Home stops updating until it's fixed. The password is stored in your Mac's Keychain.";
+
+/* Problemas de la lavadora */
+"La lavadora no hizo caso: inténtalo en sus botones" = "The washer didn't respond: try its buttons";
+"Ahorita no acepta órdenes. Inténtalo en unos minutos." = "It isn't accepting commands right now. Try again in a few minutes.";
+"Apágala y préndela; si sigue, llama a servicio" = "Turn it off and on; if it continues, call service";
+"Necesita atención" = "Needs Attention";
+"La lavadora necesita atención" = "The washer needs attention";
+"Mira qué es en la app ConnectLife" = "See what it is in the ConnectLife app";
+"Sin agua" = "No Water";
+"A la lavadora no le llega agua" = "The washer isn't getting water";
+"Revisa que la llave del agua esté abierta" = "Make sure the water tap is open";
+"No desagua" = "Not Draining";
+"La lavadora no saca el agua" = "The washer isn't draining";
+"Limpia el filtro y revisa la manguera" = "Clean the filter and check the hose";
+"Puerta mal cerrada" = "Door Not Closed";
+"La puerta de la lavadora no cerró bien" = "The washer door didn't close properly";
+"Ábrela y ciérrala otra vez" = "Open it and close it again";
+"Puerta trabada" = "Door Stuck";
+"La puerta de la lavadora no se destraba" = "The washer door won't unlock";
+"Espera unos minutos y vuelve a intentarlo" = "Wait a few minutes and try again";
+"Demasiada agua" = "Too Much Water";
+"La lavadora tiene demasiada agua" = "The washer has too much water";
+"Cierra la llave; si sigue, llama a servicio" = "Close the tap; if it continues, call service";
+"Filtro de pelusa" = "Lint Filter";
+"Revisa el filtro de pelusa de la lavadora" = "Check the washer's lint filter";
+"Sácalo, límpialo y ponlo otra vez" = "Take it out, clean it and put it back";
+"Cajón abierto" = "Drawer Open";
+"El cajón del detergente está abierto" = "The detergent drawer is open";
+"Ciérralo bien para que siga lavando" = "Close it properly to keep washing";
+"Ropa mal repartida" = "Unbalanced Load";
+"La ropa quedó de un solo lado" = "The laundry is all on one side";
+"Acomódala para que pueda centrifugar" = "Rearrange it so it can spin";
+"Falla de voltaje" = "Voltage Fault";
+"La lavadora detectó una falla de voltaje (%@)" = "The washer detected a voltage fault (%@)";
+"Falla al secar" = "Drying Fault";
+"La lavadora tuvo una falla al secar (%@)" = "The washer had a drying fault (%@)";
+"Falla" = "Fault";
+"La lavadora tiene una falla (%@)" = "The washer has a fault (%@)";
+"Falla del ventilador" = "Fan Fault";
+"Falla del ventilador de la lavadora (%@)" = "Washer fan fault (%@)";
+"Código" = "Code";
+"La lavadora marca el código %@" = "The washer shows code %@";
+"Falta detergente y suavizante" = "Low Detergent & Softener";
+"A la lavadora le falta detergente y suavizante" = "The washer is low on detergent and softener";
+"Rellena sus depósitos" = "Refill its tanks";
+"Falta detergente" = "Low Detergent";
+"A la lavadora le falta detergente" = "The washer is low on detergent";
+"Rellena su depósito" = "Refill its tank";
+"Falta suavizante" = "Low Softener";
+"A la lavadora le falta suavizante" = "The washer is low on softener";

@@ -13,6 +13,13 @@ public final class HomeActivityProvider: ObservableObject {
     public static let shared = HomeActivityProvider()
     public static let washerActivityId = "home_washer"
     public static let fridgeActivityId = "home_fridge"
+    /// Falta detergente o suavizante: aparte, porque la lavada sigue y tiene su propia bolita
+    public static let supplyActivityId = "home_washer_supply"
+    /// El mismo error no se repite antes de esto (si va y viene), ni la falta de suavizante antes de esto otro
+    static let problemRepeatDelay: TimeInterval = 10 * 60
+    static let supplyRepeatDelay: TimeInterval = 12 * 60 * 60
+    /// La bolita del depósito se va sola
+    static let supplyVisibleTime: TimeInterval = 10 * 60
 
     /// Cuánto esperar con la ropa adentro antes de recordarlo
     static let unloadReminderDelay: TimeInterval = 15 * 60
@@ -43,6 +50,9 @@ public final class HomeActivityProvider: ObservableObject {
     private var freezerWarmSince: Date?
     private var alertedFridgeWarm = false
     private var fridgeShowing = false
+    private var lastProblem: (key: String, at: Date)?
+    private var lastSupply: (key: String, at: Date)?
+    private var supplyShowing = false
     /// Desde cuándo se ve la puerta abierta (sin alarma todavía)
     private var doorOpenSince: Date?
     /// Puerta abierta este tiempo = como si pitara (el refri pita al minuto, más o menos)
@@ -73,7 +83,7 @@ public final class HomeActivityProvider: ObservableObject {
     private func casaVisibilityChanged(_ isOpen: Bool) {
         let center = ActivityCenter.shared
         if isOpen {
-            for id in [Self.washerActivityId, Self.fridgeActivityId] {
+            for id in [Self.washerActivityId, Self.fridgeActivityId, Self.supplyActivityId] {
                 guard let activity = center.activeActivities.first(where: { $0.id == id }) else { continue }
                 hiddenWhileCasaOpen[id] = activity
                 center.end(id: id, dismissAfter: 0)
@@ -118,10 +128,14 @@ public final class HomeActivityProvider: ObservableObject {
             return
         }
         let wasActive = previous?.isCycleActive ?? false
+        updateSupply(current)
 
         if current.hasError && current.isOnline {
-            if !(previous?.hasError ?? false) {
-                publishWasher(current, headline: current.statusTitle, tint: DesignTokens.red, symbol: "exclamationmark.triangle.fill", alert: true)
+            // Si lo que falta es detergente o suavizante, ya lo avisó updateSupply
+            if let problem = current.problem, problem != current.supply, problem != previous?.problem {
+                let repeated = lastProblem.map { $0.key == problem.key && Date().timeIntervalSince($0.at) < Self.problemRepeatDelay } ?? false
+                if !repeated { lastProblem = (problem.key, Date()) }
+                publishProblem(current, problem, alert: !repeated)
             }
             return
         }
@@ -158,9 +172,46 @@ public final class HomeActivityProvider: ObservableObject {
         }
     }
 
-    private func publishWasher(_ washer: WasherStatus, headline: String, tint: Color, symbol: String, alert: Bool) {
+    private func publishProblem(_ washer: WasherStatus, _ problem: WasherProblem, alert: Bool) {
+        publishWasher(washer, headline: problem.title, detail: problem.advice, tint: DesignTokens.red,
+                      symbol: "exclamationmark.triangle.fill", alert: alert)
+    }
+
+    private func updateSupply(_ washer: WasherStatus) {
+        let now = Date()
+        guard washer.isOnline, let supply = washer.supply else {
+            endSupply()
+            return
+        }
+        if let lastSupply, lastSupply.key == supply.key, now.timeIntervalSince(lastSupply.at) < Self.supplyRepeatDelay {
+            if now.timeIntervalSince(lastSupply.at) > Self.supplyVisibleTime { endSupply() }
+            return
+        }
+        lastSupply = (supply.key, now)
+        publishSupply(supply)
+    }
+
+    private func publishSupply(_ supply: WasherProblem) {
+        supplyShowing = true
+        publishHomeAlert(id: Self.supplyActivityId, title: supply.title, subtitle: supply.advice, symbol: "drop.fill",
+                         trailing: "washer.fill", tint: DesignTokens.orange, alert: true) {
+            AppState.shared.openWithMiniApp(.home)
+        }
+        TVNotifier.shared.notify(.init(title: supply.title, message: supply.advice, symbol: "drop.fill",
+                                       tint: DesignTokens.orange), isTest: isSimulating)
+    }
+
+    private func endSupply() {
+        hiddenWhileCasaOpen[Self.supplyActivityId] = nil
+        guard supplyShowing else { return }
+        supplyShowing = false
+        ActivityCenter.shared.end(id: Self.supplyActivityId, dismissAfter: 0)
+    }
+
+    /// `detail`: lo que hay que hacer, en vez del programa y el tiempo
+    private func publishWasher(_ washer: WasherStatus, headline: String, detail advice: String? = nil, tint: Color, symbol: String, alert: Bool) {
         let remaining = washer.remainingMinutes
-        let detail = [washer.program, remaining > 0 ? Self.minutesText(remaining) : nil].compactMap { $0 }.joined(separator: " · ")
+        let detail = advice ?? [washer.program, remaining > 0 ? Self.minutesText(remaining) : nil].compactMap { $0 }.joined(separator: " · ")
         let endTime = remaining > 0 ? Date().addingTimeInterval(TimeInterval(remaining * 60)) : nil
         var activity = LiveActivity(
             id: Self.washerActivityId,
@@ -203,7 +254,7 @@ public final class HomeActivityProvider: ObservableObject {
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(.white)
                         .lineLimit(1)
-                    Text([washer.program, washer.temperature, washer.spin].compactMap { $0 }.joined(separator: " · "))
+                    Text(advice ?? [washer.program, washer.temperature, washer.spin].compactMap { $0 }.joined(separator: " · "))
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(.white.opacity(0.62))
                         .lineLimit(1)
@@ -228,8 +279,7 @@ public final class HomeActivityProvider: ObservableObject {
         activity.staleDate = Date().addingTimeInterval(6 * 60)
         if alert {
             activity.alert = ActivityAlertConfiguration(sound: true, soundWhenBusy: true)
-            TVNotifier.shared.notify(.init(title: washer.name + ": " + headline,
-                                           message: L("Revisa la pantalla de la lavadora"),
+            TVNotifier.shared.notify(.init(title: headline, message: detail,
                                            symbol: "exclamationmark.triangle.fill", tint: DesignTokens.red), isTest: isSimulating)
         }
         present(activity)
@@ -297,6 +347,7 @@ public final class HomeActivityProvider: ObservableObject {
 
     private func endWasher() {
         finishedAt = nil
+        if !washerActivityEnabled { endSupply() }
         hiddenWhileCasaOpen[Self.washerActivityId] = nil
         guard ActivityCenter.shared.activeActivities.contains(where: { $0.id == Self.washerActivityId }) else { return }
         ActivityCenter.shared.end(id: Self.washerActivityId, dismissAfter: 0)
@@ -354,8 +405,25 @@ public final class HomeActivityProvider: ObservableObject {
 
     private func publishFridge(title: String, subtitle: String, symbol: String, tint: Color, alert: Bool) {
         fridgeShowing = true
+        publishHomeAlert(id: Self.fridgeActivityId, title: title, subtitle: subtitle, symbol: symbol,
+                         trailing: "refrigerator.fill", tint: tint, alert: alert) {
+            HomeStore.shared.showsFridgeControls = true
+            AppState.shared.openWithMiniApp(.home)
+        }
+        if alert {
+            let isWarm = symbol == "thermometer.high"
+            TVNotifier.shared.notify(.init(title: title,
+                                           message: isWarm ? subtitle : L("Ciérrala para que no se pierda el frío"),
+                                           symbol: isWarm ? "thermometer.high" : "refrigerator.fill", tint: tint),
+                                       isTest: isSimulating)
+        }
+    }
+
+    /// Un aviso de un aparato: bolita con su ícono que se expande un momento con el título y qué hacer
+    private func publishHomeAlert(id: String, title: String, subtitle: String, symbol: String, trailing: String,
+                                  tint: Color, alert: Bool, onTap: @escaping () -> Void) {
         var activity = LiveActivity(
-            id: Self.fridgeActivityId,
+            id: id,
             priority: ActivityRelevance.notification,
             style: .pill,
             title: title,
@@ -366,16 +434,13 @@ public final class HomeActivityProvider: ObservableObject {
                     .foregroundColor(tint)
             ),
             trailing: AnyView(
-                Image(systemName: "refrigerator.fill")
+                Image(systemName: trailing)
                     .font(.system(size: 12, weight: .bold))
                     .foregroundColor(tint)
             ),
-            bolitaVariant: .color(bgColor: tint.opacity(0.22), fgColor: tint, iconName: "refrigerator.fill"),
+            bolitaVariant: .color(bgColor: tint.opacity(0.22), fgColor: tint, iconName: trailing),
             tint: tint,
-            onTap: {
-                HomeStore.shared.showsFridgeControls = true
-                AppState.shared.openWithMiniApp(.home)
-            }
+            onTap: onTap
         )
         activity.expandedView = AnyView(
             IslandExpandedTemplate {
@@ -383,7 +448,7 @@ public final class HomeActivityProvider: ObservableObject {
                     .font(.system(size: 18, weight: .bold))
                     .foregroundStyle(tint)
             } trailing: {
-                Image(systemName: "refrigerator.fill")
+                Image(systemName: trailing)
                     .font(.system(size: 18, weight: .bold))
                     .foregroundStyle(tint)
             } center: {
@@ -404,11 +469,6 @@ public final class HomeActivityProvider: ObservableObject {
         activity.prefersBubble = true
         if alert {
             activity.alert = ActivityAlertConfiguration(sound: true, soundWhenBusy: true)
-            let isWarm = symbol == "thermometer.high"
-            TVNotifier.shared.notify(.init(title: title,
-                                           message: isWarm ? subtitle : L("Ciérrala para que no se pierda el frío"),
-                                           symbol: isWarm ? "thermometer.high" : "refrigerator.fill", tint: tint),
-                                       isTest: isSimulating)
         }
         present(activity)
     }
@@ -424,14 +484,16 @@ public final class HomeActivityProvider: ObservableObject {
 
     /// Cada aviso de Casa, para verlo sin esperar a que pase de verdad
     public enum Simulation: String, CaseIterable, Identifiable {
-        case washing, finished, reminder, error, fridgeDoor, fridgeWarm
+        case washing, finished, reminder, noWater, softener, fault, fridgeDoor, fridgeWarm
         public var id: String { rawValue }
         public var title: String {
             switch self {
             case .washing: return "Lavando (bolita)"
             case .finished: return "La ropa está lista"
             case .reminder: return "La ropa sigue adentro"
-            case .error: return "Error de la lavadora"
+            case .noWater: return "Lavadora sin agua"
+            case .softener: return "Falta suavizante"
+            case .fault: return "Falla de la lavadora (F05)"
             case .fridgeDoor: return "Puerta del refri abierta"
             case .fridgeWarm: return "Refri caliente"
             }
@@ -440,7 +502,8 @@ public final class HomeActivityProvider: ObservableObject {
             switch self {
             case .washing: return "washer.fill"
             case .finished, .reminder: return "checkmark.circle.fill"
-            case .error: return "exclamationmark.triangle.fill"
+            case .noWater, .fault: return "exclamationmark.triangle.fill"
+            case .softener: return "drop.fill"
             case .fridgeDoor: return "door.left.hand.open"
             case .fridgeWarm: return "thermometer.high"
             }
@@ -476,9 +539,12 @@ public final class HomeActivityProvider: ObservableObject {
         case .reminder:
             finishedAt = Date().addingTimeInterval(-Self.unloadReminderDelay)
             publishFinished(Self.sampleWasher(["Current_program_phase": "10", "machine_status": "1"]), alert: true, reminder: true)
-        case .error:
-            let washer = Self.sampleWasher(["error_code": "5", "machine_status": "4"])
-            publishWasher(washer, headline: washer.statusTitle, tint: DesignTokens.red, symbol: "exclamationmark.triangle.fill", alert: true)
+        case .noWater, .fault:
+            let washer = Self.sampleWasher(["error_code": simulation == .noWater ? "1" : "5", "machine_status": "4"])
+            if let problem = washer.problem { publishProblem(washer, problem, alert: true) }
+        case .softener:
+            ActivityCenter.shared.lastAlertAt[Self.supplyActivityId] = nil
+            if let supply = WasherProblem.supply(detergent: false, softener: true) { publishSupply(supply) }
         case .fridgeDoor:
             fridgeShowing = false
             updateFridge(FridgeStatus(name: L("Refri"), model: "", isOnline: true,
@@ -503,6 +569,7 @@ public final class HomeActivityProvider: ObservableObject {
         finishedAt = nil
         fridgeWarmSince = nil
         endWasher()
+        endSupply()
         endFridge()
         update(previous: HomeSnapshot(), current: HomeStore.shared.snapshot)
     }
@@ -517,9 +584,12 @@ public final class HomeActivityProvider: ObservableObject {
         case .reminder:
             return .init(title: L("La ropa sigue en la lavadora"), message: L("Sácala para que no se arrugue"),
                          symbol: "washer.fill", tint: DesignTokens.green)
-        case .error:
-            return .init(title: L("Lavadora: Error F05"), message: L("Revisa la pantalla de la lavadora"),
-                         symbol: "exclamationmark.triangle.fill", tint: DesignTokens.red)
+        case .noWater, .fault:
+            let problem = WasherProblem.error(code: simulation == .noWater ? 1 : 5)
+            return .init(title: problem.title, message: problem.advice, symbol: "exclamationmark.triangle.fill", tint: DesignTokens.red)
+        case .softener:
+            let supply = WasherProblem.supply(detergent: false, softener: true)!
+            return .init(title: supply.title, message: supply.advice, symbol: "drop.fill", tint: DesignTokens.orange)
         case .fridgeDoor:
             return .init(title: L("La puerta del refri está abierta"), message: L("Ciérrala para que no se pierda el frío"),
                          symbol: "refrigerator.fill", tint: DesignTokens.orange)
