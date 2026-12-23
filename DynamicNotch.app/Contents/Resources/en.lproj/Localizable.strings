@@ -784,7 +784,8 @@
 "La puerta del refri está abierta" = "The fridge door is open";
 "El congelador está a %d°" = "The freezer is at %d°";
 "El refri está a %d°" = "The fridge is at %d°";
-"Revisa que la puerta cierre bien" = "Make sure the door closes properly";
+"La puerta está cerrada; prueba quitar el modo Eco" = "The door is closed; try turning off Eco mode";
+"La puerta está cerrada; prueba bajar la temperatura" = "The door is closed; try a lower temperature";
 "Ciérrala para que no se pierda el frío" = "Close it to keep the cold in";
 "Lavadora" = "Washer";
 "Refri" = "Fridge";
@@ -938,7 +939,7 @@
 "Avisos en la tele" = "TV Alerts";
 "Dónde aparece" = "Where It Appears";
 "Mientras lava, una bolita con lo que le falta; al terminar te avisa con sonido y, si en 15 minutos nadie abrió la puerta, te lo recuerda." = "While washing, a bubble shows the time left; when it's done you hear an alert and, if nobody opens the door within 15 minutes, a reminder.";
-"Si una puerta se queda abierta, o si el refri o el congelador se calientan durante 15 minutos." = "If a door is left open, or if the fridge or freezer stays warm for 15 minutes.";
+"Si una puerta se queda abierta, o si el refri o el congelador se calientan de más por un buen rato." = "If a door is left open, or if the fridge or freezer stays too warm for a while.";
 "Los avisos de la lavadora y el refri también salen en la pantalla de tu tele, encima de lo que estés viendo. Con la app Casa TV en la tele salen aunque la Mac esté apagada; sin ella, los manda la Mac y se necesita PiPup." = "Washer and fridge alerts also appear on your TV, over whatever you're watching. With the Casa TV app on the TV they appear even if the Mac is off; without it, the Mac sends them and PiPup is required.";
 "ConnectLife no tiene una API pública: se usa la misma que la app. Si Hisense la cambia, Casa deja de actualizarse hasta que se arregle. La contraseña se guarda en el Llavero de tu Mac." = "ConnectLife has no public API: this uses the same one as its app. If Hisense changes it, Home stops updating until it's fixed. The password is stored in your Mac's Keychain.";
 

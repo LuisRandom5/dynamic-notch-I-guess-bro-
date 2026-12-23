@@ -145,17 +145,43 @@ class AlertEngineTest {
         assertTrue(e.update(null, fridge(true, "refr_room_open" to "1"), t0 + 300 * MINUTE).isEmpty())
     }
 
-    @Test fun `refri caliente por 15 minutos`() {
+    private fun temp(value: Int, vararg more: Pair<String, String>) =
+        fridge(true, "refrigerator_real_temperature" to "$value", *more)
+
+    @Test fun `el sube y baja normal del refri no avisa`() {
         val e = AlertEngine()
-        val hot = "refrigerator_real_temperature" to "11"
-        for (m in 0..14) assertTrue(e.update(null, fridge(true, hot), t0 + m * MINUTE).isEmpty())
-        assertEquals(listOf("El refri está a 11°"), titles(e.update(null, fridge(true, hot), t0 + 15 * MINUTE)))
-        assertTrue(e.update(null, fridge(true, hot), t0 + 16 * MINUTE).isEmpty())
-        assertEquals(listOf(AlertEvent.Clear("fridge")), e.update(null, fridge(), t0 + 17 * MINUTE))
+        // Lo que hizo el BCD-668 la noche del 22 de diciembre: 8° a 11° cada 2 h, 75 min seguidos en 10° o más
+        for (m in 0 until 24 * 60) {
+            val value = when (m % 120) { in 0..19 -> 8; in 20..34 -> 9; in 35..60 -> 10; in 61..100 -> 11; in 101..109 -> 10; else -> 9 }
+            assertTrue("minuto $m", e.update(null, temp(value), t0 + m * MINUTE).isEmpty())
+        }
+    }
+
+    @Test fun `refri tibio que no baja en 2 horas avisa una vez cada 12 h`() {
+        val e = AlertEngine()
+        var shown = 0
+        for (m in 0..300) {
+            val events = e.update(null, temp(11, "save_mode" to "1"), t0 + m * MINUTE)
+            events.filterIsInstance<AlertEvent.Show>().forEach {
+                shown++
+                assertEquals(120, m)
+                assertEquals("El refri está a 11°", it.notice.title)
+                assertEquals("La puerta está cerrada; prueba quitar el modo Eco", it.notice.message)
+            }
+        }
+        assertEquals(1, shown)
+        assertEquals(listOf(AlertEvent.Clear("fridge")), e.update(null, fridge(), t0 + 301 * MINUTE))
+        for (m in 302..500) assertTrue(e.update(null, temp(11), t0 + m * MINUTE).isEmpty())
+    }
+
+    @Test fun `refri caliente de verdad avisa a los 15 minutos`() {
+        val e = AlertEngine()
+        for (m in 0..14) assertTrue(e.update(null, temp(14), t0 + m * MINUTE).isEmpty())
+        assertEquals(listOf("El refri está a 14°"), titles(e.update(null, temp(14), t0 + 15 * MINUTE)))
     }
 
     @Test fun `el estado sobrevive guardarse`() {
-        val s = EngineState(1, true, 2, "Algodón", true, 3, true, 4, true, 5, 6, true, "error-1", 7, "supply-both", 8, true)
+        val s = EngineState(1, true, 2, "Algodón", true, 3, true, 4, true, 5, 6, true, "error-1", 7, "supply-both", 8, true, 9, 10)
         assertEquals(s, EngineState.fromJson(s.toJson()))
         assertEquals(EngineState(), EngineState.fromJson(EngineState().toJson()))
         assertEquals(EngineState(), EngineState.fromJson("roto"))

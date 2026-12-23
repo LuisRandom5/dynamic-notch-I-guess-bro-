@@ -28,6 +28,11 @@ public final class HomeActivityProvider: ObservableObject {
     /// Refri ≥ 10 °C o congelador ≥ −8 °C durante este tiempo
     static let warmAlertDelay: TimeInterval = 15 * 60
     static let fridgeWarmLimit = 10
+    /// En uso normal el refri sube y baja solo (el BCD-668 va de 8° a 11° cada 2 h y pasa hasta 75 min en 10° o más):
+    /// entre 10° y 12° sólo cuenta si no baja en 2 h; desde 13° bastan los 15 min
+    static let fridgeWarmDelay: TimeInterval = 2 * 60 * 60
+    static let fridgeHotLimit = 13
+    static let warmRepeatDelay: TimeInterval = 12 * 60 * 60
     static let freezerWarmLimit = -8
 
     @Published public var washerActivityEnabled: Bool = UserDefaults.standard.object(forKey: "homeWasherActivityEnabled") as? Bool ?? true {
@@ -47,6 +52,8 @@ public final class HomeActivityProvider: ObservableObject {
     private var finishedAt: Date?
     private var remindedUnload = false
     private var fridgeWarmSince: Date?
+    private var fridgeHotSince: Date?
+    private var lastWarmAlertAt: Date?
     private var freezerWarmSince: Date?
     private var alertedFridgeWarm = false
     private var fridgeShowing = false
@@ -366,12 +373,14 @@ public final class HomeActivityProvider: ObservableObject {
         } else {
             fridgeWarmSince = nil
         }
+        fridgeHotSince = (fridge.fridgeActual ?? -99) >= Self.fridgeHotLimit ? (fridgeHotSince ?? now) : nil
         if let actual = fridge.freezerActual, actual >= Self.freezerWarmLimit {
             freezerWarmSince = freezerWarmSince ?? now
         } else {
             freezerWarmSince = nil
         }
-        let fridgeWarm = fridgeWarmSince.map { now.timeIntervalSince($0) >= Self.warmAlertDelay } ?? false
+        let fridgeWarm = (fridgeWarmSince.map { now.timeIntervalSince($0) >= Self.fridgeWarmDelay } ?? false)
+            || (fridgeHotSince.map { now.timeIntervalSince($0) >= Self.warmAlertDelay } ?? false)
         let freezerWarm = freezerWarmSince.map { now.timeIntervalSince($0) >= Self.warmAlertDelay } ?? false
         if fridge.isDoorOpen {
             doorOpenSince = doorOpenSince ?? now
@@ -391,16 +400,27 @@ public final class HomeActivityProvider: ObservableObject {
             publishFridge(title: title, subtitle: fridge.name, symbol: "door.left.hand.open", tint: DesignTokens.orange,
                           alert: !fridgeShowing)
         } else if fridgeWarm || freezerWarm {
+            // Ya se avisó hace poco: no se repite en cada subida
+            if !alertedFridgeWarm, let lastWarmAlertAt, now.timeIntervalSince(lastWarmAlertAt) < Self.warmRepeatDelay {
+                endFridge()
+                return
+            }
+            if !alertedFridgeWarm { lastWarmAlertAt = now }
             let title = freezerWarm && !fridgeWarm
                 ? String(format: L("El congelador está a %d°"), fridge.freezerActual ?? 0)
                 : String(format: L("El refri está a %d°"), fridge.fridgeActual ?? 0)
-            publishFridge(title: title, subtitle: L("Revisa que la puerta cierre bien"), symbol: "thermometer.high",
+            publishFridge(title: title, subtitle: Self.warmAdvice(fridge), symbol: "thermometer.high",
                           tint: DesignTokens.red, alert: !alertedFridgeWarm)
             alertedFridgeWarm = true
         } else {
             alertedFridgeWarm = false
             endFridge()
         }
+    }
+
+    /// El refri dice si sus puertas están cerradas: no se manda a revisarlas en balde
+    static func warmAdvice(_ fridge: FridgeStatus) -> String {
+        fridge.eco ? L("La puerta está cerrada; prueba quitar el modo Eco") : L("La puerta está cerrada; prueba bajar la temperatura")
     }
 
     private func publishFridge(title: String, subtitle: String, symbol: String, tint: Color, alert: Bool) {
@@ -552,7 +572,8 @@ public final class HomeActivityProvider: ObservableObject {
         case .fridgeWarm:
             fridgeShowing = false
             alertedFridgeWarm = false
-            fridgeWarmSince = Date().addingTimeInterval(-Self.warmAlertDelay)
+            lastWarmAlertAt = nil
+            fridgeWarmSince = Date().addingTimeInterval(-Self.fridgeWarmDelay)
             updateFridge(FridgeStatus(name: L("Refri"), model: "", isOnline: true,
                                       status: ["refrigerator_temperature": "4", "refrigerator_real_temperature": "11"]))
         }
@@ -568,6 +589,7 @@ public final class HomeActivityProvider: ObservableObject {
         simulationEndsAt = nil
         finishedAt = nil
         fridgeWarmSince = nil
+        lastWarmAlertAt = nil
         endWasher()
         endSupply()
         endFridge()
@@ -594,7 +616,7 @@ public final class HomeActivityProvider: ObservableObject {
             return .init(title: L("La puerta del refri está abierta"), message: L("Ciérrala para que no se pierda el frío"),
                          symbol: "refrigerator.fill", tint: DesignTokens.orange)
         case .fridgeWarm:
-            return .init(title: String(format: L("El refri está a %d°"), 11), message: L("Revisa que la puerta cierre bien"),
+            return .init(title: String(format: L("El refri está a %d°"), 11), message: L("La puerta está cerrada; prueba bajar la temperatura"),
                          symbol: "thermometer.high", tint: DesignTokens.red)
         }
     }

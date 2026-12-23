@@ -752,7 +752,7 @@ public struct SettingsView: View {
                           "Mientras lava, una bolita con lo que le falta; al terminar te avisa con sonido y, si en 15 minutos nadie abrió la puerta, te lo recuerda.",
                           isOn: $homeActivities.washerActivityEnabled)
             SettingToggle("Avisos del refri",
-                          "Si una puerta se queda abierta, o si el refri o el congelador se calientan durante 15 minutos.",
+                          "Si una puerta se queda abierta, o si el refri o el congelador se calientan de más por un buen rato.",
                           isOn: $homeActivities.fridgeAlertsEnabled)
             Button(L("Abrir Casa en la isla")) { appState.openWithMiniApp(.home) }
                 .disabled(homeStore.account == nil)

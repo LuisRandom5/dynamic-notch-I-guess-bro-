@@ -39,6 +39,8 @@ data class EngineState(
     val supplyKey: String? = null,
     val supplyAt: Long = 0,
     val supplyShowing: Boolean = false,
+    val fridgeHotSince: Long = 0,
+    val warmAlertAt: Long = 0,
 ) {
     fun toJson(): String = JSONObject()
         .put("lastUpdateAt", lastUpdateAt).put("washerActive", washerActive).put("washerEndsAt", washerEndsAt)
@@ -47,7 +49,8 @@ data class EngineState(
         .put("doorAlerted", doorAlerted).put("fridgeWarmSince", fridgeWarmSince)
         .put("freezerWarmSince", freezerWarmSince).put("warmAlerted", warmAlerted)
         .put("problemKey", problemKey ?: JSONObject.NULL).put("problemAt", problemAt)
-        .put("supplyKey", supplyKey ?: JSONObject.NULL).put("supplyAt", supplyAt).put("supplyShowing", supplyShowing).toString()
+        .put("supplyKey", supplyKey ?: JSONObject.NULL).put("supplyAt", supplyAt).put("supplyShowing", supplyShowing)
+        .put("fridgeHotSince", fridgeHotSince).put("warmAlertAt", warmAlertAt).toString()
 
     companion object {
         fun fromJson(text: String?): EngineState = try {
@@ -60,7 +63,7 @@ data class EngineState(
                 o.optBoolean("warmAlerted"),
                 if (o.isNull("problemKey")) null else o.optString("problemKey"), o.optLong("problemAt"),
                 if (o.isNull("supplyKey")) null else o.optString("supplyKey"), o.optLong("supplyAt"),
-                o.optBoolean("supplyShowing"),
+                o.optBoolean("supplyShowing"), o.optLong("fridgeHotSince"), o.optLong("warmAlertAt"),
             )
         } catch (_: Exception) {
             EngineState()
@@ -80,7 +83,7 @@ class AlertEngine(var state: EngineState = EngineState()) {
         val events = mutableListOf<AlertEvent>()
         // Tras un hueco largo no se sabe si la puerta siguió abierta todo ese tiempo: se empieza a contar de nuevo
         if (now - state.lastUpdateAt > MAX_GAP) {
-            state = state.copy(doorOpenSince = 0, fridgeWarmSince = 0, freezerWarmSince = 0)
+            state = state.copy(doorOpenSince = 0, fridgeWarmSince = 0, fridgeHotSince = 0, freezerWarmSince = 0)
         }
         washer?.takeIf { it.hasData }?.let { updateWasher(it, now, events) }
         fridge?.takeIf { it.hasData }?.let { updateFridge(it, now, events) }
@@ -165,7 +168,8 @@ class AlertEngine(var state: EngineState = EngineState()) {
     private fun updateFridge(fridge: Fridge, now: Long, events: MutableList<AlertEvent>) {
         if (!fridge.isOnline) {
             if (state.doorAlerted || state.warmAlerted) events += AlertEvent.Clear(FRIDGE)
-            state = state.copy(doorOpenSince = 0, doorAlerted = false, fridgeWarmSince = 0, freezerWarmSince = 0,
+            state = state.copy(doorOpenSince = 0, doorAlerted = false, fridgeWarmSince = 0,
+                fridgeHotSince = 0, freezerWarmSince = 0,
                 warmAlerted = false)
             return
         }
@@ -173,12 +177,13 @@ class AlertEngine(var state: EngineState = EngineState()) {
         state = state.copy(
             doorOpenSince = since(state.doorOpenSince, fridge.isDoorOpen),
             fridgeWarmSince = since(state.fridgeWarmSince, (fridge.fridgeActual ?: -99) >= FRIDGE_WARM),
+            fridgeHotSince = since(state.fridgeHotSince, (fridge.fridgeActual ?: -99) >= FRIDGE_HOT),
             freezerWarmSince = since(state.freezerWarmSince, (fridge.freezerActual ?: -99) >= FREEZER_WARM),
         )
         fun lasted(since: Long, delay: Long) = since > 0 && now - since >= delay
         // Pitando, o abierta desde hace un minuto
         val doorLeftOpen = fridge.isDoorAlarm || lasted(state.doorOpenSince, DOOR_OPEN_DELAY)
-        val fridgeWarm = lasted(state.fridgeWarmSince, WARM_DELAY)
+        val fridgeWarm = lasted(state.fridgeWarmSince, FRIDGE_WARM_DELAY) || lasted(state.fridgeHotSince, WARM_DELAY)
         val freezerWarm = lasted(state.freezerWarmSince, WARM_DELAY)
 
         if (doorLeftOpen) {
@@ -196,11 +201,12 @@ class AlertEngine(var state: EngineState = EngineState()) {
             events += AlertEvent.Clear(FRIDGE)
         }
         if (fridgeWarm || freezerWarm) {
-            if (state.warmAlerted) return
-            state = state.copy(warmAlerted = true)
+            // Tampoco si ya se avisó hace poco: no se repite en cada subida
+            if (state.warmAlerted || (state.warmAlertAt > 0 && now - state.warmAlertAt < WARM_REPEAT)) return
+            state = state.copy(warmAlerted = true, warmAlertAt = now)
             events += AlertEvent.Show(Notice(FRIDGE,
                 if (fridgeWarm) "El refri está a ${fridge.fridgeActual}°" else "El congelador está a ${fridge.freezerActual}°",
-                "Revisa que la puerta cierre bien", NoticeIcon.THERMOMETER, RED))
+                fridge.warmAdvice, NoticeIcon.THERMOMETER, RED))
         } else if (state.warmAlerted && state.fridgeWarmSince == 0L && state.freezerWarmSince == 0L) {
             state = state.copy(warmAlerted = false)
             events += AlertEvent.Clear(FRIDGE)
@@ -221,6 +227,11 @@ class AlertEngine(var state: EngineState = EngineState()) {
         const val WARM_DELAY = 15 * MINUTE
         const val DOOR_OPEN_DELAY = MINUTE - 5_000L
         const val FRIDGE_WARM = 10
+        /** En uso normal sube y baja solo (8° a 11° cada 2 h, hasta 75 min en 10° o más): sólo cuenta si no baja en 2 h */
+        const val FRIDGE_WARM_DELAY = 120 * MINUTE
+        /** Desde aquí bastan 15 min */
+        const val FRIDGE_HOT = 13
+        const val WARM_REPEAT = 12 * 60 * MINUTE
         const val FREEZER_WARM = -8
         const val GREEN = 0xFF30D158.toInt()
         const val ORANGE = 0xFFFF9F0A.toInt()

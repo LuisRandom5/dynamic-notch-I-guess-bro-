@@ -66,6 +66,7 @@
 - **Sin avisos dobles:** si la app de la tele está funcionando, la Mac no manda los suyos; si falla, la Mac los vuelve a mandar. Ajustes › Casa dice quién está avisando.
 
 ### Correcciones de Casa
+- **Refri "caliente":** la temperatura sube y baja sola durante el día y avisaba en cada subida, diciendo que revisaras la puerta aunque estuviera cerrada. Ahora avisa si no baja de 10° en 2 horas, o si llega a 13° por 15 minutos; máximo cada 12 horas, y sin culpar a la puerta.
 - **La lavadora dice qué le pasa:** en vez de "Revisa la pantalla de la lavadora" (no tiene), el aviso explica el problema y qué hacer: "A la lavadora no le llega agua · Revisa que la llave del agua esté abierta". Cubre los códigos del catálogo de ConnectLife; con uno desconocido, muestra el número y manda a la app.
 - **Falta suavizante o detergente (nuevo):** aviso aparte, porque no detiene la lavada. Sale como mucho cada 12 horas y no si esa dosis automática está apagada. Un error que va y viene no se repite antes de 10 minutos.
 - **PiPup cerrada:** los avisos ya no se pierden; la Mac abre su servicio sin interrumpir la tele y reintenta. La TCL no la dejaba arrancar sola.

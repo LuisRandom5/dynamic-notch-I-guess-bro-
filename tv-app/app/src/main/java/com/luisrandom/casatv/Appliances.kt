@@ -81,6 +81,11 @@ class Fridge(appliance: Appliance) {
     val isFridgeDoorOpen = listOf("refr_room_open", "vari_room_open", "var_room_open_2").any { appliance.int(it) == 1 }
     val isFreezerDoorOpen = listOf("free_room_open", "free_room_open_2").any { appliance.int(it) == 1 }
 
+    private val eco = appliance.int("save_mode") == 1
+    /** El refri dice si sus puertas están cerradas: no se manda a revisarlas en balde */
+    val warmAdvice get() = if (eco) "La puerta está cerrada; prueba quitar el modo Eco"
+        else "La puerta está cerrada; prueba bajar la temperatura"
+
     val isDoorAlarm get() = isFridgeDoorAlarm || isFreezerDoorAlarm
     val isDoorOpen get() = isFridgeDoorOpen || isFreezerDoorOpen || isDoorAlarm
 
