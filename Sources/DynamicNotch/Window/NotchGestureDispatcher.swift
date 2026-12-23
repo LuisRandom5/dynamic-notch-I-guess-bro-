@@ -29,6 +29,10 @@ public final class NotchGestureDispatcher: TrackpadGestureDelegate {
     private static let interactiveCloseFlickDelta: CGFloat = -3.0
     private var pendingInteractiveClose: (() -> Void)?
     private var lastCloseDelta: CGFloat = 0
+    /// Velocidad reciente del cierre (progreso por segundo), suavizada
+    private var closeSpeed: Double = 0
+    private var lastCloseSample: (progress: CGFloat, at: TimeInterval)?
+    private static let commitFrameTime: CGFloat = 0.04
     /// El cierre ya se completó solo al llegar al final: el desenfoque no se mantiene hasta soltar
     private var didAutoCommitClose = false
     
@@ -42,6 +46,18 @@ public final class NotchGestureDispatcher: TrackpadGestureDelegate {
             return true
         }
         let progress = min(1, max(0, -t / Self.interactiveCloseDistance))
+        // Un gesto nuevo sobre un cierre que aún se asentaba
+        if GestureFeedback.shared.committedSize != nil { GestureFeedback.shared.committedSize = nil }
+        let now = ProcessInfo.processInfo.systemUptime
+        if let last = lastCloseSample, now - last.at < 0.12 {
+            if now - last.at > 0.004 {
+                closeSpeed = closeSpeed * 0.5 + Double(progress - last.progress) / (now - last.at) * 0.5
+                lastCloseSample = (progress, now)
+            }
+        } else {
+            closeSpeed = 0
+            lastCloseSample = (progress, now)
+        }
         AppState.shared.interactiveCollapseProgress = progress
         lastCloseDelta = delta
         pendingInteractiveClose = progress > 0 ? onCommit : nil
@@ -65,16 +81,28 @@ public final class NotchGestureDispatcher: TrackpadGestureDelegate {
         pendingInteractiveClose = nil
         if let commit = commit, progress >= CGFloat(app.interactiveCloseThreshold) || lastCloseDelta <= Self.interactiveCloseFlickDelta {
             DNDLogger.log("Gestos: cierre interactivo completado (\(Int(progress * 100))%)")
+            // Desde aquí la escala del gesto la lleva la propia contracción (CollapseScaleEffect), que arranca en este
+            // instante y a la velocidad de los dedos
+            let feedback = GestureFeedback.shared
+            let open = feedback.surfaceSize
+            // Dedos quietos antes de soltar: sin impulso
+            let isMoving = lastCloseSample.map { ProcessInfo.processInfo.systemUptime - $0.at < 0.08 } ?? false
+            // Cambiar el reproductor por el notch cerrado cuesta un par de cuadros: se dibuja donde los dedos ya
+            // habrían llegado en ese tiempo, en vez de repetir la última posición
+            let ahead = isMoving ? min(0.16, max(0, CGFloat(closeSpeed) * Self.commitFrameTime)) : 0
+            let start = min(1, progress + ahead)
+            app.interactiveCollapseProgress = start
+            feedback.releaseVelocity = isMoving ? GestureFeedback.springVelocity(
+                progress: start, progressPerSecond: closeSpeed, open: open.height,
+                target: ScreenService.shared.currentGeometry.height) : 0
+            feedback.committedSize = open
+            feedback.beginHandover()
             commit()
-            // La escala del gesto regresa con EXACTAMENTE el resorte de la contracción y en el mismo instante
-            // (la forma empieza a cerrarse a los 40 ms): así nunca crece mientras se cierra
-            DispatchQueue.main.asyncAfter(deadline: .now() + AnimationSpeedManager.shared.adjustedDuration(0.04)) {
-                withAnimation(AnimationSpeedManager.shared.spring(
-                    response: ExitAnimationMetrics.compactMorphResponse,
-                    dampingFraction: ExitAnimationMetrics.compactMorphDamping
-                )) {
-                    app.interactiveCollapseProgress = 0
-                }
+            // Ya asentada la forma, la escala vale 1 con cualquier progreso: se limpia sin que se note
+            DispatchQueue.main.asyncAfter(deadline: .now() + AnimationSpeedManager.shared.adjustedDuration(1.0)) {
+                guard feedback.committedSize == open, self.pendingInteractiveClose == nil else { return }
+                app.interactiveCollapseProgress = 0
+                feedback.committedSize = nil
             }
             app.hapticService.triggerSnap()
         } else {
@@ -385,8 +413,12 @@ public final class NotchGestureDispatcher: TrackpadGestureDelegate {
         finishInteractiveClose()
         resetOverscroll()
         // Dedos fuera del trackpad: el contenido vuelve a enfocarse mientras la forma termina de asentarse
-        withAnimation(.easeOut(duration: 0.32)) {
-            AppState.shared.gestureBlurHold = 0
+        let refocus = { withAnimation(.easeOut(duration: 0.32)) { AppState.shared.gestureBlurHold = 0 } }
+        // Si acaba de cerrarse, unos cuadros después: en el mismo instante competía con el arranque de la contracción
+        if GestureFeedback.shared.committedSize != nil {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.06, execute: refocus)
+        } else {
+            refocus()
         }
     }
 

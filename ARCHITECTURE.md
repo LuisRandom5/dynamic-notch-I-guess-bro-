@@ -158,6 +158,7 @@ Diagnóstico por HTTP en `127.0.0.1:48123` (`AgentIPCService`):
 | `GET /debug/activities` | actividades, principal, bolitas, obsoletas y las que se van |
 | `GET /debug/hit` | zonas de clic, estado de arrastre y marco del panel |
 | `GET/POST /debug/hitches` | cuadros lentos (POST empieza a medir 5 min desde cero; no corre solo) |
+| `POST /debug/swipe-sim` | cierre con swipe simulado (`{"close": true, "distance": 40, "seconds": 0.25}` lo completa, para grabarlo) |
 | `GET/POST /debug/energy` | ahorro de batería (`{"active": true}` lo fuerza) |
 | `GET /debug/audio` | captura de audio y niveles |
 | `GET /debug/fullscreen` | detección de pantalla completa |

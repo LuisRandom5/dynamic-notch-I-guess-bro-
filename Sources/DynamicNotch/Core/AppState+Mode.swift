@@ -117,7 +117,6 @@ extension AppState {
         if contentOverscrollOffset != 0 { contentOverscrollOffset = 0 }
         if verticalOverscrollOffset != 0 { verticalOverscrollOffset = 0 }
         if contentVerticalOverscrollOffset != 0 { contentVerticalOverscrollOffset = 0 }
-        if activeMiniAppOverlay != nil { activeMiniAppOverlay = nil }
         setHoverState(false)
         if (shelfItems.isEmpty || musicService.hasActiveMusic) && activeTab != .music {
             activeTab = .music
@@ -130,6 +129,7 @@ extension AppState {
                 response: ExitAnimationMetrics.shapeCloseResponse,
                 dampingFraction: ExitAnimationMetrics.shapeCloseDamping
             )
+            if activeMiniAppOverlay != nil { activeMiniAppOverlay = nil }
             withAnimation(springAnim) {
                 mode = shouldShowCompact ? .compact : .idle
                 hapticService.triggerSnap()

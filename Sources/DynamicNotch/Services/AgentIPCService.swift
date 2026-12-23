@@ -497,6 +497,29 @@ public final class AgentIPCService {
             let json = ((try? JSONSerialization.jsonObject(with: bodyData)) as? [String: Any]) ?? [:]
             let seconds = json["seconds"] as? Double ?? 1.2
             let useBlur = json["blur"] as? Bool ?? true
+            // {"close": true, "distance": 40}: un cierre completo con el despachador de gestos de verdad, soltando a los
+            // `distance` puntos de recorrido, para grabarlo y revisar que la forma no se detenga
+            if json["close"] as? Bool == true {
+                let distance = CGFloat(json["distance"] as? Double ?? 40)
+                DispatchQueue.main.async {
+                    guard let frame = (ScreenService.shared.targetScreen ?? NSScreen.main)?.frame else { return }
+                    let dispatcher = NotchGestureDispatcher()
+                    guard dispatcher.gestureShouldBegin(at: NSPoint(x: frame.midX, y: frame.maxY - 60)) else { return }
+                    let start = Date()
+                    var last: CGFloat = 0
+                    Timer.scheduledTimer(withTimeInterval: 1.0 / 120, repeats: true) { timer in
+                        let translation = -distance * CGFloat(min(1, Date().timeIntervalSince(start) / seconds))
+                        let triggered = dispatcher.gestureMoved(axis: .vertical, translation: translation, delta: translation - last)
+                        last = translation
+                        if triggered || translation <= -distance {
+                            timer.invalidate()
+                            dispatcher.gestureEnded(triggered: triggered)
+                        }
+                    }
+                }
+                sendHTTPResponse(connection: connection, statusCode: 200, statusText: "OK", jsonObject: ["status": "ok"])
+                return
+            }
             DispatchQueue.main.async {
                 let start = Date()
                 Timer.scheduledTimer(withTimeInterval: 1.0 / 120, repeats: true) { timer in

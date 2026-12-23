@@ -454,6 +454,19 @@ extension NotchContainerView {
         )
     }
     
+    /// Contracción hacia el notch. Tras un swipe arranca con la velocidad de los dedos: partiendo de cero se sentía un
+    /// alto justo al soltar
+    var collapseSpring: Animation {
+        let gesture = GestureFeedback.shared
+        guard gesture.committedSize != nil, gesture.releaseVelocity > 0 else {
+            return speedManager.spring(response: ExitAnimationMetrics.compactMorphResponse,
+                                       dampingFraction: ExitAnimationMetrics.compactMorphDamping)
+        }
+        let speed = speedManager.speedMultiplier
+        return .interpolatingSpring(Spring(response: ExitAnimationMetrics.compactMorphResponse / speed, dampingRatio: 1),
+                                    initialVelocity: gesture.releaseVelocity * speed)
+    }
+
     var currentShapeSpring: Animation {
         if appState.isDropInvitationActive {
             return speedManager.spring(
@@ -466,10 +479,7 @@ extension NotchContainerView {
                 dampingFraction: ExitAnimationMetrics.shapeOpenDamping
             )
         } else if isCollapsing {
-            return speedManager.spring(
-                response: ExitAnimationMetrics.compactMorphResponse,
-                dampingFraction: ExitAnimationMetrics.compactMorphDamping
-            )
+            return collapseSpring
         } else if let activity = activityCenter.currentActivity ?? activityCenter.lastDismissedActivity, activity.style == .card {
             let isDismissing = activityCenter.dismissingActivityId != nil
             return speedManager.spring(

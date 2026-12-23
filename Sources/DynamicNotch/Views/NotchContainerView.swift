@@ -172,14 +172,14 @@ public struct NotchContainerView: View {
                 .frame(width: cardExpandedWidth, height: cardExpandedHeight, alignment: .top)
                 .transition(.asymmetric(
                     insertion: .opacity.combined(with: .scale(scale: 0.95, anchor: .top)),
-                    removal: .opacity.combined(with: .scale(scale: 0.92, anchor: .top))
+                    removal: .opacity.combined(with: .scale(scale: 0.92, anchor: .top)).animation(.easeOut(duration: 0.16))
                 ))
         } else if agentProvider.isProgressHUDExpanded {
             AgentLiveProgressView()
                 .frame(width: cardExpandedWidth, height: cardExpandedHeight, alignment: .top)
                 .transition(.asymmetric(
                     insertion: .opacity.combined(with: .scale(scale: 0.95, anchor: .top)),
-                    removal: .opacity.combined(with: .scale(scale: 0.92, anchor: .top))
+                    removal: .opacity.combined(with: .scale(scale: 0.92, anchor: .top)).animation(.easeOut(duration: 0.16))
                 ))
         } else if appState.mode == .expanded {
             NotchPlayerView(
@@ -192,13 +192,14 @@ public struct NotchContainerView: View {
                 topRowExiting: topRowExiting
             )
             .frame(width: cardExpandedWidth, height: cardExpandedHeight, alignment: .top)
-            .transition(.opacity)
+            // Al irse se desvanece rápido, sin esperar al resorte de la forma
+            .transition(.asymmetric(insertion: .opacity, removal: .opacity.animation(.easeOut(duration: 0.16))))
         } else if appState.mode == .shelf {
             NotchShelfView()
                 .frame(width: cardExpandedWidth, height: cardExpandedHeight, alignment: .top)
                 .transition(.asymmetric(
                     insertion: .opacity.combined(with: .scale(scale: 0.95, anchor: .top)),
-                    removal: .opacity.combined(with: .scale(scale: 0.92, anchor: .top))
+                    removal: .opacity.combined(with: .scale(scale: 0.92, anchor: .top)).animation(.easeOut(duration: 0.16))
                 ))
                 .id("notchShelfView")
         } else if activityCenter.currentActivity != nil {
@@ -366,7 +367,7 @@ public struct NotchContainerView: View {
             .scaleEffect(x: scaleX, y: scaleY * dragScaleY, anchor: .top)
             // Cierre interactivo: la tarjeta se recoge hacia el notch siguiendo los dedos (más alto que ancho,
             // como si se guardara en la cámara) y su contenido se apaga un poco
-            .modifier(InteractiveCollapseScale())
+            .modifier(InteractiveCollapseScale(size: CGSize(width: cardExpandedWidth, height: cardExpandedHeight)))
             .contentShape(containerPillShape)
             // Gesto de presión con anticipación en 3 fases cuando está colapsado y no hay actividad activa
             .modifier(PillGestureModifier(
@@ -602,12 +603,36 @@ public struct NotchContainerView: View {
 /// guardara en la cámara). Lee GestureFeedback por su cuenta: con cada movimiento sólo se redibuja este
 /// modificador, no todo el notch.
 private struct InteractiveCollapseScale: ViewModifier {
+    let size: CGSize
     @ObservedObject private var gesture = GestureFeedback.shared
 
     func body(content: Content) -> some View {
+        content
+            .modifier(CollapseScaleEffect(progress: gesture.collapseProgress, width: size.width, height: size.height,
+                                          open: gesture.committedSize, target: size))
+            .onChange(of: size, initial: true) { _, new in gesture.surfaceSize = new }
+    }
+}
+
+/// `width` y `height` se animan con el mismo resorte que la forma: la escala sale de dónde va la forma en cada cuadro
+private struct CollapseScaleEffect: ViewModifier, Animatable {
+    var progress: CGFloat
+    var width: CGFloat
+    var height: CGFloat
+    let open: CGSize?
+    let target: CGSize
+
+    var animatableData: AnimatablePair<CGFloat, AnimatablePair<CGFloat, CGFloat>> {
+        get { AnimatablePair(progress, AnimatablePair(width, height)) }
+        set { (progress, width, height) = (newValue.first, newValue.second.first, newValue.second.second) }
+    }
+
+    func body(content: Content) -> some View {
         content.scaleEffect(
-            x: 1 - 0.22 * gesture.collapseProgress,
-            y: 1 - 0.52 * gesture.collapseProgress,
+            x: GestureFeedback.scale(progress: progress, shrink: GestureFeedback.shrink.width, surface: width,
+                                     open: open?.width, target: target.width),
+            y: GestureFeedback.scale(progress: progress, shrink: GestureFeedback.shrink.height, surface: height,
+                                     open: open?.height, target: target.height),
             anchor: .top
         )
     }

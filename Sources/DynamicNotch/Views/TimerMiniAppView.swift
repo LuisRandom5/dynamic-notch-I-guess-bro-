@@ -67,7 +67,6 @@ public struct TimerMiniAppOverlayView: View {
             case .close:
                 onClose()
             case .minimize:
-                appState.activeMiniAppOverlay = nil
                 appState.collapse()
             case .select(let mode):
                 animate { provider.selectMode(mode) }

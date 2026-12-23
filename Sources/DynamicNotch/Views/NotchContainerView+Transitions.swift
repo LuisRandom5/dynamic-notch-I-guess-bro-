@@ -31,6 +31,10 @@ extension NotchContainerView {
         controlsExiting = false
         progressExiting = false
         topRowExiting = false
+        // Se reabre antes de que termine un cierre con swipe: la escala del gesto regresa sola
+        if appState.interactiveCollapseProgress != 0 {
+            withAnimation(.spring(response: 0.36, dampingFraction: 0.86)) { appState.interactiveCollapseProgress = 0 }
+        }
         
         let shapeSpring = speedManager.spring(
             response: ExitAnimationMetrics.shapeOpenResponse,
@@ -96,39 +100,41 @@ extension NotchContainerView {
         hoverExitTimer?.invalidate()
         hoverExitTimer = nil
         appState.setHoverState(false)
-        appState.activeMiniAppOverlay = nil
         isCollapsing = true
         
         let exitAnim = speedManager.easeIn(duration: ExitAnimationMetrics.contentExitDuration)
-        let shapeSpring = speedManager.spring(
-            response: ExitAnimationMetrics.compactMorphResponse,
-            dampingFraction: ExitAnimationMetrics.compactMorphDamping
-        )
+        let shapeSpring = collapseSpring
+        // Con un clic, el contenido empieza a salir 40 ms antes que la forma. Con un swipe la forma ya viene
+        // moviéndose con los dedos: esperar la dejaba detenida
+        let followsGesture = GestureFeedback.shared.committedSize != nil
         
-        // t = 0 ms: la fila de controles sale primero de abajo hacia arriba
-        withAnimation(exitAnim) {
-            controlsExiting = true
-        }
-        
-        // t = 20 ms: la barra de progreso sale
-        DispatchQueue.main.asyncAfter(deadline: .now() + speedManager.adjustedDuration(0.02)) {
-            guard self.isCollapsing else { return }
+        // Con un swipe el contenido ya viene desenfocado y se desvanece entero (ver su transición): escalonarlo sólo
+        // sumaba recálculos justo en el cuadro en que la forma arranca
+        if !followsGesture {
+            // t = 0 ms: la fila de controles sale primero de abajo hacia arriba
             withAnimation(exitAnim) {
-                self.progressExiting = true
+                controlsExiting = true
             }
-        }
         
-        // t = 35 ms: la fila superior (textos) sale
-        DispatchQueue.main.asyncAfter(deadline: .now() + speedManager.adjustedDuration(0.035)) {
-            guard self.isCollapsing else { return }
-            withAnimation(exitAnim) {
-                self.topRowExiting = true
+            // t = 20 ms: la barra de progreso sale
+            DispatchQueue.main.asyncAfter(deadline: .now() + speedManager.adjustedDuration(0.02)) {
+                guard self.isCollapsing else { return }
+                withAnimation(exitAnim) {
+                    self.progressExiting = true
+                }
+            }
+        
+            // t = 35 ms: la fila superior (textos) sale
+            DispatchQueue.main.asyncAfter(deadline: .now() + speedManager.adjustedDuration(0.035)) {
+                guard self.isCollapsing else { return }
+                withAnimation(exitAnim) {
+                    self.topRowExiting = true
+                }
             }
         }
         
         // t = 40 ms: contracción elástica continua hacia el notch / compact con resorte orgánico
-        DispatchQueue.main.asyncAfter(deadline: .now() + speedManager.adjustedDuration(0.04)) {
-            guard self.isCollapsing else { return }
+        let contract = {
             withAnimation(shapeSpring) {
                 self.interactionState = .collapsed
                 self.isTransitioningFromActivity = false
@@ -150,6 +156,18 @@ extension NotchContainerView {
             }
             self.appState.hapticService.triggerSnap()
         }
+        if followsGesture {
+            contract()
+        } else {
+            // Las mini apps no tienen salida escalonada: se esconden enteras antes del relevo
+            if appState.activeMiniAppOverlay != nil {
+                withAnimation(.linear(duration: speedManager.adjustedDuration(0.035))) { GestureFeedback.shared.beginHandover() }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + speedManager.adjustedDuration(0.04)) {
+                guard self.isCollapsing else { return }
+                contract()
+            }
+        }
         
         // Reseteo limpio al asentarse la animación (~0.58 s)
         let totalTime = speedManager.adjustedDuration(0.58)
@@ -158,6 +176,8 @@ extension NotchContainerView {
             withAnimation(.easeInOut(duration: 0.15)) {
                 self.isCollapsing = false
             }
+            // Hasta ahora: quitarla al empezar cambiaba el contenido por el reproductor mientras se desvanecía
+            if self.appState.activeMiniAppOverlay != nil { self.appState.activeMiniAppOverlay = nil }
             self.controlsExiting = false
             self.progressExiting = false
             self.topRowExiting = false

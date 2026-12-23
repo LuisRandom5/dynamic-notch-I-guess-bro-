@@ -59,6 +59,10 @@
 - **Lo que no se puede:** encender la lavadora a distancia. Al apagarse sola también apaga su Wi-Fi, así que ni la app ConnectLife la alcanza.
 - **Banco de pruebas nuevo** (compilación de desarrollo, directo en el menú de la barra): barra lateral por tema (Avisos, Batería y sistema, Casa y tele, Actividades, Música, AirPods, Herramientas) y una tarjeta por prueba. En "Casa y tele" está cada aviso en la isla y en la tele, y sólo en la tele. El panel de antes sigue como "Vidrio y capas".
 
+### Cerrar con swipe, sin tirón
+- Al soltar, la isla se quedaba detenida ~0.1 s a media altura: la contracción arrancaba tarde y desde cero, y al principio la cancelaba la escala del gesto, que iba en sentido contrario. Ahora es un solo movimiento que sigue a la velocidad de los dedos, y el contenido se desvanece con ellos.
+- Al cerrar con una mini app abierta (temporizador, Casa) ya no se cambia al reproductor un instante.
+
 ### Temporizador y cronómetro
 - **Diseño nuevo:** un dial grande con el tiempo, los ajustes al lado y un solo botón de color, el de lo que toca hacer. Con − y + se elige cualquier duración hasta 3 horas (antes sólo 1, 5, 10, 15 o 25 min) y recuerda la última.
 - **En marcha:** dice a qué hora termina y se le puede sumar un minuto. Al acabar, "Repetir".
