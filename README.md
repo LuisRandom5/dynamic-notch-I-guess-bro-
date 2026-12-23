@@ -47,6 +47,14 @@
 ```
 Esto genera `DynamicNotch.app` firmada localmente para tu Mac.
 
+### Firma estable (recomendado)
+Con la firma local, macOS vuelve a pedir permiso para el Llavero en cada compilación. Para que lo pida una sola vez:
+1. Abre Xcode › **Settings › Accounts**, toca **+** y entra con tu Apple ID (gratis, no hace falta pagar el programa de desarrollador).
+2. Elige tu equipo personal › **Manage Certificates…** › **+** › **Apple Development**.
+3. Compila de nuevo: `build_app.sh` encuentra el certificado solo. La primera vez pregunta si `codesign` puede usar la llave; elige **Permitir siempre**.
+
+El certificado vence al año; se renueva en el mismo lugar.
+
 ### Beta para probadores
 ```bash
 ./scripts/build_app.sh --beta

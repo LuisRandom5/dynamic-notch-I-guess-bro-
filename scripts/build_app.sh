@@ -166,7 +166,34 @@ fi
 echo "✍️ Firmando app localmente con Designated Requirement estable..."
 find "${STAGE_BUNDLE}" -name '._*' -delete 2>/dev/null || true
 xattr -cr "${STAGE_BUNDLE}" 2>/dev/null || true
-codesign --force --deep -s - --entitlements "${PROJECT_DIR}/entitlements.plist" -r='designated => identifier "com.luisrandom.DynamicNotch"' "${STAGE_BUNDLE}"
+# El Llavero recuerda a quién dejó pasar por equipo de Apple o, si la firma no trae equipo, por la huella exacta de esa
+# compilación: con la firma local (o un certificado hecho en casa) vuelve a preguntar cada vez que se recompila. Con el
+# certificado gratuito "Apple Development" (Xcode › Settings › Accounts) la firma trae equipo y pregunta una sola vez.
+# La beta sigue con firma local: ese certificado sólo sirve en las Mac de uno.
+SIGNED=0
+if [ "${BETA}" = "0" ]; then
+    SIGN_ID="$(security find-identity -v -p codesigning 2>/dev/null | awk '/"Apple Development/ {print $2; exit}')"
+    TEAM=""
+    if [ -n "${SIGN_ID}" ]; then
+        TEAM="$(security find-certificate -a -c "Apple Development" -Z -p 2>/dev/null \
+            | awk -v id="${SIGN_ID}" '/^SHA-1 hash:/ {on = ($3 == id)} on && /BEGIN CERT/,/END CERT/' \
+            | /usr/bin/openssl x509 -noout -subject 2>/dev/null | sed -nE 's/.*OU ?= ?([A-Z0-9]{10}).*/\1/p')"
+    fi
+    if [ -n "${TEAM}" ]; then
+        if codesign --force --deep -s "${SIGN_ID}" --entitlements "${PROJECT_DIR}/entitlements.plist" \
+            -r="designated => identifier \"com.luisrandom.DynamicNotch\" and anchor apple generic and certificate leaf[subject.OU] = \"${TEAM}\"" \
+            "${STAGE_BUNDLE}"; then
+            SIGNED=1
+            echo "   Con tu certificado de Apple (equipo ${TEAM})"
+        else
+            echo "⚠️ No se pudo firmar con tu certificado de Apple; se usa la firma local"
+        fi
+    fi
+fi
+if [ "${SIGNED}" = "0" ]; then
+    codesign --force --deep -s - --entitlements "${PROJECT_DIR}/entitlements.plist" -r='designated => identifier "com.luisrandom.DynamicNotch"' "${STAGE_BUNDLE}"
+    [ "${BETA}" = "1" ] || echo "   Firma local: el Llavero preguntará de nuevo (README › Firma estable)"
+fi
 
 if [ "${BETA}" = "1" ]; then
     # Beta: carpeta con la app y la guía, y un .zip listo para mandar (la app de desarrollo no se toca)

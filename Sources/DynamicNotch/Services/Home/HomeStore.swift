@@ -1,3 +1,4 @@
+import AppKit
 import Combine
 import Foundation
 import Security
@@ -70,7 +71,22 @@ public final class HomeStore: ObservableObject {
     /// Tiempo que se espera a que el aparato refleje un cambio
     static let confirmTimeout: TimeInterval = 90
 
+    private var wakeObserver: NSObjectProtocol?
+
     private init() {
+        // Dormida, la Mac acumula consultas fallidas y la espera crece hasta 10 min: al despertar se pregunta pronto.
+        // Sólo si venía fallando por la red (con la contraseña rechazada no se cuenta como falla y no se insiste).
+        wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { _ in
+            Task { @MainActor in
+                // La Wi-Fi tarda unos segundos en volver
+                try? await Task.sleep(nanoseconds: 6_000_000_000)
+                let store = HomeStore.shared
+                guard store.consecutiveFailures > 0 else { return }
+                store.consecutiveFailures = 0
+                store.refreshNow()
+            }
+        }
         account = UserDefaults.standard.string(forKey: Self.accountKey)
     }
 
