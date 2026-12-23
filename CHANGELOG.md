@@ -63,6 +63,9 @@
 - Al soltar, la isla se quedaba detenida ~0.1 s a media altura: la contracción arrancaba tarde y desde cero, y al principio la cancelaba la escala del gesto, que iba en sentido contrario. Ahora es un solo movimiento que sigue a la velocidad de los dedos, y el contenido se desvanece con ellos.
 - Al cerrar con una mini app abierta (temporizador, Casa) ya no se cambia al reproductor un instante.
 
+### Abrir sin estela
+- Al abrir la isla, los íconos y botones se veían un instante fuera de ella, a la derecha y abajo, antes de que la forma los alcanzara. El recorte del contenido tomaba de una vez el tamaño final; ahora sigue a la forma en cada cuadro.
+
 ### Temporizador y cronómetro
 - **Diseño nuevo:** un dial grande con el tiempo, los ajustes al lado y un solo botón de color, el de lo que toca hacer. Con − y + se elige cualquier duración hasta 3 horas (antes sólo 1, 5, 10, 15 o 25 min) y recuerda la última.
 - **En marcha:** dice a qué hora termina y se le puede sumar un minuto. Al acabar, "Repetir".

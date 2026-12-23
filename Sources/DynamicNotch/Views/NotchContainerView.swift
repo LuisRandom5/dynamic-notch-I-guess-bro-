@@ -284,7 +284,9 @@ public struct NotchContainerView: View {
                         .frame(width: cardExpandedWidth, height: cardExpandedHeight, alignment: .top)
                         // Recorte con la misma silueta que el fondo, con el tamaño como dato animable (ver
                         // ElasticPillShape.surfaceSize): el contenido nunca se sale de la isla mientras se transforma
-                        .clipShape(containerPillShape)
+                        .modifier(SurfaceClip(shape: containerPillShape))
+                        // Después del recorte: antes de él, lo que entra o sale se dibujaba completo fuera de la isla
+                        .modifier(GestureContentOpacity())
                     
                     // Zona táctil superior en el notch para cerrar al hacer click en el notch
                     topNotchCloseZone
@@ -597,6 +599,34 @@ public struct NotchContainerView: View {
         .environment(\.controlActiveState, .key)
     }
     
+}
+
+/// Recorta con la silueta que la isla tiene en ESTE cuadro. Un `.clipShape` normal no sirve para lo que acaba de entrar:
+/// con lo recién insertado toma de una vez el tamaño final, y el contenido se veía fuera de la isla mientras crecía.
+/// Aquí SwiftUI entrega la forma ya interpolada en cada cuadro, igual que al fondo.
+private struct SurfaceClip: ViewModifier, Animatable {
+    var shape: ElasticPillShape
+
+    var animatableData: ElasticPillShape.AnimatableData {
+        get { shape.animatableData }
+        set { shape.animatableData = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        // El contenido va sobre un lienzo del tamaño de la isla en este cuadro, centrado arriba: si no, SwiftUI animaba
+        // también su posición y el recorte quedaba corrido hacia la derecha
+        Color.clear
+            .frame(width: shape.surfaceSize.width, height: shape.surfaceSize.height)
+            .overlay(alignment: .top) { content.fixedSize().geometryGroup() }
+            .clipShape(shape)
+    }
+}
+
+/// El contenido se apaga con el gesto de cierre y se esconde durante el relevo (ver GestureFeedback)
+private struct GestureContentOpacity: ViewModifier {
+    @ObservedObject private var gesture = GestureFeedback.shared
+
+    func body(content: Content) -> some View { content.opacity(gesture.contentOpacity) }
 }
 
 /// Cierre interactivo: la tarjeta se recoge hacia el notch siguiendo los dedos (más alto que ancho, como si se

@@ -29,7 +29,6 @@ public struct MorphBlurModifier<Key: Equatable>: ViewModifier {
     public func body(content: Content) -> some View {
         content
             .blur(radius: (reduceMotion || !AppState.shared.morphBlurEnabled) ? 0 : max(blur, (followsGesture ? gesture.blurHold : hold) * radius))
-            .opacity(followsGesture ? gesture.contentOpacity : 1)
             .onChange(of: key) { _, _ in
                 guard !reduceMotion, AppState.shared.morphBlurEnabled else { return }
                 token += 1

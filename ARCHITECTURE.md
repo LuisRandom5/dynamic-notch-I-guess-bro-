@@ -186,6 +186,8 @@ killall -9 DynamicNotch 2>/dev/null || true
 5. **El micrófono nunca se usa**: la captura de audio del sistema (process tap) sólo corre mientras algo suena; la cámara y el micrófono sólo se consultan con `…IsRunningSomewhere`.
 6. **Transiciones de las bolitas**: en macOS 27 una transición `.modifier` no le pasa su valor a la vista; para animar entrada y salida usa estado propio (`LiquidSatelliteHost`) y conserva la vista que se va (`departingSatellites`).
 
+7. **El contenido se recorta con `SurfaceClip`**, no con `.clipShape(containerPillShape)`: con lo recién insertado, `clipShape` toma de una vez el tamaño final y el contenido asoma fuera de la isla mientras crece.
+
 ## Organización de los archivos grandes (octubre 2026)
 
 - `Views/NotchContainerView.swift`: estado, `body` y vistas de contenido. Extensiones: `+Geometry` (tamaños, radios, escala, sombras, resortes), `+Gestures` (presionar y deslizar), `+Transitions` (abrir y cerrar). Constantes de física en `Views/NotchTuning.swift`.
