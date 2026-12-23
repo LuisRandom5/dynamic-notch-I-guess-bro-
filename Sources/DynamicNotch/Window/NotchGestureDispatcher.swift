@@ -229,7 +229,12 @@ public final class NotchGestureDispatcher: TrackpadGestureDelegate {
         // ocho pasos el ojo no nota la diferencia (antes cambiaba con cada evento del trackpad)
         let hold = (raw * 8).rounded() / 8
         if AppState.shared.gestureBlurHold != hold {
-            AppState.shared.gestureBlurHold = hold
+            // Siguiendo los dedos cambia con ellos; si el gesto disparó un cambio, entra animado
+            if triggered {
+                withAnimation(MorphBlurMetrics.engage) { AppState.shared.gestureBlurHold = hold }
+            } else {
+                AppState.shared.gestureBlurHold = hold
+            }
         }
         return triggered
     }
@@ -413,7 +418,7 @@ public final class NotchGestureDispatcher: TrackpadGestureDelegate {
         finishInteractiveClose()
         resetOverscroll()
         // Dedos fuera del trackpad: el contenido vuelve a enfocarse mientras la forma termina de asentarse
-        let refocus = { withAnimation(.easeOut(duration: 0.32)) { AppState.shared.gestureBlurHold = 0 } }
+        let refocus = { withAnimation(MorphBlurMetrics.refocus) { AppState.shared.gestureBlurHold = 0 } }
         // Si acaba de cerrarse, unos cuadros después: en el mismo instante competía con el arranque de la contracción
         if GestureFeedback.shared.committedSize != nil {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.06, execute: refocus)

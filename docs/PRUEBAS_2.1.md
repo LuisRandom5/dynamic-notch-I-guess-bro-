@@ -79,6 +79,7 @@ Conecta el ASUS. En **Isla Dinámica › Dónde se ve** elige su pantalla, y en 
 22i. **Cronómetro:** marca tres vueltas, pausa, reanuda y reinicia.
 22j. **Cerrar con swipe hacia arriba:** lento, rápido y a medias (debe regresar), con el reproductor, la repisa, el temporizador y Casa. No debe detenerse ni asomar nada por los lados.
 22k. **Abrir la isla:** con el temporizador, Casa, la repisa y un aviso de WhatsApp, sobre un fondo claro: nada se ve fuera de la forma mientras crece.
+22l. **Vista extendida del reproductor:** doble swipe hacia abajo y de regreso, con y sin cargador, y con música sonando: el desenfoque entra y sale parejo. Revisa que la sombra de la isla se vea igual sobre un fondo claro.
 22f. **Teclas de brillo:** suben y bajan igual que antes, también después de que macOS cambie el brillo solo.
 
 ## C. Pendientes que dependen de ti

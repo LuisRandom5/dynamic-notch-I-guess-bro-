@@ -261,6 +261,37 @@ public struct NotchContainerView: View {
                         surfaceHeight: cardExpandedHeight
                     )
                     .frame(width: cardExpandedWidth, height: cardExpandedHeight, alignment: .top)
+                    // Sombra Multicapa (Ambient + Key): activa únicamente en Negro Puro OLED. Va en el fondo y no en toda
+                    // la isla: sobre el conjunto, cada cuadro del desenfoque obligaba a recalcular las dos sombras (46 fps)
+                    // En Liquid Glass tanto la opacidad como el radio son 0.0 SIEMPRE para evitar pases offscreen en Metal.
+                    .shadow(
+                        color: Color.black.opacity(
+                            (appState.effectiveAppearanceMode != .pureOLED)
+                                ? 0.0
+                                : ((shadowOpacity * 0.42) + (hasDownPull ? 0.14 : 0.0))
+                        ),
+                        radius: (appState.effectiveAppearanceMode != .pureOLED)
+                            ? 0.0
+                            : ((shadowRadius * 0.38) + (hasDownPull ? 4 : 0)),
+                        x: 0,
+                        y: (appState.effectiveAppearanceMode != .pureOLED)
+                            ? 0.0
+                            : ((shadowY * 0.45) + totalOffsetY * 0.2)
+                    )
+                    .shadow(
+                        color: Color.black.opacity(
+                            (appState.effectiveAppearanceMode != .pureOLED)
+                                ? 0.0
+                                : (shadowOpacity + (hasDownPull ? 0.22 : 0.0))
+                        ),
+                        radius: (appState.effectiveAppearanceMode != .pureOLED)
+                            ? 0.0
+                            : (shadowRadius + (hasDownPull ? 10 : 0)),
+                        x: 0,
+                        y: (appState.effectiveAppearanceMode != .pureOLED)
+                            ? 0.0
+                            : (shadowY + totalOffsetY * 0.4)
+                    )
                     // Keyline de la Isla Dinámica: en modo oscuro, un borde fino del color de lo que se muestra
                     // la separa del contenido oscuro de detrás (sólo en negro OLED y con algo en el notch)
                     // Siempre presente (no se inserta): si apareciera con la actividad, nacería ya con el tamaño final
@@ -305,36 +336,6 @@ public struct NotchContainerView: View {
             .offset(x: cardOffsetX + activityCenter.islandRecoil)
             .opacity(isHiddenAtRest ? 0 : 1)
             .animation(.easeInOut(duration: 0.3), value: isHiddenAtRest)
-            // Sombra Multicapa (Ambient + Key): activa únicamente en Negro Puro OLED.
-            // En Liquid Glass tanto la opacidad como el radio son 0.0 SIEMPRE para evitar pases offscreen en Metal.
-            .shadow(
-                color: Color.black.opacity(
-                    (appState.effectiveAppearanceMode != .pureOLED)
-                        ? 0.0
-                        : ((shadowOpacity * 0.42) + (hasDownPull ? 0.14 : 0.0))
-                ),
-                radius: (appState.effectiveAppearanceMode != .pureOLED)
-                    ? 0.0
-                    : ((shadowRadius * 0.38) + (hasDownPull ? 4 : 0)),
-                x: 0,
-                y: (appState.effectiveAppearanceMode != .pureOLED)
-                    ? 0.0
-                    : ((shadowY * 0.45) + totalOffsetY * 0.2)
-            )
-            .shadow(
-                color: Color.black.opacity(
-                    (appState.effectiveAppearanceMode != .pureOLED)
-                        ? 0.0
-                        : (shadowOpacity + (hasDownPull ? 0.22 : 0.0))
-                ),
-                radius: (appState.effectiveAppearanceMode != .pureOLED)
-                    ? 0.0
-                    : (shadowRadius + (hasDownPull ? 10 : 0)),
-                x: 0,
-                y: (appState.effectiveAppearanceMode != .pureOLED)
-                    ? 0.0
-                    : (shadowY + totalOffsetY * 0.4)
-            )
             // Sombra exterior desacoplada para Cristal Líquido (solo fuera de la silueta sin ralentizar Metal)
             .background(
                 Group {

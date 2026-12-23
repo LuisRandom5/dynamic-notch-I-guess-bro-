@@ -66,6 +66,11 @@
 ### Abrir sin estela
 - Al abrir la isla, los íconos y botones se veían un instante fuera de ella, a la derecha y abajo, antes de que la forma los alcanzara. El recorte del contenido tomaba de una vez el tamaño final; ahora sigue a la forma en cada cuadro.
 
+### Desenfoque fluido
+- Al pasar a la vista extendida del reproductor, el desenfoque iba a brincos: con la Mac en bajo consumo caía a 32–49 cuadros por segundo. Ahora el contenido se acomoda como una sola pieza y se mantiene en 58.
+- Entra y se aclara de forma gradual; antes entraba de golpe y al final se enfocaba en unos pocos cuadros.
+- Las sombras de la isla se calculan sólo con su silueta, no con todo lo que lleva dentro.
+
 ### Temporizador y cronómetro
 - **Diseño nuevo:** un dial grande con el tiempo, los ajustes al lado y un solo botón de color, el de lo que toca hacer. Con − y + se elige cualquier duración hasta 3 horas (antes sólo 1, 5, 10, 15 o 25 min) y recuerda la última.
 - **En marcha:** dice a qué hora termina y se le puede sumar un minuto. Al acabar, "Repetir".

@@ -13,6 +13,15 @@ import SwiftUI
 // desenfoque mientras el usuario desliza en el trackpad: sigue el recorrido de los dedos y, si el gesto ya
 // disparó el cambio, se queda hasta que los levanta.
 
+enum MorphBlurMetrics {
+    /// Volver a enfocar. Lo que se nota es el último tramo (de 4 pt a 0): con una curva normal pasaba en 6 cuadros y se
+    /// sentía a saltos. Ésta suelta rápido el desenfoque fuerte y se toma su tiempo al final.
+    static let refocus = Animation.timingCurve(0.12, 0.75, 0.2, 1, duration: 0.46)
+    /// Entrar en desenfoque: despacio al principio. Los primeros puntos son los que más se notan, y de golpe era un corte.
+    /// Más lento que esto deja ver un instante el contenido viejo y el nuevo encimados
+    static let engage = Animation.easeInOut(duration: 0.10)
+}
+
 public struct MorphBlurModifier<Key: Equatable>: ViewModifier {
     let key: Key
     let radius: CGFloat
@@ -28,16 +37,19 @@ public struct MorphBlurModifier<Key: Equatable>: ViewModifier {
 
     public func body(content: Content) -> some View {
         content
+            // Todo lo de adentro se acomoda como una sola pieza. Sin esto cada elemento (carátula, textos, barras) animaba
+            // su posición por separado dentro del desenfoque, y con la Mac en bajo consumo caía a ~35 cuadros por segundo
+            .geometryGroup()
             .blur(radius: (reduceMotion || !AppState.shared.morphBlurEnabled) ? 0 : max(blur, (followsGesture ? gesture.blurHold : hold) * radius))
             .onChange(of: key) { _, _ in
                 guard !reduceMotion, AppState.shared.morphBlurEnabled else { return }
                 token += 1
                 let current = token
                 // Entra rápido (la forma empieza a moverse) y se aclara mientras la forma se asienta
-                withAnimation(.easeOut(duration: 0.10)) { blur = radius }
+                withAnimation(MorphBlurMetrics.engage) { blur = radius }
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.14) {
                     guard current == token else { return }
-                    withAnimation(.easeOut(duration: 0.34)) { blur = 0 }
+                    withAnimation(MorphBlurMetrics.refocus) { blur = 0 }
                 }
             }
     }

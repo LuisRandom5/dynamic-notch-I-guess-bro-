@@ -498,7 +498,7 @@ public final class AgentIPCService {
             let seconds = json["seconds"] as? Double ?? 1.2
             let useBlur = json["blur"] as? Bool ?? true
             // {"close": true, "distance": 40}: un cierre completo con el despachador de gestos de verdad, soltando a los
-            // `distance` puntos de recorrido, para grabarlo y revisar que la forma no se detenga
+            // `distance` puntos de recorrido, para grabarlo y revisar que la forma no se detenga. Negativo = hacia abajo
             if json["close"] as? Bool == true {
                 let distance = CGFloat(json["distance"] as? Double ?? 40)
                 DispatchQueue.main.async {
@@ -511,7 +511,7 @@ public final class AgentIPCService {
                         let translation = -distance * CGFloat(min(1, Date().timeIntervalSince(start) / seconds))
                         let triggered = dispatcher.gestureMoved(axis: .vertical, translation: translation, delta: translation - last)
                         last = translation
-                        if triggered || translation <= -distance {
+                        if triggered || abs(translation) >= abs(distance) {
                             timer.invalidate()
                             dispatcher.gestureEnded(triggered: triggered)
                         }
