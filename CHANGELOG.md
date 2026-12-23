@@ -59,6 +59,12 @@
 - **Lo que no se puede:** encender la lavadora a distancia. Al apagarse sola también apaga su Wi-Fi, así que ni la app ConnectLife la alcanza.
 - **Banco de pruebas nuevo** (compilación de desarrollo, directo en el menú de la barra): barra lateral por tema (Avisos, Batería y sistema, Casa y tele, Actividades, Música, AirPods, Herramientas) y una tarjeta por prueba. En "Casa y tele" está cada aviso en la isla y en la tele, y sólo en la tele. El panel de antes sigue como "Vidrio y capas".
 
+### Temporizador y cronómetro
+- **Diseño nuevo:** un dial grande con el tiempo, los ajustes al lado y un solo botón de color, el de lo que toca hacer. Con − y + se elige cualquier duración hasta 3 horas (antes sólo 1, 5, 10, 15 o 25 min) y recuerda la última.
+- **En marcha:** dice a qué hora termina y se le puede sumar un minuto. Al acabar, "Repetir".
+- **Vueltas:** las tres últimas a la vista; con tres o más, la más rápida en verde y la más lenta en rojo.
+- **Corregido:** tocar "Cronómetro" con un temporizador corriendo perdía la cuenta.
+
 ### Casa TV: avisos en la tele sin la Mac (nuevo)
 - **App para la tele** (`tv-app/`): pregunta a ConnectLife por su cuenta y avisa cuando la ropa está lista, si sigue en la lavadora, si hay un error, si el refri o el congelador se quedan abiertos o si se calientan. Funciona con la Mac apagada o fuera de casa. Se instala con `./scripts/tv_app.sh install <ip>`.
 - **Con la tele apagada:** guarda el aviso y, al prenderla, muestra sólo lo que sigue siendo cierto.

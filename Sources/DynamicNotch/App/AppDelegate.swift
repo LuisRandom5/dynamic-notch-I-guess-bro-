@@ -218,6 +218,10 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             guard HomeStore.shared.account == "prueba@example.com" else { return }
             HomeStore.shared.disconnect()
         }
+        notifCenter.observe("com.luisrandom.DynamicNotch.openTimer") { _ in
+            AppState.shared.autoCollapseOnHoverExit = false
+            AppState.shared.openWithMiniApp(.timer)
+        }
         notifCenter.observe("com.luisrandom.DynamicNotch.openHome") { _ in
             AppState.shared.autoCollapseOnHoverExit = false
             HomeStore.shared.showsFridgeControls = false

@@ -127,6 +127,28 @@ public final class TimerActivityProvider: ObservableObject {
         return String(format: "%02d:%02d.%d", mins, secs, tenths)
     }
     
+    /// A qué hora termina, mientras corre
+    public var endDate: Date? { mode == .countdown && isRunning ? targetEndDate : nil }
+
+    /// Cambia entre temporizador y cronómetro sólo si no hay nada en marcha: comparten el mismo reloj, y cambiar a la
+    /// mitad tiraba la cuenta
+    public func selectMode(_ newMode: TimerMode) {
+        guard !hasActiveSession else { return }
+        mode = newMode
+    }
+
+    /// Alarga la cuenta en curso (corriendo o en pausa)
+    public func addTime(_ seconds: TimeInterval) {
+        guard mode == .countdown, !isFinished, remainingTime > 0 else { return }
+        totalDuration += seconds
+        remainingTime += seconds
+        if isRunning {
+            targetEndDate += seconds
+            publishCurrentState()
+        }
+        AppState.shared.hapticService.triggerSnap()
+    }
+
     // MARK: - Temporizador (Cuenta Regresiva)
     
     /// Inicia un nuevo temporizador de cuenta regresiva

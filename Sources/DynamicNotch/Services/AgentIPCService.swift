@@ -345,6 +345,11 @@ public final class AgentIPCService {
             }
             sendHTTPResponse(connection: connection, statusCode: 200, statusText: "OK", jsonObject: ["status": "ok"])
             
+        case ("POST", "/debug/render-timer"):
+            // Diagnóstico visual: cada estado del temporizador y del cronómetro en /tmp/dn_timer.png
+            DispatchQueue.main.async { TimerPanelRenderer.render() }
+            sendHTTPResponse(connection: connection, statusCode: 200, statusText: "OK", jsonObject: ["status": "ok"])
+
         case ("POST", "/debug/tap-shelf"):
             // Diagnóstico: simula el toque en la bolita de la repisa
             DispatchQueue.main.async {

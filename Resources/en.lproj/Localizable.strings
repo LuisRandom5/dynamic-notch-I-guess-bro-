@@ -999,3 +999,14 @@
 "Siempre" = "Always";
 "Nunca" = "Never";
 "Revisa WhatsApp, llamadas y ventanas menos seguido. Los mensajes de WhatsApp pueden tardar unos segundos más en salir." = "Checks WhatsApp, calls and windows less often. WhatsApp messages may take a few seconds longer to appear.";
+
+/* Temporizador y cronómetro */
+"Dejarlo en la isla" = "Keep It in the Island";
+"Agregar un minuto" = "Add One Minute";
+"Se acabó el tiempo" = "Time's up";
+"Más tiempo" = "More Time";
+"Menos tiempo" = "Less Time";
+"Mide tiempos y marca vueltas" = "Time things and mark laps";
+"Aún no hay vueltas" = "No laps yet";
+"Repetir" = "Repeat";
+"Reiniciar" = "Reset";
