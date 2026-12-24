@@ -38,7 +38,7 @@ Sal de la app (menú → Salir), borra la versión anterior de Aplicaciones y po
 
 Todo se queda en tu Mac. La app sólo se conecta a internet para:
 
-- bajar de Apple la animación oficial de tus AirPods (la primera vez),
+- bajar de Apple la animación oficial de tus AirPods, sólo si aceptas cuando te lo pregunta (se cambia en Ajustes → AirPods),
 - buscar la letra de la canción (lrclib.net), carátulas que falten y un fragmento de la canción para mover las barras (iTunes de Apple),
 - consultar tus electrodomésticos en ConnectLife, sólo si conectas tu cuenta. La contraseña se guarda en el Llavero de tu Mac.
 

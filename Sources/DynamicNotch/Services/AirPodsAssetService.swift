@@ -2,8 +2,8 @@ import Foundation
 import CryptoKit
 
 /// Animaciones oficiales de los AirPods (las de la tarjeta de proximidad del iPhone: el estuche que se abre, los
-/// auriculares, cargando…). Igual que iOS, se bajan de los servidores de Apple la primera vez que hacen falta y se
-/// guardan en la caché de la app: no vienen dentro de Dynamic Notch ni del repositorio.
+/// auriculares, cargando…). Se bajan de los servidores de Apple y se guardan en la caché de la app: no vienen dentro de
+/// Dynamic Notch ni del repositorio, y sólo si la persona lo aceptó (AirPodsOfficialArt).
 ///
 /// Catálogo: `mesu.apple.com/assets/com_apple_MobileAsset_SharingDeviceAssets/…xml` (un paquete .zip por modelo,
 /// ~4–12 MB, con videos HEVC con transparencia).
@@ -28,6 +28,16 @@ public final class AirPodsAssetService {
     private let lock = NSLock()
 
     private init() {}
+
+    /// ¿Hay algún paquete guardado?
+    static var hasDownloads: Bool {
+        let folders = (try? FileManager.default.contentsOfDirectory(atPath: shared.cacheRoot.path)) ?? []
+        return folders.contains { $0.hasPrefix("AirPods") }
+    }
+
+    func removeDownloads() {
+        queue.async { [cacheRoot] in try? FileManager.default.removeItem(at: cacheRoot) }
+    }
 
     private var cacheRoot: URL {
         let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first!
@@ -122,7 +132,7 @@ public final class AirPodsAssetService {
     }
 
     private func fileURL(_ name: String, for identity: Identity?) -> URL? {
-        guard let identity else { return nil }
+        guard let identity, AirPodsOfficialArt.isAllowed else { return nil }
         let url = bundleDirectory(for: identity).appendingPathComponent(name)
         if FileManager.default.fileExists(atPath: url.path) { return url }
         // Lo bajado antes de distinguir colores se guardaba sin el color en el nombre: se reusa
@@ -138,13 +148,14 @@ public final class AirPodsAssetService {
 
     /// Baja (una vez) el paquete en segundo plano
     public func prefetch(_ identity: Identity?) {
-        guard let identity else { return }
+        guard let identity, AirPodsOfficialArt.isAllowed else { return }
         let marker = bundleDirectory(for: identity).appendingPathComponent(Clip.connectEngage.rawValue + ".mov")
         guard !FileManager.default.fileExists(atPath: marker.path) else { return }
         lock.lock()
         let isNew = inFlight.insert(identity.folder).inserted
         lock.unlock()
         guard isNew else { return }
+        AirPodsOfficialArt.shared.report(.running)
         queue.async { [weak self] in
             guard let self else { return }
             defer {
@@ -155,8 +166,10 @@ public final class AirPodsAssetService {
             do {
                 try self.download(identity)
                 DNDLogger.log("AirPodsAssetService: animaciones oficiales de \(identity.folder) listas")
+                AirPodsOfficialArt.shared.report(.idle)
             } catch {
                 DNDLogger.log("AirPodsAssetService: no se pudieron bajar las animaciones de \(identity.folder): \(error)")
+                AirPodsOfficialArt.shared.report(.failed)
             }
         }
     }

@@ -12,7 +12,7 @@
 - **Stack Técnico**:
   - **Swift 5.9 / Swift 6** nativo compilado con Swift Package Manager (`Package.swift`).
   - **AppKit + SwiftUI híbrido**: Ventana flotante `NSPanel` a nivel de sistema que aloja vistas reactivas SwiftUI (`NotchContainerView`).
-  - **Sin dependencias pesadas de terceros**: Todo está construido usando APIs de bajo nivel de macOS (`CoreGraphics`, `MediaRemote`, `SceneKit`, `IOBluetooth`, `Contacts`, `TelephonyUtilities`, `AVFoundation`).
+  - **Sin dependencias pesadas de terceros**: Todo está construido usando APIs de bajo nivel de macOS (`CoreGraphics`, `MediaRemote`, `IOBluetooth`, `Contacts`, `TelephonyUtilities`, `AVFoundation`).
 
 ---
 
@@ -62,7 +62,7 @@ Ubicación: `Sources/DynamicNotch/Activities/`
 1. **Estilos de Actividad (`LiveActivityStyle`)**:
    - **`.pill`**: Mensajes cortos estilo cápsula (silencio, estado).
    - **`.sliderPill`**: HUDs interactivos con barra deslizante horizontal (HUD de volumen).
-   - **`.airpodsPill`**: Conexión de AirPods con modelo 3D fotorrealista en SceneKit (`AirPodsSceneView`).
+   - **`.airpodsPill`**: Conexión de AirPods: la animación oficial de Apple, sólo si la persona aceptó descargarla (`AirPodsOfficialArt`, `AirPodsAssetService`), o el ícono de su modelo (`AirPodsSymbolWing`). La app y el repositorio no incluyen recursos de Apple.
    - **`.card`**: Tarjetas de contenido enriquecido (Notificaciones interactivas de WhatsApp Web, FaceTime, llamadas telefónicas).
 2. **Relevancia (`ActivityRelevance`)**: una sola escala 0–1000. AirPods 1000 · llamada entrante y temporizador sonando 950 · llamada en curso 920 · notificación 900 · AirDrop 880 · carga/batería 860 · temporizador en su último minuto 850 · agente pidiendo permiso 820 · temporizador 800 · Claude/agentes/descargas 700 · genérico 600 · música 500 · repisa 400. Lo que pide atención suma 100.
 

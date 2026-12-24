@@ -629,10 +629,8 @@
 "La isla abierta se cierra sola cuando sacas el puntero." = "The open island closes by itself when the pointer leaves.";
 "La isla crece un poco y proyecta sombra mientras el puntero está encima." = "The island grows a little and casts a shadow while the pointer is over it.";
 "La isla flotante cabe en la barra de menús. Apagado: el tamaño del iPhone, un poco más grande." = "The floating island fits in the menu bar. Off: iPhone size, a bit larger.";
-"La isla muestra tus AirPods (la animación oficial de Apple de tu modelo) y su batería. Toca la isla para ver cada auricular y el estuche." = "The island shows your AirPods (Apple's official animation for your model) and their battery. Tap the island to see each earbud and the case.";
 "La isla se abre sola cuando acercas el puntero, sin hacer clic." = "The island opens by itself when the pointer gets close, no click needed.";
 "La isla se ve aunque no haya nada sonando. Apagado: sólo aparece cuando tiene algo que mostrar." = "The island shows even when nothing is playing. Off: it only appears when it has something to show.";
-"La primera vez se baja de Apple (unos MB)." = "Downloaded from Apple the first time (a few MB).";
 "La repisa está vacía" = "The Shelf Is Empty";
 "Lados de cristal con la música" = "Glass Sides With Music";
 "Largo" = "Long";
@@ -1010,3 +1008,15 @@
 "Aún no hay vueltas" = "No laps yet";
 "Repetir" = "Repeat";
 "Reiniciar" = "Reset";
+
+/* Animaciones oficiales de los AirPods */
+"La isla muestra tus AirPods y su batería. Toca la isla para ver cada auricular y el estuche." = "The island shows your AirPods and their battery. Click the island to see each earbud and the case.";
+"Animaciones oficiales de Apple" = "Official Apple Animations";
+"Son las de la tarjeta del iPhone. Tu Mac las descarga de Apple, unos 10 MB por modelo; Dynamic Notch no las incluye. Al apagarlo se borran y se ve el ícono de tu modelo." = "The ones from the iPhone card. Your Mac downloads them from Apple, about 10 MB per model; Dynamic Notch doesn't include them. Turning this off deletes them and shows your model's icon.";
+"¿Ver la animación oficial de tus AirPods?" = "Show your AirPods' official animation?";
+"Se descarga de Apple una sola vez (unos 10 MB)" = "Downloaded from Apple once (about 10 MB)";
+"Descargando de Apple…" = "Downloading from Apple…";
+"No se pudo descargar" = "Couldn't Download";
+"Revisa tu conexión a internet" = "Check your internet connection";
+"Ahora no" = "Not Now";
+"Descargar" = "Download";

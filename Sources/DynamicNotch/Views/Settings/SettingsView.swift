@@ -21,6 +21,7 @@ public struct SettingsView: View {
     @ObservedObject var homeActivities = HomeActivityProvider.shared
     @ObservedObject var tvNotifier = TVNotifier.shared
     @ObservedObject var energySaver = EnergySaver.shared
+    @ObservedObject var airPodsArt = AirPodsOfficialArt.shared
 
     @ObservedObject private var navigation = SettingsNavigation.shared
     @State private var noiseGateDB: Double = Double(SpectrumMetrics.noiseGateDB)
@@ -481,11 +482,15 @@ public struct SettingsView: View {
     private var airPodsSection: some View {
         SettingsGroup {
             SettingToggle("Animación al conectarlos",
-                          "La isla muestra tus AirPods (la animación oficial de Apple de tu modelo) y su batería. Toca la isla para ver cada auricular y el estuche.",
+                          "La isla muestra tus AirPods y su batería. Toca la isla para ver cada auricular y el estuche.",
                           isOn: $appState.enableAirPodsAnimation)
             if appState.enableAirPodsAnimation {
-                SettingPicker("Animación", "La primera vez se baja de Apple (unos MB).",
-                              selection: $appState.airPodsAnimationStyle) { $0.title }
+                SettingToggle("Animaciones oficiales de Apple",
+                              "Son las de la tarjeta del iPhone. Tu Mac las descarga de Apple, unos 10 MB por modelo; Dynamic Notch no las incluye. Al apagarlo se borran y se ve el ícono de tu modelo.",
+                              isOn: Binding(get: { airPodsArt.choice == .allowed }, set: { airPodsArt.setEnabled($0) }))
+            }
+            if appState.enableAirPodsAnimation && airPodsArt.choice == .allowed {
+                SettingPicker("Animación", nil, selection: $appState.airPodsAnimationStyle) { $0.title }
                 SettingPicker("Color de tus AirPods Max", "macOS no dice el color; elígelo para ver la animación correcta. Los demás AirPods son blancos.",
                               selection: $appState.airPodsMaxColor) { $0.title }
             }

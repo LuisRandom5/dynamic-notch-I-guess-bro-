@@ -21,6 +21,8 @@
 - Carga, carga completa y batería baja como en el iPhone: la isla se abre a los lados con un rebote (igual que al conectar los AirPods) y el contenido sale de la cámara; la batería (dibujada como la del iPhone) se llena con un resorte, el rayo aparece con un rebote al cargar y, con batería baja, sólo el relleno rojo parpadea (el contorno se queda), como la alerta del iPhone. La tarjeta grande de antes ya no sale.
 
 ### AirPods con la animación oficial de Apple
+- **Tú decides si se descargan:** la primera vez que conectas unos AirPods, la isla pregunta si quieres la animación oficial; se baja directo de Apple. Si dices que no, o no hay internet, se ve el ícono de tu modelo. Se cambia en Ajustes › AirPods, y al apagarlo se borran. Quien ya las tenía las conserva.
+- La app ya no trae ninguna animación de AirPods dentro (antes, un GIF de casi 7 MB de respaldo).
 - **AirPods girando (por defecto):** en el ala, tus AirPods giran en primer plano, sin estuche. Es el bucle oficial recortado a los auriculares; los Max giran ellos solos. En Ajustes › "Animación en las alas" también están "Estuche quieto" y "Estuche girando".
 - **Banco de pruebas:** en el panel de pruebas, sección "AirPods: animaciones oficiales", se puede ver cualquier modelo y color (lo baja la primera vez) sin cambiar los AirPods conectados, y abrir su tarjeta.
 - **Animación oficial en la isla:** al conectar los AirPods, la isla muestra la animación oficial de **tu modelo** (el estuche que se abre y los auriculares, con fondo transparente), la misma de la tarjeta del iPhone.

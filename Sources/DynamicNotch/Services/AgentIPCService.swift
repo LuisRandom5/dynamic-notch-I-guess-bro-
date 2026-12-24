@@ -548,6 +548,16 @@ public final class AgentIPCService {
             DispatchQueue.main.async { AnimationSpeedManager.shared.setSpeed(speed) }
             sendHTTPResponse(connection: connection, statusCode: 200, statusText: "OK", jsonObject: ["status": "ok"])
 
+        case ("POST", "/debug/airpods-art"):
+            // La pregunta de las animaciones, como la ve alguien nuevo: {"choice": "unasked"}; sin cuerpo, vuelve a lo guardado
+            let json = (try? JSONSerialization.jsonObject(with: bodyData)) as? [String: Any]
+            #if !BETA
+            DispatchQueue.main.async {
+                AirPodsOfficialArt.shared.debugPreview((json?["choice"] as? String).flatMap(AirPodsOfficialArt.Choice.init(rawValue:)))
+            }
+            #endif
+            sendHTTPResponse(connection: connection, statusCode: 200, statusText: "OK", jsonObject: ["status": "ok"])
+
         case ("GET", "/debug/energy"), ("POST", "/debug/energy"):
             // Ahorro de batería: {"active": true} lo fuerza; sin cuerpo o con null, vuelve a lo normal
             let json = (try? JSONSerialization.jsonObject(with: bodyData)) as? [String: Any]
