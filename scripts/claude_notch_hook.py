@@ -136,6 +136,11 @@ def compute_progress(state):
     return progress
 
 
+def is_automatic(prompt):
+    return (prompt or "").lstrip().startswith(
+        ("<task-notification", "[SYSTEM NOTIFICATION", "<system-reminder", "<side-sessions-event", "<ci-monitor-event"))
+
+
 def new_turn_state(prompt, now):
     first_line = next((l for l in str(prompt).splitlines() if l.strip()), "")
     return {
@@ -175,7 +180,14 @@ def main():
         tool_name = data.get("tool_name", "")
         tool_input = data.get("tool_input", {})
 
-        if event == "UserPromptSubmit" or not state:
+        if event == "UserPromptSubmit" and state and is_automatic(data.get("prompt", "")):
+            # Aviso del propio Claude Code (terminó algo en segundo plano): sigue siendo la misma petición
+            if state.get("state") == "done":
+                title = state.get("title", "")
+                state = new_turn_state("", now)
+                state["title"] = title
+                state["project"] = basename(data.get("cwd", ""))
+        elif event == "UserPromptSubmit" or not state:
             state = new_turn_state(data.get("prompt", ""), now)
             state["project"] = basename(data.get("cwd", ""))
 

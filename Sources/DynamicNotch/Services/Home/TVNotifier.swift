@@ -66,6 +66,29 @@ public final class TVNotifier: ObservableObject {
 
     // MARK: - Avisos
 
+    /// "Claude terminó" (Ajustes › Casa › En la tele)
+    @Published public var announcesClaude: Bool = UserDefaults.standard.object(forKey: "tvAnnouncesClaude") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(announcesClaude, forKey: "tvAnnouncesClaude") }
+    }
+    /// Sólo tareas largas: una respuesta corta la estás esperando frente a la Mac
+    nonisolated static let claudeMinimumDuration: TimeInterval = 60
+    /// Casa TV dibuja su destello; PiPup, este símbolo
+    nonisolated static let claudeSymbol = "sparkle"
+
+    /// Una tarea de Claude Code terminó. Lleva el proyecto y cuánto tardó, nunca lo que pediste: la tele la ven todos.
+    /// La tele no sabe de esto, así que lo manda siempre la Mac, y con la tele apagada no se guarda.
+    public func announceClaudeFinished(project: String, duration: TimeInterval) {
+        guard announcesClaude, duration >= Self.claudeMinimumDuration else { return }
+        notify(Self.claudeNotice(project: project, duration: duration), isTest: true)
+    }
+
+    nonisolated static func claudeNotice(project: String, duration: TimeInterval) -> Notice {
+        let minutes = max(1, Int((duration / 60).rounded()))
+        let time = minutes < 60 ? "\(minutes) min" : "\(minutes / 60) h \(minutes % 60) min"
+        let message = [project, time].filter { !$0.isEmpty }.joined(separator: " · ")
+        return Notice(title: L("Claude terminó"), message: message, symbol: claudeSymbol, tint: ClaudeMarkView.orange, duration: 12)
+    }
+
     /// Un aviso: se dibuja como la isla (SwiftUI) y viaja como PNG con transparencia
     public struct Notice {
         public var title: String
@@ -77,7 +100,7 @@ public final class TVNotifier: ObservableObject {
 
     /// Manda un aviso a la tele (si está activado). Si no contesta, busca la tele por su nombre y lo reintenta una vez.
     /// Con la pantalla apagada (PiPup acepta el aviso igual, pero nadie lo ve) se guarda y sale al prenderla.
-    /// `isTest`: del banco de pruebas. La tele no sabe de él, así que se manda siempre, y no se guarda para después.
+    /// `isTest`: del banco de pruebas, o algo que sólo sabe la Mac. La tele no sabe de él, así que se manda siempre, y no se guarda para después.
     public func notify(_ notice: Notice, isTest: Bool = false) {
         guard isReady else { return }
         Task {
@@ -178,6 +201,7 @@ public final class TVNotifier: ObservableObject {
         case "exclamationmark.triangle.fill": icon = "WARNING"
         case "thermometer.high": icon = "THERMOMETER"
         case "drop.fill": icon = "DROP"
+        case claudeSymbol: icon = "CLAUDE"
         default: icon = "HOUSE"
         }
         let rgb = NSColor(notice.tint).usingColorSpace(.sRGB) ?? .systemBlue

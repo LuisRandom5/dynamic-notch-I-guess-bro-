@@ -802,6 +802,9 @@ public struct SettingsView: View {
                     .disabled(tvNotifier.tvHost == nil)
             }
             .task { await tvNotifier.refreshTVApp() }
+            SettingToggle("Avisar cuando Claude termina",
+                          "Si una tarea de Claude Code tardó más de un minuto, la tele lo dice al terminar.",
+                          isOn: $tvNotifier.announcesClaude)
             SettingPicker("Dónde aparece", nil, selection: $tvNotifier.corner) { $0.title }
             SettingRow(L("Probar"), tvNotifier.lastResult) {
                 Button(L("Mandar aviso de prueba")) { tvNotifier.sendTest() }

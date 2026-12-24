@@ -85,6 +85,7 @@ Conecta el ASUS. En **Isla Dinámica › Dónde se ve** elige su pantalla, y en 
 22o. **Duplicación del iPhone:** el botón junto al del temporizador cierra la isla y abre la app; se esconde y vuelve en Ajustes. Con Spotify sonando, cierra y abre Dynamic Notch: el tiempo restante es normal.
 22p. **Spotify en otro aparato:** pasa la música de la Mac a la tele o la consola: en unos segundos las barras se quedan quietas y la isla abierta muestra el ícono y el nombre del aparato (o "Otro aparato", con un clic para elegir). De regreso en la Mac, las barras siguen el sonido real.
 22q. **WhatsApp a la vista:** con WhatsApp Web al frente, pide que te escriban: la isla no avisa. Cambia de pestaña o de app y que te escriban otra vez: sí avisa.
+22r. **Claude en la tele:** pídele a Claude algo de más de un minuto con la tele prendida: al terminar sale "Claude terminó" con el proyecto y el tiempo. Con la tele apagada no sale después.
 22f. **Teclas de brillo:** suben y bajan igual que antes, también después de que macOS cambie el brillo solo.
 
 ## C. Pendientes que dependen de ti

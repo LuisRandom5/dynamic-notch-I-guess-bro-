@@ -59,6 +59,7 @@
 - Acciones nativas en la app Atajos: "Mostrar actividad en la isla" y "Terminar actividad de la isla", y frases para Siri. `build_app.sh` genera sus metadatos (lo que Xcode hace al compilar una app).
 
 ### Casa: tu lavadora, tu refri y tu tele (nuevo)
+- La tele avisa cuando Claude Code termina una tarea de más de un minuto (proyecto y cuánto tardó, nunca lo que pediste). Se apaga en Ajustes › Casa › En la tele. Casa TV 1.4 trae su destello.
 - **Cuenta de ConnectLife** (Hisense, Gorenje, ASKO) en Ajustes › Casa. La contraseña se guarda en el Llavero. Si entras a la app ConnectLife con Apple, se usa una segunda cuenta con correo y contraseña a la que le compartes tus aparatos.
 - **Mini app "Casa" en la isla** (botón 🏠 junto al temporizador): la lavadora con su fase (Lavar → Enjuagar → Centrifugar → Secar), lo que falta, a qué hora termina, programa, temperatura y rpm; el refri con la temperatura que elegiste y la que mide, congelador, la de afuera y sus modos.
 - **Controles del refri:** al tocar su tarjeta, − / + para el refri y el congelador (dentro del rango que reporta tu modelo), Enfriamiento rápido, Super congelación y Eco. El cambio se ve al instante, se confirma con el refri y, si no se aplica, regresa al valor de antes y lo avisa.

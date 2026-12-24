@@ -1029,3 +1029,6 @@
 "¿Dónde está sonando?" = "Where is it playing?";
 "Otro aparato" = "Another Device";
 "Sonando en otro aparato" = "Playing on another device";
+"Claude terminó" = "Claude finished";
+"Avisar cuando Claude termina" = "Announce When Claude Finishes";
+"Si una tarea de Claude Code tardó más de un minuto, la tele lo dice al terminar." = "If a Claude Code task took longer than a minute, the TV says so when it's done.";

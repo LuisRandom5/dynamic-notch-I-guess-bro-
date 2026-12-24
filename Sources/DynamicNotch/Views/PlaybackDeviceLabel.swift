@@ -7,8 +7,6 @@ struct PlaybackDeviceLabel: View {
     var maxWidth: CGFloat = 116
     var alignment: Alignment = .trailing
 
-    private static let tint = Color(red: 0.12, green: 0.84, blue: 0.38)
-
     var body: some View {
         Group {
             if location.options.count > 1 {
@@ -41,7 +39,8 @@ struct PlaybackDeviceLabel: View {
                 .lineLimit(1)
                 .truncationMode(.tail)
         }
-        .foregroundColor(Self.tint)
+        // El gris de los otros botones de la isla, para no competir con la canción
+        .foregroundColor(Color.white.opacity(0.55))
         .contentShape(Rectangle())
     }
 }

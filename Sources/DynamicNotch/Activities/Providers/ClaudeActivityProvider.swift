@@ -157,6 +157,8 @@ public final class ClaudeActivityProvider: ObservableObject {
         }
         lastPublishedAt[session] = Date()
         if justFinished {
+            let duration = Date().timeIntervalSince(state.startedAt)
+            Task { @MainActor in TVNotifier.shared.announceClaudeFinished(project: state.project, duration: duration) }
             // Al terminar, la bolita muestra el anillo completo (resumen) un momento y luego se retira
             ActivityCenter.shared.end(id: activityId, final: activity) { [weak self] in
                 self?.removeSession(session)
