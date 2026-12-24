@@ -88,7 +88,7 @@ Ubicación: `Sources/DynamicNotch/Activities/`
   - Debounce de 2.5 segundos para reproductores web antes de confirmar una pausa real.
 
 ### B. Espectro y Visualizador de Audio (`AudioSpectrumEngine.swift`)
-- Capta el audio del sistema (process tap de Core Audio, nunca el micrófono) sólo mientras algo suena, para que las barras sigan la música. Con audio protegido (DRM) llega silencio: `SongTempoAnalyzer` y `ProceduralMotionEngine` animan las barras al tempo real de la canción.
+- Capta el audio del sistema (process tap de Core Audio, nunca el micrófono) sólo mientras algo suena, para que las barras sigan la música. Con audio protegido (DRM) llega silencio: `SongTempoAnalyzer` y `ProceduralMotionEngine` animan las barras al tempo real de la canción. Si la música suena en otro aparato (Spotify Connect), `LocalAudioOutput` lo detecta (el reproductor no manda audio a ninguna salida de la Mac) y se suelta el tap.
 
 ### C. Intercepción de Volumen con Sonido (`VolumeInterceptorService.swift`)
 - Utiliza `CGEventTap` a nivel de sesión HID para capturar las pulsaciones de las teclas de subir/bajar volumen de macOS y reproducir el sonido nativo de confirmación (`AudioServicesPlaySystemSound(1001)`).

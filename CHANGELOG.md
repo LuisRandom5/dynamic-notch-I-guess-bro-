@@ -7,6 +7,7 @@
 - La bolita de una app se oculta mientras ves esa app (p. ej. la ventana de Claude en el otro monitor).
 
 ### Reproductor como Apple Music
+- Si la música suena en otro aparato (Spotify en la tele, la consola o una bocina), las barras se mueven con ganas al ritmo de la canción; antes se quedaban casi planas. Mientras tanto la app deja de escuchar el audio de la Mac: sin punto morado, sin gastar batería y sin evitar que se duerma.
 - Botón de Duplicación del iPhone en la isla abierta, junto al del temporizador (se puede esconder en Ajustes).
 - Con Spotify ya sonando al abrir la app, el tiempo restante sale bien (antes, miles de minutos).
 - Botones que reaccionan al presionar, salto con triángulos animados y play/pausa más rápido.

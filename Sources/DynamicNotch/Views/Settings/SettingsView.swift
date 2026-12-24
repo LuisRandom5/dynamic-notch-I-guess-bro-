@@ -368,7 +368,7 @@ public struct SettingsView: View {
                           isOn: Binding(get: { spectrumEngine.realAudioBarsEnabled },
                                         set: { spectrumEngine.setRealAudioBarsEnabled($0) }))
             SettingToggle("Seguir el ritmo si no hay sonido",
-                          "Algunas canciones protegidas no dejan escuchar su audio; entonces las barras laten al ritmo de la canción.",
+                          "Pasa con algunas canciones protegidas y cuando la música suena en otro aparato (la tele, una consola); entonces las barras laten al ritmo de la canción.",
                           isOn: $appState.tempoFallbackEnabled)
             SettingPicker("Color de las barras", nil, selection: $appState.visualizerColorStyle) { style in
                 switch style {

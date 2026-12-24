@@ -547,15 +547,65 @@ public final class AudioSpectrumEngine: ObservableObject {
             // Sólo captura si en este momento algo suena
             updateCaptureForPlayback(isPlaying: MusicService.shared.currentTrack.isPlaying)
         } else {
+            watchPlaybackLocation(false)
+            isPlayingElsewhere = false
             enableSystemAudioTap = false // didSet destruye el tap: el indicador morado se va de inmediato
         }
     }
     
+    /// La música suena en otro aparato (Spotify en la tele, la consola…): aquí no hay nada que escuchar
+    @Published public private(set) var isPlayingElsewhere = false
+    private var elsewhereTimer: Timer?
+    /// Revisiones seguidas que dicen "otro aparato": una sola puede ser el arranque de la canción
+    private var elsewhereStreak = 0
+    private static let elsewhereCheckInterval: TimeInterval = 1.5
+
+    /// Mientras suena algo revisa dónde. En otro aparato se suelta la captura: no gasta batería, no enciende el
+    /// punto morado ni evita que la Mac se duerma, y las barras laten solas al ritmo de la canción.
+    private func watchPlaybackLocation(_ watch: Bool) {
+        elsewhereTimer?.invalidate()
+        elsewhereTimer = nil
+        elsewhereStreak = 0
+        guard watch else { return }
+        let timer = Timer(timeInterval: Self.elsewhereCheckInterval, repeats: true) { [weak self] _ in
+            self?.checkPlaybackLocation()
+        }
+        timer.tolerance = 0.4
+        RunLoop.main.add(timer, forMode: .common)
+        elsewhereTimer = timer
+    }
+
+    private func checkPlaybackLocation() {
+        let track = MusicService.shared.currentTrack
+        guard track.isPlaying, Self.systemCaptureAllowed else { return }
+        os_unfair_lock_lock(&lock)
+        let lastNonZero = lastNonZeroSampleTime
+        os_unfair_lock_unlock(&lock)
+        let snapshot = LocalAudioOutput.snapshot(playerBundleId: LocalAudioOutput.bundleId(forSource: track.appSource))
+        let elsewhere = LocalAudioOutput.isPlayingElsewhere(snapshot, silentFor: CFAbsoluteTimeGetCurrent() - lastNonZero)
+        elsewhereStreak = elsewhere ? elsewhereStreak + 1 : 0
+        if elsewhere, !isPlayingElsewhere, elsewhereStreak >= 2 {
+            DNDLogger.log("AudioSpectrumEngine: la música suena en otro aparato → captura de audio apagada")
+            isPlayingElsewhere = true
+            teardownProcessTap()
+            isRealAudioActive = false
+            isRunning = false
+        } else if !elsewhere, isPlayingElsewhere {
+            DNDLogger.log("AudioSpectrumEngine: la música volvió a esta Mac → captura de audio encendida")
+            isPlayingElsewhere = false
+            if enableSystemAudioTap { setupProcessTapCapture() }
+        }
+    }
+
     private func updateCaptureForPlayback(isPlaying: Bool) {
         pendingCaptureRelease?.cancel()
         pendingCaptureRelease = nil
+        watchPlaybackLocation(isPlaying && Self.systemCaptureAllowed)
         
         if isPlaying && Self.systemCaptureAllowed {
+            // Seguía en otro aparato al pausar: checkPlaybackLocation enciende la captura si vuelve a esta Mac
+            if isPlayingElsewhere && enableSystemAudioTap { return }
+            isPlayingElsewhere = false
             if !enableSystemAudioTap {
                 enableSystemAudioTap = true // didSet ya arranca el tap
             }
@@ -1566,6 +1616,7 @@ public final class AudioSpectrumEngine: ObservableObject {
             "isPlaying": MusicService.shared.currentTrack.isPlaying,
             "enableSystemAudioTap": enableSystemAudioTap,
             "tapRunning": tapIOProcID != nil,
+            "isPlayingElsewhere": isPlayingElsewhere,
             "isSimulatedMode": isSimulatedMode,
             "secondsSinceCallback": now - lastTime,
             "secondsSinceNonZero": now - lastNonZero,
@@ -1649,7 +1700,11 @@ public final class AudioSpectrumEngine: ObservableObject {
         
         let procedural = ProceduralMotionEngine.shared.getMagnitudes(barCount: 6)
         // El procedural rinde ~0.4–0.5 de media; escalarlo al nivel típico de la pista real
-        let scale = max(0.6, min(1.6, levelReference / 0.5))
+        // Pero sin sonido desde hace rato no hay nada que igualar: vuelve a su tamaño natural (con una canción
+        // tranquila de referencia las barras se quedaban casi planas)
+        let matched = max(0.6, min(1.6, levelReference / 0.5))
+        let unheard = Float(min(1, max(0, (now - lastNonZero - 0.6) / 2.0)))
+        let scale = matched + (1 - matched) * unheard
         var blended = live
         for i in 0..<min(blended.count, procedural.count) {
             let proc = min(1.0, procedural[i] * scale)
