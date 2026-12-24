@@ -273,6 +273,7 @@ extension NotchContainerView {
     var isHiddenAtRest: Bool {
         isFloatingIsland && !appState.islandVisibleAtRest && appState.mode == .idle
             && activityCenter.currentActivity == nil && activityCenter.secondaryActivities.isEmpty
+            && activityCenter.departingSatellites.isEmpty // la última bolita todavía está entrando
             && activityCenter.expandedActivity == nil && !appState.isHovered && !appState.isDropInvitationActive
     }
     

@@ -88,6 +88,8 @@ public struct LiquidSatelliteModifier: ViewModifier, Animatable {
     /// La bolita es de Liquid Glass (notch desplegado en cristal): el propio contenedor de vidrio la funde con
     /// el notch, así que en vez de cubrirla de negro se disuelve al final de la absorción
     public var isGlass: Bool = false
+    /// El notch cuelga del borde de la pantalla (esquinas de arriba rectas). Si no, flota y es una cápsula
+    public var hangsFromTop: Bool = false
 
     /// Salida o regreso de la bolita (1 = dentro del notch, 0 = en su lugar). Lo anima la transición
     /// `.liquidSatellite(_:)`, que aplica este mismo modificador con `emerge` en 1 o en 0
@@ -128,13 +130,18 @@ public struct LiquidSatelliteModifier: ViewModifier, Animatable {
         let drawsGlassDroplet = isGlass && showsBridge && abs(raw) > 0.001
         let glassFade = isGlass ? 1 - Double(Self.smoothstep((m - 0.70) / 0.28)) : 1
         
-        return content
+        // Todo lo de abajo se calcula por cuadro a partir de `merge`/`emerge`, que ya vienen interpolados. Sin este
+        // `animation(nil)`, cuando algo más se animaba a la vez, la posición, la escala y el marco de la silueta
+        // volvían a interpolarse cada uno por su lado: el negro quedaba corrido respecto a la bolita.
+        return content.animation(nil) { content in
+            content
             .environment(\.liquidBubbleGlassSuppressed, drawsGlassDroplet)
             // Sin costuras: mientras comparten superficie, el borde fino de la bolita se funde con el negro
             .overlay(
                 Circle()
-                    .strokeBorder(Color.black, lineWidth: 1.4)
-                    .opacity(isGlass ? 0 : Double(attached))
+                    .strokeBorder(Color.black, lineWidth: 2)
+                    // También recién soltada: el cuello ya no existe, pero la bolita aún se está redondeando
+                    .opacity(isGlass ? 0 : Double(max(attached, Self.smoothstep((m - 0.02) / 0.12))))
                     .allowsHitTesting(false)
             )
             // Primero sólo se ve la protuberancia del propio notch; el anillo y el icono aparecen cuando la gota
@@ -153,7 +160,9 @@ public struct LiquidSatelliteModifier: ViewModifier, Animatable {
                 NotchEndExclusionShape(
                     endCenter: CGPoint(x: bubbleRadius + notchCenterOffset.x, y: bubbleRadius + notchCenterOffset.y),
                     radius: notchRadius,
-                    notchIsLeading: notchEndX < restingX
+                    notchIsLeading: notchEndX < restingX,
+                    // En negro la bolita va debajo del notch, que la tapa él mismo
+                    isEnabled: isGlass
                 )
                 .fill(style: FillStyle(eoFill: true))
             )
@@ -168,7 +177,8 @@ public struct LiquidSatelliteModifier: ViewModifier, Animatable {
                             bubbleRadius: bubbleRadius,
                             scaleX: scaleX,
                             scaleY: scaleY,
-                            notchIsLeading: notchEndX < restingX
+                            notchIsLeading: notchEndX < restingX,
+                            hangsFromTop: hangsFromTop
                         )
                         .opacity(glassFade)
                     } else if !isGlass && showsBridge && abs(raw) > 0.001 {
@@ -181,14 +191,15 @@ public struct LiquidSatelliteModifier: ViewModifier, Animatable {
                             bubbleRadius: bubbleRadius,
                             scaleX: scaleX,
                             scaleY: scaleY,
-                            notchIsLeading: notchEndX < restingX
+                            notchIsLeading: notchEndX < restingX,
+                            hangsFromTop: hangsFromTop
                         )
                     }
                 }
-                .animation(nil, value: drawsGlassDroplet)
                 .allowsHitTesting(false)
             )
             .offset(x: x, y: offsetY)
+        }
     }
     
     private static func easeInOut(_ t: CGFloat) -> CGFloat {
@@ -207,9 +218,11 @@ struct NotchEndExclusionShape: Shape {
     let radius: CGFloat
     /// El cuerpo del notch está a la izquierda del extremo (bolita del lado derecho)
     let notchIsLeading: Bool
+    var isEnabled = true
 
     func path(in rect: CGRect) -> Path {
         let far: CGFloat = 4000
+        guard isEnabled else { return Path(rect.insetBy(dx: -far, dy: -far)) }
         let pill = notchIsLeading
             ? CGRect(x: endCenter.x - far, y: endCenter.y - radius, width: far + radius, height: radius * 2)
             : CGRect(x: endCenter.x - radius, y: endCenter.y - radius, width: far + radius, height: radius * 2)
@@ -233,13 +246,14 @@ struct LiquidGooSilhouette: View {
     let scaleY: CGFloat
     /// El notch está a la izquierda de la gota (bolita del lado derecho)
     let notchIsLeading: Bool
+    let hangsFromTop: Bool
 
     var body: some View {
         let geometry = LiquidDropGeometry(
             notchCenterOffset: notchCenterOffset, notchRadius: notchRadius, bubbleRadius: bubbleRadius,
-            scaleX: scaleX, scaleY: scaleY, notchIsLeading: notchIsLeading
+            scaleX: scaleX, scaleY: scaleY, notchIsLeading: notchIsLeading, hangsFromTop: hangsFromTop
         )
-        LiquidContourShape(pillRect: geometry.pillRect, drop: geometry.dropRect, notchIsLeading: notchIsLeading)
+        LiquidContourShape(pillRect: geometry.pillRect, cornerRadius: geometry.cornerRadius, drop: geometry.dropRect, notchIsLeading: notchIsLeading)
             .fill(Color.black)
             .frame(width: geometry.size, height: geometry.size)
             .allowsHitTesting(false)
@@ -250,18 +264,24 @@ struct LiquidGooSilhouette: View {
 struct LiquidDropGeometry {
     let size: CGFloat
     let pillRect: CGRect
+    /// Radio del extremo (media altura visible del notch)
+    let cornerRadius: CGFloat
     let dropRect: CGRect
 
-    init(notchCenterOffset: CGPoint, notchRadius R: CGFloat, bubbleRadius: CGFloat, scaleX: CGFloat, scaleY: CGFloat, notchIsLeading: Bool) {
+    init(notchCenterOffset: CGPoint, notchRadius R: CGFloat, bubbleRadius: CGFloat, scaleX: CGFloat, scaleY: CGFloat, notchIsLeading: Bool, hangsFromTop: Bool = false) {
         let reach = abs(notchCenterOffset.x) + R * 5 + bubbleRadius * 2 + 24
         size = 2 * reach
         let c = CGPoint(x: reach, y: reach)
         let pillEnd = CGPoint(x: c.x + notchCenterOffset.x, y: c.y + notchCenterOffset.y)
-        // El cuerpo del notch se extiende HACIA DENTRO (lado opuesto a la gota)
-        let bodyLength = R * 4
-        pillRect = notchIsLeading
-            ? CGRect(x: pillEnd.x - bodyLength, y: pillEnd.y - R, width: bodyLength + R, height: 2 * R)
-            : CGRect(x: pillEnd.x - R, y: pillEnd.y - R, width: bodyLength + R, height: 2 * R)
+        // El cuerpo del notch se extiende HACIA DENTRO (lado opuesto a la gota). Sólo lo necesario para que el
+        // extremo sea recto donde se corta: cada punto de más se traza en la rejilla en cada cuadro
+        let bodyLength = R * 1.6
+        // Colgado de la pantalla, el costado es recto hasta arriba: el extremo se alarga fuera de la pantalla para
+        // que el cuello se una a ese borde con una curva (con la cápsula quedaba un escalón en la esquina)
+        let above: CGFloat = hangsFromTop ? R * 1.5 : 0
+        pillRect = CGRect(x: notchIsLeading ? pillEnd.x - bodyLength : pillEnd.x - R, y: pillEnd.y - R - above,
+                          width: bodyLength + R, height: 2 * R + above)
+        cornerRadius = R
         let w = 2 * bubbleRadius * scaleX
         let h = 2 * bubbleRadius * scaleY
         dropRect = CGRect(x: c.x - w / 2, y: c.y - h / 2, width: w, height: h)
@@ -276,6 +296,7 @@ private struct LiquidGlassContour: View {
     let scaleX: CGFloat
     let scaleY: CGFloat
     let notchIsLeading: Bool
+    let hangsFromTop: Bool
 
     @ObservedObject private var appState = AppState.shared
     @ObservedObject private var backdrop = BackdropBrightnessMonitor.shared
@@ -283,9 +304,9 @@ private struct LiquidGlassContour: View {
     var body: some View {
         let geometry = LiquidDropGeometry(
             notchCenterOffset: notchCenterOffset, notchRadius: notchRadius, bubbleRadius: bubbleRadius,
-            scaleX: scaleX, scaleY: scaleY, notchIsLeading: notchIsLeading
+            scaleX: scaleX, scaleY: scaleY, notchIsLeading: notchIsLeading, hangsFromTop: hangsFromTop
         )
-        let shape = LiquidContourShape(pillRect: geometry.pillRect, drop: geometry.dropRect, subtractPill: true,
+        let shape = LiquidContourShape(pillRect: geometry.pillRect, cornerRadius: geometry.cornerRadius, drop: geometry.dropRect, subtractPill: true,
                                        notchIsLeading: notchIsLeading)
         ZStack {
             if #available(macOS 26.0, *) {
@@ -371,6 +392,22 @@ extension EnvironmentValues {
         get { self[LiquidBubbleGlassSuppressedKey.self] }
         set { self[LiquidBubbleGlassSuppressedKey.self] = newValue }
     }
+}
+
+// MARK: - Valor interpolado
+
+/// Entrega a su contenido un valor animable cuadro por cuadro. Sirve para que vistas distintas (incluso una que
+/// acaba de insertarse) usen la geometría que se está dibujando y no la de destino.
+struct AnimatedValue<Value: VectorArithmetic, Content: View>: View, Animatable {
+    var animatableData: Value
+    let content: (Value) -> Content
+
+    init(_ value: Value, @ViewBuilder content: @escaping (Value) -> Content) {
+        animatableData = value
+        self.content = content
+    }
+
+    var body: some View { content(animatableData) }
 }
 
 // MARK: - Aparecer / desaparecer

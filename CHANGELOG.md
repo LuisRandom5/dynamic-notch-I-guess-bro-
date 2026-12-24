@@ -11,6 +11,12 @@
 - La carátula cambia volteándose como una página.
 - El tiempo de la canción ya no se desfasa con Spotify: la duración que manda Spotify viene en milisegundos (una canción "duraba" 38 h y la barra casi no avanzaba), "Ahora suena" mandaba el tiempo de cuando se dio play o pausa sin sumar lo que pasó desde entonces (la barra brincaba hacia atrás), y el contador sumaba +1 s por tic (se atrasaba si la app estaba ocupada). Ahora el tiempo se calcula con el reloj y cada 10 s se compara con Spotify o Música y se corrige.
 
+### Bolitas más limpias y rápidas
+- Al salir y al entrar ya no se rompen: desaparecieron el arco negro suelto junto a la isla, el disco negro corrido detrás de la bolita y la rebaba bajo la esquina. La gota ahora sigue el borde de la isla cuadro por cuadro.
+- El cuello se une al costado de la isla con una curva, sin el escalón de la esquina de arriba.
+- Salen y entran cerca de un 23 % más rápido.
+- Liquid Glass: sin la franja más clara en el borde de la isla cuando se ensancha al soltar o recibir una bolita.
+
 ### Avisos al estilo iPhone
 - Mensajes de WhatsApp como la notificación del iPhone: foto del contacto con el icono de la app, nombre, "ahora" y el mensaje en dos líneas, sin botones ni textos de ayuda (la X aparece al pasar el puntero).
 - WhatsApp muestra el mensaje real aunque la pestaña esté en segundo plano y dice cuando es una foto, video, sticker, GIF, mensaje de voz, documento, ubicación, contacto o encuesta. Requiere activar en Safari "Permitir JavaScript desde Apple Events" (Ajustes lo indica).

@@ -217,8 +217,9 @@ public struct DynamicNotchBackgroundView: View {
                                     .glassEffect(backdrop.isBackdropBright ? Glass.regular : Glass.clear, in: pillShape)
                                     .glassEffectTransition(.materialize)
                                 
-                                Color.black.opacity(veilOpacity)
-                                    .clipShape(pillShape)
+                                // Relleno y no recorte de un color: el recorte no cubría lo que el borde se ensancha
+                                // al soltar o recibir una bolita (quedaba una franja más clara)
+                                pillShape.fill(Color.black.opacity(veilOpacity))
                                 
                                 // Negro detrás del notch físico con bordes suaves: desplegado, sólo la franja a la
                                 // altura de la cámara (el resto del borde superior refracta como vidrio); cerrado con

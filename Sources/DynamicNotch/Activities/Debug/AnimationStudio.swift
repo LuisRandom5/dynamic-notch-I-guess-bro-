@@ -353,7 +353,7 @@ private struct StudioGeometryOverlay: View {
                 .frame(width: notchWidth, height: diameter)
             ZStack {
                 let full = LiquidContour.path(
-                    pillRect: geometry.pillRect, drop: geometry.dropRect,
+                    pillRect: geometry.pillRect, cornerRadius: geometry.cornerRadius, drop: geometry.dropRect,
                     in: CGRect(origin: .zero, size: CGSize(width: geometry.size, height: geometry.size))
                 )
                 full.stroke(Color.cyan, lineWidth: 0.7)

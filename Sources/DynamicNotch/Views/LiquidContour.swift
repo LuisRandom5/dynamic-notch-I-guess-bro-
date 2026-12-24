@@ -15,9 +15,9 @@ public enum LiquidContour {
     public static let gridStep: CGFloat = 0.75
 
     /// Contorno de (extremo del notch ∪ gota) en el rectángulo `rect`.
-    /// - pillRect: cápsula del extremo del notch (redondeada con radio = alto/2)
+    /// - pillRect: extremo del notch, redondeado con `cornerRadius`
     /// - drop: elipse de la gota
-    public static func path(pillRect: CGRect, drop: CGRect, in rect: CGRect, blend: CGFloat = blend) -> Path {
+    public static func path(pillRect: CGRect, cornerRadius: CGFloat, drop: CGRect, in rect: CGRect, blend: CGFloat = blend) -> Path {
         let step = gridStep
         let cols = max(2, Int((rect.width / step).rounded(.up)) + 1)
         let rows = max(2, Int((rect.height / step).rounded(.up)) + 1)
@@ -25,7 +25,7 @@ public enum LiquidContour {
 
         // Campo en cada vértice de la rejilla
         var field = [CGFloat](repeating: 0, count: cols * rows)
-        let pillR = pillRect.height / 2
+        let pillR = min(cornerRadius, pillRect.height / 2)
         let pillCenter = CGPoint(x: pillRect.midX, y: pillRect.midY)
         let pillHalf = CGSize(width: pillRect.width / 2, height: pillRect.height / 2)
         let dropCenter = CGPoint(x: drop.midX, y: drop.midY)
@@ -143,6 +143,7 @@ public enum LiquidContour {
 /// `Shape` animable que traza el contorno líquido (para rellenar o para `glassEffect(in:)`)
 public struct LiquidContourShape: Shape {
     public var pillRect: CGRect
+    public var cornerRadius: CGFloat
     public var drop: CGRect
     /// En cristal se resta la cápsula del notch (que ya tiene su propio vidrio) para no apilar vidrio
     public var subtractPill: Bool = false
@@ -153,12 +154,15 @@ public struct LiquidContourShape: Shape {
     public func path(in rect: CGRect) -> Path {
         let bounds = pillRect.union(drop).insetBy(dx: -LiquidContour.blend - 2, dy: -LiquidContour.blend - 2)
             .intersection(rect.insetBy(dx: -1, dy: -1))
-        let contour = LiquidContour.path(pillRect: pillRect, drop: drop, in: bounds)
+        // En negro el extremo se mete medio punto: queda siempre tapado por el notch y sólo asoma lo que la gota abulta
+        let contour = LiquidContour.path(pillRect: subtractPill ? pillRect : pillRect.insetBy(dx: 0.5, dy: 0.5),
+                                         cornerRadius: subtractPill ? cornerRadius : cornerRadius - 0.5,
+                                         drop: drop, in: bounds)
         // El cuerpo del notch (todo lo que no es su extremo redondeado) ya lo dibuja el propio notch: se quita
         // completo, también lo que el trazo en rejilla dejaba un poco por fuera de su borde. Sobre el notch
         // negro no se notaba, pero en la isla flotante (sobre el fondo de pantalla) aparecía como una línea
         // bajo la isla con un escalón donde termina el lienzo de la gota.
-        let R = pillRect.height / 2
+        let R = cornerRadius
         let endX = notchIsLeading ? pillRect.maxX : pillRect.minX
         let far: CGFloat = 4000
         let body = CGRect(x: notchIsLeading ? endX - R - far : endX + R, y: pillRect.minY - far / 2,
@@ -169,14 +173,10 @@ public struct LiquidContourShape: Shape {
             let bodyPill = CGRect(x: notchIsLeading ? endX - far : endX, y: pillRect.minY - 0.5,
                                   width: far, height: pillRect.height + 1)
             return contour
-                .subtracting(Path(roundedRect: bodyPill, cornerRadius: bodyPill.height / 2))
+                .subtracting(Path(roundedRect: bodyPill, cornerRadius: R + 0.5))
                 .subtracting(Path(body))
         }
-        // Negro: en el extremo se quita el notch salvo un borde de 1 pt que se encima negro sobre negro (sin
-        // costura donde nace el cuello)
-        let inner = pillRect.insetBy(dx: 1, dy: 1)
-        return contour
-            .subtracting(Path(roundedRect: inner, cornerRadius: inner.height / 2))
-            .subtracting(Path(body))
+        // Negro: va debajo del notch, así que el extremo se deja relleno (sin costura donde nace el cuello)
+        return contour.subtracting(Path(body))
     }
 }

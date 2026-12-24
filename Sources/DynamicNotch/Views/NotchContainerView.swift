@@ -232,6 +232,94 @@ public struct NotchContainerView: View {
         }
     }
 
+    /// Las bolitas a los lados del notch. Los parámetros son la geometría de la isla en ESTE cuadro.
+    @ViewBuilder
+    func satelliteLayer(width: CGFloat, impulse: CGFloat, offsetX: CGFloat, recoil: CGFloat,
+                        scaleX: CGFloat, scaleY: CGFloat) -> some View {
+        ZStack(alignment: .top) {
+            let bolitaDiam = appState.effectiveBolitaDiameter
+            let gap = appState.bolitaGap
+            // Lugares fijos, como la Isla Dinámica: [0] a la derecha, [1] a la izquierda (o segunda a la derecha si
+            // el usuario las quiere de un solo lado). El orden lo mantiene estable PresentationEngine.
+            let bothSides = appState.bubblesOnBothSides
+        
+            // Cada bolita se une al notch con un cuello líquido (LiquidSatelliteModifier): brota de él al
+            // aparecer, se funde al tocarla (fusionProgress) y se reabsorbe al desaparecer.
+            // Bordes VISIBLES del notch: incluyen la expansión al pasar el cursor y el "apretón" al presionar
+            // (scaleEffect anclado arriba) y el corrimiento de la mínima pegada, para que las bolitas se aparten
+            // y no queden tapadas
+            let visibleHalfWidth = width * scaleX / 2.0
+            let visibleHeight = geometry.height * scaleY
+            let notchRadius = visibleHeight / 2.0
+            let rightEdge = offsetX + visibleHalfWidth
+            let leftEdge = offsetX - visibleHalfWidth
+            // Al pasar el cursor sólo crece el notch: la bolita se queda donde estaba (independiente) y se hace
+            // un poco más pequeña, cediéndole protagonismo. Si el notch creciera mucho, nunca la toca (≥ 3 pt).
+            let isNotchHovered = self.scaleX > 1.001 && interactionState != .pressed && appState.bubbleShrinksOnNotchHover
+            let restRight = max(offsetX + width / 2.0, rightEdge + 3 - gap)
+            let restLeft = min(offsetX - width / 2.0, leftEdge - 3 + gap)
+            let bubbleOffsetY = max(0, (geometry.height - bolitaDiam) / 2.0)
+            // En cristal el cuello también existe: se dibuja como parte de la gota de vidrio (LiquidSatelliteModifier)
+            let showsBridge = appState.mode != .expanded && appState.mode != .shelf
+            // La identidad incluye el lado (ver SatelliteSlot)
+            // Colocación de una bolita según su lugar (también para las que se están reabsorbiendo)
+            // Lugar en su lado: 0 = pegado al notch (con cuello líquido), 1 = segunda a la derecha
+            let placementFor: (Bool, Int, Bool) -> LiquidSatelliteModifier = { isLeft, slotIndex, isFusingThis in
+                return LiquidSatelliteModifier(
+                    merge: isFusingThis ? activityCenter.fusionProgress : 0,
+                    restingX: isLeft
+                        ? restLeft - gap - (bolitaDiam / 2.0)
+                        : restRight + gap + (bolitaDiam / 2.0) + (CGFloat(slotIndex) * (bolitaDiam + 8)),
+                    // El cuello nace del borde real, que del lado derecho se recoge o abulta con la física
+                    // Con el retroceso de la isla incluido: si no, el extremo de la gota quedaba corrido 1.4 pt
+                    // del de la isla y asomaba un arco fino al soltarse
+                    notchEndX: isLeft
+                        ? leftEdge + recoil + notchRadius
+                        : rightEdge + recoil + (slotIndex == 0 ? impulse : 0) - notchRadius,
+                    notchRadius: notchRadius,
+                    bubbleDiameter: bolitaDiam,
+                    offsetY: bubbleOffsetY,
+                    showsBridge: showsBridge && slotIndex == 0,
+                    isGlass: isGlassSurfaceVisible,
+                    hangsFromTop: !isFloatingIsland
+                )
+            }
+        
+            // Las que se van: se reabsorben en el notch del lado donde estaban (sin zona de clic)
+            ForEach(activityCenter.departingSatellites) { departing in
+                LiquidSatelliteHost(placement: placementFor(departing.placement.isLeft, departing.placement.slotIndex, false),
+                                    phase: departing.fades ? .fading : .departing, animated: !reduceMotion) {
+                    NotchBolitaView(activity: departing.activity, side: departing.placement.isLeft ? .left : .right)
+                        .allowsHitTesting(false)
+                }
+                .zIndex(99)
+            }
+        
+            ForEach(satelliteSlots(bothSides: bothSides), id: \.key) { slot in
+                let activity = slot.activity
+                let isFusingThis = activityCenter.fusingActivityId == activity.id
+                let slotIndex = slot.index
+            
+                // Brota del notch al aparecer (LiquidSatelliteHost); al irse la dibuja departingSatellites
+                // Si otra se está reabsorbiendo en este mismo extremo, espera escondida a que termine de entrar
+                let sideIsBusy = activityCenter.departingSatellites.contains { departing in
+                    departing.placement.isLeft == slot.isLeft && departing.activity.id != activity.id
+                }
+                LiquidSatelliteHost(placement: placementFor(slot.isLeft, slot.index, isFusingThis), phase: .appearing, animated: !reduceMotion,
+                                    delay: sideIsBusy ? LiquidSatelliteHost<EmptyView>.handoverDelay : 0) {
+                    NotchBolitaView(activity: activity, side: slot.isLeft ? .left : .right)
+                        .scaleEffect(isNotchHovered && !isFusingThis ? 0.88 : 1)
+                        .notchHitRegion("satellite.\(activity.id)") // dentro del .offset de LiquidSatelliteModifier: lo sigue solo
+                }
+                // Al fundirse pasa POR DEBAJO del notch (se reabsorbe en él) en vez de encimarse a las alas
+                .zIndex(isFusingThis ? -1 : 100 - Double(slotIndex))
+                .transition(.identity)
+            }
+            // Como la Isla Dinámica, las que no caben esperan en cola sin indicador (se recorren en A-3)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+
     @ViewBuilder
     var notchContainerContent: some View {
         ZStack(alignment: .top) {
@@ -449,84 +537,21 @@ public struct NotchContainerView: View {
         
         // MARK: - Bolitas Satélite de Live Activities y Coordinador de Fusión
         if activityCenter.expandedActivity == nil {
-            let bolitaDiam = appState.effectiveBolitaDiameter
-            let gap = appState.bolitaGap
-            // Lugares fijos, como la Isla Dinámica: [0] a la derecha, [1] a la izquierda (o segunda a la derecha si
-            // el usuario las quiere de un solo lado). El orden lo mantiene estable PresentationEngine.
-            let bothSides = appState.bubblesOnBothSides
-            
-            // Cada bolita se une al notch con un cuello líquido (LiquidSatelliteModifier): brota de él al
-            // aparecer, se funde al tocarla (fusionProgress) y se reabsorbe al desaparecer.
-            // Bordes VISIBLES del notch: incluyen la expansión al pasar el cursor y el "apretón" al presionar
-            // (scaleEffect anclado arriba) y el corrimiento de la mínima pegada, para que las bolitas se aparten
-            // y no queden tapadas
-            let visibleHalfWidth = cardExpandedWidth * scaleX / 2.0
-            let visibleHeight = geometry.height * scaleY
-            let notchRadius = visibleHeight / 2.0
-            let rightEdge = attachedOffsetX + visibleHalfWidth
-            let leftEdge = attachedOffsetX - visibleHalfWidth
-            // Al pasar el cursor sólo crece el notch: la bolita se queda donde estaba (independiente) y se hace
-            // un poco más pequeña, cediéndole protagonismo. Si el notch creciera mucho, nunca la toca (≥ 3 pt).
-            let isNotchHovered = scaleX > 1.001 && interactionState != .pressed && appState.bubbleShrinksOnNotchHover
-            let restRight = max(attachedOffsetX + cardExpandedWidth / 2.0, rightEdge + 3 - gap)
-            let restLeft = min(attachedOffsetX - cardExpandedWidth / 2.0, leftEdge - 3 + gap)
-            let bubbleOffsetY = max(0, (geometry.height - bolitaDiam) / 2.0)
-            // En cristal el cuello también existe: se dibuja como parte de la gota de vidrio (LiquidSatelliteModifier)
-            let showsBridge = appState.mode != .expanded && appState.mode != .shelf
-            // La identidad incluye el lado (ver SatelliteSlot)
-            // Colocación de una bolita según su lugar (también para las que se están reabsorbiendo)
-            // Lugar en su lado: 0 = pegado al notch (con cuello líquido), 1 = segunda a la derecha
-            let placementFor: (Bool, Int, Bool) -> LiquidSatelliteModifier = { isLeft, slotIndex, isFusingThis in
-                return LiquidSatelliteModifier(
-                    merge: isFusingThis ? activityCenter.fusionProgress : 0,
-                    restingX: isLeft
-                        ? restLeft - gap - (bolitaDiam / 2.0)
-                        : restRight + gap + (bolitaDiam / 2.0) + (CGFloat(slotIndex) * (bolitaDiam + 8)),
-                    // El cuello nace del borde real, que del lado derecho se recoge o abulta con la física
-                    // Con el retroceso de la isla incluido: si no, el extremo de la gota quedaba corrido 1.4 pt
-                    // del de la isla y asomaba un arco fino al soltarse
-                    notchEndX: isLeft
-                        ? leftEdge + activityCenter.islandRecoil + notchRadius
-                        : rightEdge + activityCenter.islandRecoil + (slotIndex == 0 ? activityCenter.pillImpulse : 0) - notchRadius,
-                    notchRadius: notchRadius,
-                    bubbleDiameter: bolitaDiam,
-                    offsetY: bubbleOffsetY,
-                    showsBridge: showsBridge && slotIndex == 0,
-                    isGlass: isGlassSurfaceVisible
-                )
-            }
-            
-            // Las que se van: se reabsorben en el notch del lado donde estaban (sin zona de clic)
-            ForEach(activityCenter.departingSatellites) { departing in
-                LiquidSatelliteHost(placement: placementFor(departing.placement.isLeft, departing.placement.slotIndex, false),
-                                    phase: departing.fades ? .fading : .departing, animated: !reduceMotion) {
-                    NotchBolitaView(activity: departing.activity, side: departing.placement.isLeft ? .left : .right)
-                        .allowsHitTesting(false)
+            // El borde del notch llega aquí YA interpolado, con los mismos grupos que anima la isla (silueta,
+            // desplazamiento y escala). Si la gota usara el valor final, su contorno se adelantaba al borde
+            // dibujado: asomaba un arco suelto al nacer y el cuello salía de un notch que aún no llegaba ahí.
+            AnimatedValue(AnimatablePair(cardExpandedWidth, activityCenter.pillImpulse)) { surface in
+                AnimatedValue(AnimatablePair(attachedOffsetX, activityCenter.islandRecoil)) { shift in
+                    AnimatedValue(AnimatablePair(scaleX, scaleY)) { scale in
+                        satelliteLayer(width: surface.first, impulse: surface.second,
+                                       offsetX: shift.first, recoil: shift.second,
+                                       scaleX: scale.first, scaleY: scale.second)
+                    }
                 }
-                .zIndex(99)
             }
-            
-            ForEach(satelliteSlots(bothSides: bothSides), id: \.key) { slot in
-                let activity = slot.activity
-                let isFusingThis = activityCenter.fusingActivityId == activity.id
-                let slotIndex = slot.index
-                
-                // Brota del notch al aparecer (LiquidSatelliteHost); al irse la dibuja departingSatellites
-                // Si otra se está reabsorbiendo en este mismo extremo, espera escondida a que termine de entrar
-                let sideIsBusy = activityCenter.departingSatellites.contains { departing in
-                    departing.placement.isLeft == slot.isLeft && departing.activity.id != activity.id
-                }
-                LiquidSatelliteHost(placement: placementFor(slot.isLeft, slot.index, isFusingThis), phase: .appearing, animated: !reduceMotion,
-                                    delay: sideIsBusy ? LiquidSatelliteHost<EmptyView>.handoverDelay : 0) {
-                    NotchBolitaView(activity: activity, side: slot.isLeft ? .left : .right)
-                        .scaleEffect(isNotchHovered && !isFusingThis ? 0.88 : 1)
-                        .notchHitRegion("satellite.\(activity.id)") // dentro del .offset de LiquidSatelliteModifier: lo sigue solo
-                }
-                // Al fundirse pasa POR DEBAJO del notch (se reabsorbe en él) en vez de encimarse a las alas
-                .zIndex(isFusingThis ? -1 : 100 - Double(slotIndex))
-                .transition(.identity)
-            }
-            // Como la Isla Dinámica, las que no caben esperan en cola sin indicador (se recorren en A-3)
+            // En negro las bolitas viven DEBAJO del notch: la gota nace tapada por él y sale por su borde, sin
+            // recortes que tengan que coincidir. En cristal van encima y se recortan (el vidrio no tapa).
+            .zIndex(isGlassSurfaceVisible && activityCenter.fusingActivityId == nil ? 1 : -1)
         }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)

@@ -176,7 +176,8 @@ public final class ActivityCenter: ObservableObject {
     /// escondido un momento antes de volver, como en la Isla Dinámica: el notch queda limpio y luego regresa.
     public static var hudReturnDelay: TimeInterval { AppState.shared.hudReturnDelay }
     var hudHoldUntil: Date = .distantPast
-    static let reabsorbDuration: TimeInterval = 0.57
+    /// Al ritmo de la gota: a la mitad del resorte ya está dentro del notch
+    static var reabsorbDuration: TimeInterval { LiquidMotionTuning.v.absorbResponse * 0.52 }
     static let notchSettleDuration: TimeInterval = 0.45
     
     init() {
