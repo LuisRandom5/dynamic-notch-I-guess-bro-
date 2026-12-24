@@ -7,6 +7,8 @@
 - La bolita de una app se oculta mientras ves esa app (p. ej. la ventana de Claude en el otro monitor).
 
 ### Reproductor como Apple Music
+- Botón de Duplicación del iPhone en la isla abierta, junto al del temporizador (se puede esconder en Ajustes).
+- Con Spotify ya sonando al abrir la app, el tiempo restante sale bien (antes, miles de minutos).
 - Botones que reaccionan al presionar, salto con triángulos animados y play/pausa más rápido.
 - La carátula cambia volteándose como una página.
 - El tiempo de la canción ya no se desfasa con Spotify: la duración que manda Spotify viene en milisegundos (una canción "duraba" 38 h y la barra casi no avanzaba), "Ahora suena" mandaba el tiempo de cuando se dio play o pausa sin sumar lo que pasó desde entonces (la barra brincaba hacia atrás), y el contador sumaba +1 s por tic (se atrasaba si la app estaba ocupada). Ahora el tiempo se calcula con el reloj y cada 10 s se compara con Spotify o Música y se corrige.

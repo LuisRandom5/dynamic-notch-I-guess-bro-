@@ -82,6 +82,7 @@ Conecta el ASUS. En **Isla Dinámica › Dónde se ve** elige su pantalla, y en 
 22l. **Vista extendida del reproductor:** doble swipe hacia abajo y de regreso, con y sin cargador, y con música sonando: el desenfoque entra y sale parejo. Revisa que la sombra de la isla se vea igual sobre un fondo claro.
 22m. **AirPods:** al conectarlos sale tu animación de siempre. En Ajustes › AirPods apaga "Animaciones oficiales de Apple" y conéctalos: se ve el ícono de tu modelo. Vuelve a prenderlo y espera a que se descargue.
 22n. **Bolitas:** inicia y cancela un temporizador con música y sin música, sobre un fondo claro: la gota sale y regresa sin rayitas ni sombras sueltas. Prueba también con dos bolitas (una por lado), al tocarlas, y en Liquid Glass.
+22o. **Duplicación del iPhone:** el botón junto al del temporizador cierra la isla y abre la app; se esconde y vuelve en Ajustes. Con Spotify sonando, cierra y abre Dynamic Notch: el tiempo restante es normal.
 22f. **Teclas de brillo:** suben y bajan igual que antes, también después de que macOS cambie el brillo solo.
 
 ## C. Pendientes que dependen de ti

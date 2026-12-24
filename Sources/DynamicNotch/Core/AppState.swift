@@ -339,6 +339,10 @@ public final class AppState: ObservableObject {
         : true {
         didSet { UserDefaults.standard.set(pinTimerMiniAppInNotch, forKey: "pinTimerMiniAppInNotch") }
     }
+    /// Botón de Duplicación del iPhone (PhoneMirroringButton)
+    @Published public var pinPhoneMirroringInNotch: Bool = UserDefaults.standard.object(forKey: "pinPhoneMirroringInNotch") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(pinPhoneMirroringInNotch, forKey: "pinPhoneMirroringInNotch") }
+    }
     @Published public var pinAudioMonitorMiniAppInNotch: Bool = UserDefaults.standard.object(forKey: "pinAudioMonitorMiniAppInNotch") != nil
         ? UserDefaults.standard.bool(forKey: "pinAudioMonitorMiniAppInNotch")
         : false {

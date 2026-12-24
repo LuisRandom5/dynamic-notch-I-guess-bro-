@@ -120,6 +120,8 @@ public struct NotchPlayerView: View {
                         
                         // Botones de acceso rápido al Banco de Mini-Apps (configurables en Ajustes)
                         HStack(spacing: 5) {
+                            PhoneMirroringButton()
+
                             if appState.pinTimerMiniAppInNotch {
                                 let isTimerOpen = appState.activeMiniAppOverlay == .timer
                                 let hasActiveTimer = TimerActivityProvider.shared.hasActiveSession

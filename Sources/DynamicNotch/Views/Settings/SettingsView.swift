@@ -878,6 +878,14 @@ public struct SettingsView: View {
                           isOn: $appState.pinAudioMonitorMiniAppInNotch)
             Button(L("Abrir el medidor en la isla")) { appState.openWithMiniApp(.audioMonitor) }
         }
+
+        if PhoneMirroring.appURL != nil {
+            SettingsGroup("iPhone") {
+                SettingToggle("Botón de Duplicación del iPhone en la isla",
+                              "Abre tu iPhone en la Mac con un acceso directo en la esquina de la isla abierta.",
+                              isOn: $appState.pinPhoneMirroringInNotch)
+            }
+        }
     }
 
     // MARK: - Desarrollo (sólo en la compilación de desarrollo)

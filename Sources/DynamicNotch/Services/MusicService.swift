@@ -312,10 +312,7 @@ public final class MusicService: ObservableObject {
         let title = userInfo["Name"] as? String ?? "Desconocido"
         let artist = userInfo["Artist"] as? String ?? "Desconocido"
         let album = userInfo["Album"] as? String ?? ""
-        // Spotify manda la duración en milisegundos (138411 = 2:18); antes se tomaba como segundos y una canción
-        // "duraba" 38 h, con la barra casi quieta
-        let rawDuration = (userInfo["Duration"] as? NSNumber)?.doubleValue ?? 180_000
-        let durationSec = rawDuration > 10_000 ? rawDuration / 1000 : rawDuration
+        let durationSec = Self.spotifySeconds((userInfo["Duration"] as? NSNumber)?.doubleValue)
         
         // La posición viene en la misma notificación (segundos); si no, se pregunta
         let position = (userInfo["Playback Position"] as? NSNumber)?.doubleValue ?? fetchCurrentPlaybackPosition(app: "Spotify")
@@ -622,6 +619,13 @@ public final class MusicService: ObservableObject {
         return 0
     }
     
+    /// Spotify da la duración en milisegundos (138411 = 2:18), en sus avisos y por AppleScript; Música, en segundos.
+    /// Tomada como segundos, una canción "duraba" 38 h y la barra casi no avanzaba.
+    static func spotifySeconds(_ milliseconds: Double?) -> Double {
+        guard let milliseconds, milliseconds > 0 else { return 180 }
+        return milliseconds / 1000
+    }
+
     private func checkActivePlayers() {
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             guard let self = self else { return }
@@ -705,7 +709,7 @@ public final class MusicService: ObservableObject {
                         let posStr = desc.atIndex(5)?.stringValue?.replacingOccurrences(of: ",", with: ".") ?? "0"
                         let durStr = desc.atIndex(6)?.stringValue?.replacingOccurrences(of: ",", with: ".") ?? "180"
                         let pos = Double(posStr) ?? 0
-                        let dur = Double(durStr) ?? 180
+                        let dur = Self.spotifySeconds(Double(durStr))
                         
                         let artwork = (self.currentTrack.title == title ? self.currentTrack.artwork : nil)
                             ?? ArtworkResolverService.shared.cachedArtwork(title: title, artist: artist)
