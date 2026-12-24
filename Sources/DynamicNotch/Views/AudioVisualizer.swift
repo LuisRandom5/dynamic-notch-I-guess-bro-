@@ -152,7 +152,13 @@ public struct AudioVisualizer: View {
     public var colorMode: VisualizerColorMode = .fixedGradient
     public var customGradient: LinearGradient? = nil
     
+    /// Sigue la música (y no, por ejemplo, la voz de una llamada): si suena en otro aparato, se queda quieto
+    public var followsMusic: Bool = true
+
     @ObservedObject private var appState = AppState.shared
+    @ObservedObject private var location = PlaybackLocation.shared
+
+    private var isMoving: Bool { isPlaying && !(followsMusic && location.isElsewhere) }
     
     @State private var gradientColors: [Color] = [
         PlayerMetrics.visualizerTopGradient,
@@ -173,12 +179,14 @@ public struct AudioVisualizer: View {
         isPlaying: Bool,
         colorMode: VisualizerColorMode = .fixedGradient,
         customGradient: LinearGradient? = nil,
-        framesPerSecond: Double = 60
+        framesPerSecond: Double = 60,
+        followsMusic: Bool = true
     ) {
         self.isPlaying = isPlaying
         self.colorMode = colorMode
         self.customGradient = customGradient
         self.framesPerSecond = framesPerSecond
+        self.followsMusic = followsMusic
     }
     
     private var resolvedGradient: LinearGradient {
@@ -222,9 +230,9 @@ public struct AudioVisualizer: View {
         .onAppear {
             updateColors()
             // Al aparecer (p. ej. al expandir el reproductor) no hay fundido: entra ya en movimiento
-            isAnimating = isPlaying
+            isAnimating = isMoving
         }
-        .onChange(of: isPlaying) { _, playing in
+        .onChange(of: isMoving) { _, playing in
             handlePlayingChange(playing)
         }
         .onChange(of: colorMode) { _, _ in
@@ -247,7 +255,7 @@ public struct AudioVisualizer: View {
         let count = PlayerMetrics.visualizerBarCount
         
         let sinceChange = date.timeIntervalSince(playStateChangedAt)
-        let gain: Double = isPlaying
+        let gain: Double = isMoving
             ? Self.smoothstep(sinceChange / Self.fadeIn)
             : 1 - Self.smoothstep(sinceChange / Self.fadeOut)
         guard gain > 0.001 else { return Array(repeating: rest, count: count) }
@@ -271,7 +279,7 @@ public struct AudioVisualizer: View {
         // Tras el fundido a pausa, detener el reloj de pantalla (cero CPU mientras está pausado)
         let token = stopToken
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.fadeOut + 0.1) {
-            if token == stopToken && !isPlaying {
+            if token == stopToken && !isMoving {
                 isAnimating = false
             }
         }

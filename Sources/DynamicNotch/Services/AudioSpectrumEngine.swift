@@ -547,21 +547,26 @@ public final class AudioSpectrumEngine: ObservableObject {
             // Sólo captura si en este momento algo suena
             updateCaptureForPlayback(isPlaying: MusicService.shared.currentTrack.isPlaying)
         } else {
-            watchPlaybackLocation(false)
-            isPlayingElsewhere = false
             enableSystemAudioTap = false // didSet destruye el tap: el indicador morado se va de inmediato
         }
     }
     
     /// La música suena en otro aparato (Spotify en la tele, la consola…): aquí no hay nada que escuchar
-    @Published public private(set) var isPlayingElsewhere = false
+    public private(set) var isPlayingElsewhere = false {
+        didSet {
+            // Sólo reproductores de música: un video en silencio en el navegador no "suena en otro aparato"
+            let source = MusicService.shared.currentTrack.appSource
+            let isPlayer = source == "Spotify" || source == "Apple Music"
+            PlaybackLocation.shared.update(isElsewhere: isPlayingElsewhere && isPlayer, source: source)
+        }
+    }
     private var elsewhereTimer: Timer?
     /// Revisiones seguidas que dicen "otro aparato": una sola puede ser el arranque de la canción
     private var elsewhereStreak = 0
     private static let elsewhereCheckInterval: TimeInterval = 1.5
 
     /// Mientras suena algo revisa dónde. En otro aparato se suelta la captura: no gasta batería, no enciende el
-    /// punto morado ni evita que la Mac se duerma, y las barras laten solas al ritmo de la canción.
+    /// punto morado ni evita que la Mac se duerma. Las barras se quedan quietas (ver PlaybackLocation).
     private func watchPlaybackLocation(_ watch: Bool) {
         elsewhereTimer?.invalidate()
         elsewhereTimer = nil
@@ -577,7 +582,7 @@ public final class AudioSpectrumEngine: ObservableObject {
 
     private func checkPlaybackLocation() {
         let track = MusicService.shared.currentTrack
-        guard track.isPlaying, Self.systemCaptureAllowed else { return }
+        guard track.isPlaying else { return }
         os_unfair_lock_lock(&lock)
         let lastNonZero = lastNonZeroSampleTime
         os_unfair_lock_unlock(&lock)
@@ -593,14 +598,14 @@ public final class AudioSpectrumEngine: ObservableObject {
         } else if !elsewhere, isPlayingElsewhere {
             DNDLogger.log("AudioSpectrumEngine: la música volvió a esta Mac → captura de audio encendida")
             isPlayingElsewhere = false
-            if enableSystemAudioTap { setupProcessTapCapture() }
+            if enableSystemAudioTap { setupProcessTapCapture() } // no hace nada si las barras reales están apagadas
         }
     }
 
     private func updateCaptureForPlayback(isPlaying: Bool) {
         pendingCaptureRelease?.cancel()
         pendingCaptureRelease = nil
-        watchPlaybackLocation(isPlaying && Self.systemCaptureAllowed)
+        watchPlaybackLocation(isPlaying)
         
         if isPlaying && Self.systemCaptureAllowed {
             // Seguía en otro aparato al pausar: checkPlaybackLocation enciende la captura si vuelve a esta Mac
@@ -1617,6 +1622,8 @@ public final class AudioSpectrumEngine: ObservableObject {
             "enableSystemAudioTap": enableSystemAudioTap,
             "tapRunning": tapIOProcID != nil,
             "isPlayingElsewhere": isPlayingElsewhere,
+            "device": PlaybackLocation.shared.device?.name ?? "",
+            "deviceOptions": PlaybackLocation.shared.options.map(\.name),
             "isSimulatedMode": isSimulatedMode,
             "secondsSinceCallback": now - lastTime,
             "secondsSinceNonZero": now - lastNonZero,

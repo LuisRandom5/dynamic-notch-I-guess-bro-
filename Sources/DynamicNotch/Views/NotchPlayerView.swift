@@ -3,6 +3,7 @@ import AppKit
 
 public struct NotchPlayerView: View {
     @EnvironmentObject var musicService: MusicService
+    @ObservedObject private var location = PlaybackLocation.shared
     @EnvironmentObject var appState: AppState
     @ObservedObject var audioService = AudioDeviceService.shared
     @ObservedObject var debugOverlay = DebugOverlayManager.shared
@@ -349,11 +350,17 @@ public struct NotchPlayerView: View {
                 .opacity(animStage1 ? 1.0 : 0.0)
                 
                 // Visualizador de Audio (Perfectamente centrado en la fila)
-                AudioVisualizer(
-                    isPlaying: track.isPlaying,
-                    colorMode: .fromArtwork(track.artwork)
-                )
-                .modifier(OptionalMatchedGeometry(id: "audioVisualizer", namespace: namespace))
+                Group {
+                    if location.isElsewhere {
+                        PlaybackDeviceLabel()
+                    } else {
+                        AudioVisualizer(
+                            isPlaying: track.isPlaying,
+                            colorMode: .fromArtwork(track.artwork)
+                        )
+                        .modifier(OptionalMatchedGeometry(id: "audioVisualizer", namespace: namespace))
+                    }
+                }
                 .notchContentExit(isExiting: shouldFadeMediaAnchors)
                 .scaleEffect(animStage1 ? 1.0 : 0.90)
                 .opacity(animStage1 ? 1.0 : 0.0)
@@ -511,11 +518,16 @@ public struct NotchPlayerView: View {
                     
                     Spacer(minLength: 2)
                     
-                    AudioVisualizer(
-                        isPlaying: track.isPlaying,
-                        colorMode: .fromArtwork(track.artwork)
-                    )
-                    .modifier(OptionalMatchedGeometry(id: "audioVisualizer", namespace: namespace))
+                    if location.isElsewhere {
+                        PlaybackDeviceLabel(maxWidth: 220, alignment: .leading)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    } else {
+                        AudioVisualizer(
+                            isPlaying: track.isPlaying,
+                            colorMode: .fromArtwork(track.artwork)
+                        )
+                        .modifier(OptionalMatchedGeometry(id: "audioVisualizer", namespace: namespace))
+                    }
                 }
                 .frame(height: 72)
             }

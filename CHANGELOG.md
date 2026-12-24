@@ -7,7 +7,7 @@
 - La bolita de una app se oculta mientras ves esa app (p. ej. la ventana de Claude en el otro monitor).
 
 ### Reproductor como Apple Music
-- Si la música suena en otro aparato (Spotify en la tele, la consola o una bocina), las barras se mueven con ganas al ritmo de la canción; antes se quedaban casi planas. Mientras tanto la app deja de escuchar el audio de la Mac: sin punto morado, sin gastar batería y sin evitar que se duerma.
+- Si Spotify suena en otro aparato (la tele, una consola, una bocina), la isla abierta muestra su ícono y su nombre, y las barras se quedan quietas. Si hay varios aparatos ocupados, dice "Otro aparato" y con un clic eliges cuál; se recuerda. Mientras tanto la app deja de escuchar el audio de la Mac: sin punto morado, sin gastar batería y sin evitar que se duerma.
 - Botón de Duplicación del iPhone en la isla abierta, junto al del temporizador (se puede esconder en Ajustes).
 - Con Spotify ya sonando al abrir la app, el tiempo restante sale bien (antes, miles de minutos).
 - Botones que reaccionan al presionar, salto con triángulos animados y play/pausa más rápido.
@@ -25,6 +25,7 @@
 - WhatsApp muestra el mensaje real aunque la pestaña esté en segundo plano y dice cuando es una foto, video, sticker, GIF, mensaje de voz, documento, ubicación, contacto o encuesta. Requiere activar en Safari "Permitir JavaScript desde Apple Events" (Ajustes lo indica).
 - Las bolitas tienen su propia keyline del color de su actividad (modo oscuro + negro OLED), como la isla.
 - Si WhatsApp no puede decir quién escribió, el aviso muestra el ícono de la app en lugar de un monograma.
+- Sin aviso si estás viendo WhatsApp: con WhatsApp Web al frente en el navegador (o la app de WhatsApp activa), el mensaje nuevo no sale en la isla. En otra pestaña u otra app, sí.
 - WhatsApp ya no avisa de tus propios mensajes: sin "no leídos" sólo se avisa si el chat está abierto en WhatsApp Web (antes, un mensaje que mandabas desde el celular salía como aviso), y lo que respondes desde la isla nunca se avisa.
 - Mensajes seguidos sin pisarse: otro mensaje del mismo contacto actualiza la tarjeta; uno de otro contacto espera a que el anterior se vea al menos 2.5 s; mientras respondes, los nuevos esperan su turno en lugar de perderse.
 - Carga, carga completa y batería baja como en el iPhone: la isla se abre a los lados con un rebote (igual que al conectar los AirPods) y el contenido sale de la cámara; la batería (dibujada como la del iPhone) se llena con un resorte, el rayo aparece con un rebote al cargar y, con batería baja, sólo el relleno rojo parpadea (el contorno se queda), como la alerta del iPhone. La tarjeta grande de antes ya no sale.

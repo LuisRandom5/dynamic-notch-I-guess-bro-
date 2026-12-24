@@ -1256,11 +1256,54 @@ public final class WhatsAppWebObserverService: ObservableObject {
         return nil
     }
 
+    // MARK: - ¿Está viendo WhatsApp?
+
+    /// WhatsApp al frente: la app, o la pestaña que se ve en la ventana de delante del navegador activo. En otra
+    /// pestaña, con otra app activa o minimizado, sí se avisa. Se pregunta sólo al llegar un mensaje.
+    private func isUserViewingWhatsApp() -> Bool {
+        let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? ""
+        if front == "net.whatsapp.WhatsApp" { return true }
+        guard let source = Self.frontTabScript(for: front) else { return false }
+        let key = front + "#front"
+        let script: NSAppleScript
+        if let cached = compiledScripts[key] {
+            script = cached
+        } else {
+            guard let created = NSAppleScript(source: source) else { return false }
+            compiledScripts[key] = created
+            script = created
+        }
+        var error: NSDictionary?
+        return Self.isWhatsAppWeb(script.executeAndReturnError(&error).stringValue)
+    }
+
+    static func frontTabScript(for bundleId: String) -> String? {
+        let tab = bundleId == "com.apple.Safari" ? "current tab" : "active tab"
+        let supported = ["com.apple.Safari", "com.google.Chrome", "company.thebrowser.Browser", "com.brave.Browser", "com.microsoft.edgemac"]
+        guard supported.contains(bundleId) else { return nil }
+        return """
+        tell application id "\(bundleId)"
+            if (count of windows) is 0 then return ""
+            return (URL of \(tab) of front window) as text
+        end tell
+        """
+    }
+
+    static func isWhatsAppWeb(_ url: String?) -> Bool {
+        guard let url, let host = URL(string: url)?.host?.lowercased() else { return false }
+        return host == "web.whatsapp.com"
+    }
+
     // MARK: - Despacho y Actualización de Notificaciones
     private func dispatchNotification(sender: String, message: String, unread: Int = 0, time: String = "") {
         // Un mismo mensaje (contacto + texto + no leídos + hora) nunca se notifica dos veces, ni tras reiniciar
         guard rememberNotified(contact: sender, message: message, unread: unread, time: time) else {
             DNDLogger.log("WhatsAppWebObserverService: ⏭️ Ya notificado, se omite: '\(sender)': \(DNDLogger.redact(message))")
+            return
+        }
+        // (Ya quedó registrado arriba: al cambiar de pestaña no sale tarde un mensaje que viste llegar)
+        guard !isUserViewingWhatsApp() else {
+            DNDLogger.log("WhatsAppWebObserverService: 👀 Estás viendo WhatsApp, sin aviso: '\(sender)'")
             return
         }
         DispatchQueue.main.async {

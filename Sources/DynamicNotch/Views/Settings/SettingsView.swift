@@ -10,6 +10,7 @@ public struct SettingsView: View {
     @ObservedObject var appState = AppState.shared
     @ObservedObject var volumeInterceptor = VolumeInterceptorService.shared
     @ObservedObject var spectrumEngine = AudioSpectrumEngine.shared
+    @AppStorage(PlaybackLocation.lookupKey) private var spotifyDeviceLookup = true
     @ObservedObject var whatsAppObserver = WhatsAppWebObserverService.shared
     @ObservedObject var messagesObserver = MessagesObserverService.shared
     @ObservedObject var callDetector = CallDetectorService.shared
@@ -360,6 +361,9 @@ public struct SettingsView: View {
             SettingToggle("Mostrar la canción junto al notch",
                           "Mientras suena música, la portada y unas barras animadas aparecen a los lados del notch.",
                           isOn: $appState.showCompactWhenPlaying)
+            SettingToggle("Mostrar en qué aparato suena Spotify",
+                          "Si la música suena en la tele, una consola o una bocina, busca su nombre en la red de tu casa.",
+                          isOn: $spotifyDeviceLookup)
         }
 
         SettingsGroup("Barras animadas") {
@@ -368,7 +372,7 @@ public struct SettingsView: View {
                           isOn: Binding(get: { spectrumEngine.realAudioBarsEnabled },
                                         set: { spectrumEngine.setRealAudioBarsEnabled($0) }))
             SettingToggle("Seguir el ritmo si no hay sonido",
-                          "Pasa con algunas canciones protegidas y cuando la música suena en otro aparato (la tele, una consola); entonces las barras laten al ritmo de la canción.",
+                          "Algunas canciones protegidas no dejan escuchar su audio; entonces las barras laten al ritmo de la canción.",
                           isOn: $appState.tempoFallbackEnabled)
             SettingPicker("Color de las barras", nil, selection: $appState.visualizerColorStyle) { style in
                 switch style {

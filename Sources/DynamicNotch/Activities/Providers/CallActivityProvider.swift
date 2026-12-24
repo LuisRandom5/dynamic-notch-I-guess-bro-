@@ -375,7 +375,8 @@ public final class CallActivityProvider: ObservableObject {
                     ],
                     startPoint: .top,
                     endPoint: .bottom
-                )
+                ),
+                followsMusic: false
             )
             .padding(.trailing, 2)
         )
@@ -472,7 +473,8 @@ public final class CallActivityProvider: ObservableObject {
                         ],
                         startPoint: .top,
                         endPoint: .bottom
-                    )
+                    ),
+                    followsMusic: false
                 )
                 .frame(height: 20)
                 .padding(.top, 2)

@@ -83,7 +83,8 @@ Conecta el ASUS. En **Isla Dinámica › Dónde se ve** elige su pantalla, y en 
 22m. **AirPods:** al conectarlos sale tu animación de siempre. En Ajustes › AirPods apaga "Animaciones oficiales de Apple" y conéctalos: se ve el ícono de tu modelo. Vuelve a prenderlo y espera a que se descargue.
 22n. **Bolitas:** inicia y cancela un temporizador con música y sin música, sobre un fondo claro: la gota sale y regresa sin rayitas ni sombras sueltas. Prueba también con dos bolitas (una por lado), al tocarlas, y en Liquid Glass.
 22o. **Duplicación del iPhone:** el botón junto al del temporizador cierra la isla y abre la app; se esconde y vuelve en Ajustes. Con Spotify sonando, cierra y abre Dynamic Notch: el tiempo restante es normal.
-22p. **Spotify en otro aparato:** pasa la música de la Mac a la tele o la consola y de regreso: en unos segundos las barras laten solas, y al volver a la Mac siguen el sonido real.
+22p. **Spotify en otro aparato:** pasa la música de la Mac a la tele o la consola: en unos segundos las barras se quedan quietas y la isla abierta muestra el ícono y el nombre del aparato (o "Otro aparato", con un clic para elegir). De regreso en la Mac, las barras siguen el sonido real.
+22q. **WhatsApp a la vista:** con WhatsApp Web al frente, pide que te escriban: la isla no avisa. Cambia de pestaña o de app y que te escriban otra vez: sí avisa.
 22f. **Teclas de brillo:** suben y bajan igual que antes, también después de que macOS cambie el brillo solo.
 
 ## C. Pendientes que dependen de ti

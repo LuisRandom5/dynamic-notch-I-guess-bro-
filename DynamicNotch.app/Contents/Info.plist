@@ -57,10 +57,11 @@
     <key>NSBluetoothPeripheralUsageDescription</key>
     <string>Dynamic Notch utiliza Bluetooth para monitorear el estado de conexión de tus AirPods y accesorios de audio.</string>
     <key>NSLocalNetworkUsageDescription</key>
-    <string>Para encontrar tu tele en la red de tu casa y mostrar en ella los avisos de Casa (la lavadora terminó, la puerta del refri).</string>
+    <string>Para encontrar tu tele en la red de tu casa y mostrar en ella los avisos de Casa (la lavadora terminó, la puerta del refri), y para saber en qué aparato suena Spotify.</string>
     <key>NSBonjourServices</key>
     <array>
         <string>_androidtvremote2._tcp</string>
+        <string>_spotify-connect._tcp</string>
     </array>
     <key>NSAppTransportSecurity</key>
     <dict>
