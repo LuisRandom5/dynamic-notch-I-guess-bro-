@@ -97,6 +97,7 @@ Conecta el ASUS. En **Isla Dinámica › Dónde se ve** elige su pantalla, y en 
 22aa. **Según la app:** en Ajustes › General agrega Safari como "Guardada": al pasar a Safari la isla se guarda; ponla en "Automático" y regresa.
 22ab. **Capturas:** toma una con ⌘⇧4: en unos segundos sale la bolita de la repisa; ábrela, arrástrala a un chat y cópiala con clic derecho. El archivo sigue en el escritorio.
 22ac. **Error de Claude:** banco de pruebas › Casa y tele › "Claude tuvo un problema".
+22ad. **Lo último que copiaste:** préndelo en Ajustes › Repisa de archivos, copia un texto, un enlace y una imagen; en la repisa › Copiado, un clic los vuelve a copiar. Cámbialo a "En el ícono de la barra de menús" y a "Apagado": la repisa vuelve a quedar como antes. Una contraseña copiada desde Contraseñas no sale.
 22f. **Teclas de brillo:** suben y bajan igual que antes, también después de que macOS cambie el brillo solo.
 
 ## C. Pendientes que dependen de ti

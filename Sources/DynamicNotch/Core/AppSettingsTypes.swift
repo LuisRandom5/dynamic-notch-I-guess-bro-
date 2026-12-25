@@ -198,3 +198,44 @@ public enum SatelliteLocationPreference: String, CaseIterable, Identifiable {
         }
     }
 }
+
+/// Dónde se ve lo último que copiaste (ClipboardHistory). Apagado, la app ni mira el portapapeles
+public enum ClipboardPlace: String, CaseIterable, Identifiable {
+    case off, shelf, menuBar, both
+    public var id: String { rawValue }
+    public var title: String {
+        switch self {
+        case .off: return "Apagado"
+        case .shelf: return "En la repisa"
+        case .menuBar: return "En el ícono de la barra de menús"
+        case .both: return "En los dos"
+        }
+    }
+    public var inShelf: Bool { self == .shelf || self == .both }
+    public var inMenuBar: Bool { self == .menuBar || self == .both }
+}
+
+public enum ClipboardLimit: Int, CaseIterable, Identifiable {
+    case five = 5, ten = 10, twenty = 20
+    public var id: Int { rawValue }
+    public var title: String { "\(rawValue)" }
+}
+
+public enum ClipboardRetention: String, CaseIterable, Identifiable {
+    case hour, workday, untilQuit
+    public var id: String { rawValue }
+    public var title: String {
+        switch self {
+        case .hour: return "Después de 1 hora"
+        case .workday: return "Después de 8 horas"
+        case .untilQuit: return "Al apagar la Mac"
+        }
+    }
+    public var seconds: TimeInterval? {
+        switch self {
+        case .hour: return 3_600
+        case .workday: return 8 * 3_600
+        case .untilQuit: return nil
+        }
+    }
+}

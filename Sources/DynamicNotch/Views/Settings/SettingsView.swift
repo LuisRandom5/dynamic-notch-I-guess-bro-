@@ -19,6 +19,7 @@ public struct SettingsView: View {
     @ObservedObject var lockScreenManager = LockScreenManager.shared
     @ObservedObject var glassManager = GlassClearManager.shared
     @ObservedObject var homeStore = HomeStore.shared
+    @ObservedObject var clipboard = ClipboardHistory.shared
     @ObservedObject var homeActivities = HomeActivityProvider.shared
     @ObservedObject var tvNotifier = TVNotifier.shared
     @ObservedObject var energySaver = EnergySaver.shared
@@ -700,6 +701,31 @@ public struct SettingsView: View {
                           "Al tomar una captura aparece ahí 10 minutos, para arrastrarla, copiarla o tirarla. El archivo se queda donde siempre.",
                           isOn: $appState.capturesGoToShelf)
         }
+
+        SettingsGroup("Lo último que copiaste") {
+            SettingPicker("Dónde se ve", "Guarda lo que copias para volver a copiarlo con un clic.",
+                          selection: $appState.clipboardPlace) { $0.title }
+            if appState.clipboardPlace != .off {
+                if clipboard.access != .allowed {
+                    SettingRow("Falta un permiso de macOS",
+                               "Permite siempre a Dynamic Notch en “Pegar desde otras apps”; si no, macOS preguntaría cada vez que copias algo.") {
+                        Button(L("Abrir")) { clipboard.openPermission() }
+                    }
+                }
+                SettingToggle("Textos", isOn: $appState.clipboardTexts)
+                SettingToggle("Enlaces", isOn: $appState.clipboardLinks)
+                SettingToggle("Imágenes", "También las capturas que sólo se copian.", isOn: $appState.clipboardImages)
+                SettingPicker("Cuántos guardar", nil, selection: $appState.clipboardLimit) { $0.title }
+                SettingPicker("Se borran", "Nunca se escriben en el disco: al cerrar la app también se van.",
+                              selection: $appState.clipboardRetention) { $0.title }
+                SettingRow("Contraseñas", "Lo que copias de un gestor de contraseñas no se guarda. Una copiada de un chat o una nota sí: bórrala aquí.") {
+                    Button(L("Borrar todo"), role: .destructive) { clipboard.clear() }
+                        .disabled(clipboard.entries.isEmpty)
+                }
+            }
+        }
+        .onAppear { clipboard.refreshAccess() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in clipboard.refreshAccess() }
 
         SettingsGroup("Al arrastrar") {
             SettingToggle("Abrirse al acercar un archivo",

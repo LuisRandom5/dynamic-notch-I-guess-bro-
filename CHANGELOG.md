@@ -26,6 +26,11 @@
 ### Capturas de pantalla en la repisa
 - Al tomar una captura aparece 10 minutos en la repisa: se arrastra, se copia como imagen o se tira a la Papelera. El archivo se queda donde macOS lo guardó. Hasta 3 a la vez; se apaga en Ajustes › Repisa de archivos.
 
+### Lo último que copiaste
+- La repisa puede enseñar también lo último que copiaste (textos, enlaces e imágenes): un clic lo vuelve a copiar. Se cambia entre "Archivos" y "Copiado" donde estaba el título; el aspecto es el mismo.
+- Viene apagado. En Ajustes › Repisa de archivos eliges dónde se ve (la repisa, el ícono de la barra de menús o los dos), qué se guarda, cuántos y cuándo se borran.
+- Sólo vive en la memoria. Lo que copia un gestor de contraseñas no se guarda.
+
 ### Bolitas más limpias y rápidas
 - Al salir y al entrar ya no se rompen: desaparecieron el arco negro suelto junto a la isla, el disco negro corrido detrás de la bolita y la rebaba bajo la esquina. La gota ahora sigue el borde de la isla cuadro por cuadro.
 - El cuello se une al costado de la isla con una curva, sin el escalón de la esquina de arriba.

@@ -69,6 +69,7 @@ public final class ShelfActivityProvider {
                 ActivityCenter.shared.remove(id: Self.activityId)
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.57) {
                     withAnimation(.spring(response: 0.40, dampingFraction: 0.84)) {
+                        ClipboardHistory.shared.page = .files
                         AppState.shared.activeTab = .shelf
                         AppState.shared.mode = .shelf
                     }

@@ -5,11 +5,17 @@ import UniformTypeIdentifiers
 public struct NotchShelfView: View {
     @EnvironmentObject var appState: AppState
     @EnvironmentObject var musicService: MusicService
+    @ObservedObject private var clipboard = ClipboardHistory.shared
     
     public init() {}
     
     private var isTargeted: Bool {
         appState.isShelfDragTargeted
+    }
+    
+    /// Al arrastrar algo hacia aquí siempre se ven los archivos
+    private var page: ClipboardHistory.Page {
+        appState.clipboardPlace.inShelf && !isTargeted ? clipboard.page : .files
     }
     
     private var stretch: CGFloat {
@@ -58,14 +64,38 @@ public struct NotchShelfView: View {
                             Image(systemName: "tray.full.fill")
                                 .font(.system(size: 11, weight: .bold))
                                 .foregroundColor(DesignTokens.blue)
-                            Text("BANDEJA TEMPORAL")
-                                .font(.system(size: 10.5, weight: .bold, design: .rounded))
-                                .foregroundColor(Color.white.opacity(0.70))
+                            if appState.clipboardPlace.inShelf {
+                                ShelfPageSwitch(clipboard: clipboard, page: page)
+                            } else {
+                                Text("BANDEJA TEMPORAL")
+                                    .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                                    .foregroundColor(Color.white.opacity(0.70))
+                            }
                         }
                         
                         Spacer()
                         
                         // Acciones de cabecera
+                        if page == .copied {
+                            HStack(spacing: 6) {
+                                if !clipboard.entries.isEmpty {
+                                    Text("\(clipboard.entries.count)")
+                                        .font(.system(size: 10, weight: .medium, design: .rounded))
+                                        .foregroundColor(Color.white.opacity(0.48))
+                                    Button(action: {
+                                        withAnimation(.spring(response: 0.35, dampingFraction: 0.80)) { clipboard.clear() }
+                                    }) {
+                                        Image(systemName: "trash")
+                                            .font(.system(size: 9.5, weight: .semibold))
+                                            .foregroundColor(Color.white.opacity(0.60))
+                                            .padding(4)
+                                            .background(Circle().fill(Color.white.opacity(0.10)))
+                                    }
+                                    .buttonStyle(.plain)
+                                    .help(L("Borrar lo copiado"))
+                                }
+                            }
+                        } else {
                         HStack(spacing: 6) {
                             if !appState.shelfItems.isEmpty {
                                 Text("\(appState.shelfItems.count) arch.")
@@ -124,12 +154,15 @@ public struct NotchShelfView: View {
                                 .help("Mover archivos a la Papelera de macOS")
                             }
                         }
+                        }
                     }
                 }
                 .padding(.horizontal, 4)
                 
                 // MARK: - Contenido Principal de la Bandeja (Zona de Recepción Vacía)
-                if appState.shelfItems.isEmpty {
+                if page == .copied {
+                    ClipboardShelfPage(clipboard: clipboard)
+                } else if appState.shelfItems.isEmpty {
                     VStack(spacing: 5) {
                         Spacer(minLength: 2)
                         

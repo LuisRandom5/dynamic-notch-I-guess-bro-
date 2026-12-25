@@ -1736,6 +1736,8 @@ public final class WhatsAppWebObserverService: ObservableObject {
         let prevString = pasteboard.string(forType: .string)
         pasteboard.clearContents()
         pasteboard.setString(message, forType: .string)
+        // De paso: ni el historial de la app ni otros gestores lo guardan
+        pasteboard.setData(Data(), forType: .init("org.nspasteboard.TransientType"))
         
         activateWhatsAppWebSync()
         // El clic de abajo tiene que caer en la ventana de WhatsApp ya al frente (si estaba en otro escritorio tarda)

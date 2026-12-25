@@ -480,6 +480,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         // La repisa con archivos aparece como bolita
         ShelfActivityProvider.shared.start()
         ScreenshotShelf.shared.start()
+        ClipboardHistory.shared.start()
         // Avisos del sistema (Bloq Mayús, red/VPN, cámara/micrófono en uso) y descargas en curso
         SystemStatusActivityProvider.shared.start()
         DownloadsActivityProvider.shared.start()

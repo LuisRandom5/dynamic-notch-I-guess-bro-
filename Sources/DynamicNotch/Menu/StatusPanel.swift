@@ -164,6 +164,10 @@ struct StatusPanelView: View {
                 if isOpen { appState.collapse() } else { appState.expand() }
             }
 
+            if appState.clipboardPlace.inMenuBar {
+                ClipboardPanelSection(close: close)
+            }
+
             if NSScreen.screens.count > 1 {
                 HStack {
                     Text(L("La isla se ve en")).font(.system(size: 12))

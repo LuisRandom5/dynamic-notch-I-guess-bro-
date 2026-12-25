@@ -390,6 +390,21 @@ public final class AgentIPCService {
             }
             sendHTTPResponse(connection: connection, statusCode: 200, statusText: "OK", jsonObject: ["status": "ok"])
             
+        case ("GET", "/debug/clipboard"), ("POST", "/debug/clipboard"):
+            // Diagnóstico: cuánto hay y si macOS deja leer (nunca el contenido). POST {"place": "shelf", "demo": true, "page": "copied"}
+            let json = (try? JSONSerialization.jsonObject(with: bodyData) as? [String: Any]) ?? [:]
+            var info: [String: Any] = [:]
+            DispatchQueue.main.sync {
+                let clipboard = ClipboardHistory.shared
+                if let place = (json["place"] as? String).flatMap(ClipboardPlace.init(rawValue:)) { AppState.shared.clipboardPlace = place }
+                if json["demo"] as? Bool == true { ClipboardHistory.insertDemo() }
+                if let page = json["page"] as? String { clipboard.page = page == "copied" ? .copied : .files }
+                clipboard.refreshAccess()
+                info = ["place": AppState.shared.clipboardPlace.rawValue, "kinds": clipboard.entries.map(\.kind.rawValue),
+                        "access": clipboard.access.rawValue]
+            }
+            sendHTTPResponse(connection: connection, statusCode: 200, statusText: "OK", jsonObject: info)
+            
         case ("POST", "/debug/settings-snapshot"):
             let json = (try? JSONSerialization.jsonObject(with: bodyData) as? [String: Any]) ?? [:]
             let tabName = json["tab"] as? String ?? "Apariencia"

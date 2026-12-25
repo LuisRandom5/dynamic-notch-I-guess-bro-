@@ -15,6 +15,8 @@ public final class AppState: ObservableObject {
             if shelfItems.isEmpty && activeTab == .shelf && mode != .shelf {
                 activeTab = .music
             }
+            // Al guardar un archivo la repisa enseña los archivos, no lo copiado
+            if shelfItems.count > oldValue.count { ClipboardHistory.shared.page = .files }
         }
     }
     @Published public var isShelfDragTargeted: Bool = false
@@ -258,6 +260,25 @@ public final class AppState: ObservableObject {
     /// Las capturas de pantalla aparecen en la repisa (ScreenshotShelf)
     @Published public var capturesGoToShelf: Bool = UserDefaults.standard.object(forKey: "capturesGoToShelf") as? Bool ?? true {
         didSet { UserDefaults.standard.set(capturesGoToShelf, forKey: "capturesGoToShelf") }
+    }
+    /// Lo último que copiaste (ClipboardHistory): dónde se ve, qué se guarda y cuánto
+    @Published public var clipboardPlace: ClipboardPlace = UserDefaults.standard.string(forKey: "clipboardPlace").flatMap(ClipboardPlace.init(rawValue:)) ?? .off {
+        didSet { UserDefaults.standard.set(clipboardPlace.rawValue, forKey: "clipboardPlace") }
+    }
+    @Published public var clipboardTexts: Bool = UserDefaults.standard.object(forKey: "clipboardTexts") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(clipboardTexts, forKey: "clipboardTexts") }
+    }
+    @Published public var clipboardLinks: Bool = UserDefaults.standard.object(forKey: "clipboardLinks") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(clipboardLinks, forKey: "clipboardLinks") }
+    }
+    @Published public var clipboardImages: Bool = UserDefaults.standard.object(forKey: "clipboardImages") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(clipboardImages, forKey: "clipboardImages") }
+    }
+    @Published public var clipboardLimit: ClipboardLimit = ClipboardLimit(rawValue: UserDefaults.standard.integer(forKey: "clipboardLimit")) ?? .ten {
+        didSet { UserDefaults.standard.set(clipboardLimit.rawValue, forKey: "clipboardLimit") }
+    }
+    @Published public var clipboardRetention: ClipboardRetention = UserDefaults.standard.string(forKey: "clipboardRetention").flatMap(ClipboardRetention.init(rawValue:)) ?? .untilQuit {
+        didSet { UserDefaults.standard.set(clipboardRetention.rawValue, forKey: "clipboardRetention") }
     }
     /// Lo que elegiste para cada app (por su identificador); las demás se acomodan solas
     @Published public var islandStyleByApp: [String: IslandAppStyle] =
