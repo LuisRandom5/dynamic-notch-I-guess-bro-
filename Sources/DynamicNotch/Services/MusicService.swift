@@ -52,8 +52,6 @@ public final class MusicService: ObservableObject {
     private var positionAnchor: (position: TimeInterval, at: Date) = (0, Date())
     private var ticksSinceResync = 0
     private var pauseDebounceTimer: Timer?
-    private var cachedTrackKey: String = ""
-    private var cachedTrackArtwork: NSImage? = nil
     
     private init() {
         setupDistributedNotifications()
@@ -98,33 +96,15 @@ public final class MusicService: ObservableObject {
                 }
                 
                 var resolvedTrack = track
-                if resolvedTrack.artwork == nil {
-                    if !resolvedTrack.title.isEmpty && resolvedTrack.title == self.currentTrack.title && self.currentTrack.artwork != nil {
-                        resolvedTrack.artwork = self.currentTrack.artwork
-                    } else if let cached = ArtworkResolverService.shared.cachedArtwork(title: resolvedTrack.title, artist: resolvedTrack.artist) {
-                        resolvedTrack.artwork = cached
-                    } else if let np = NowPlayingService.shared.cachedArtwork(title: resolvedTrack.title, artist: resolvedTrack.artist) {
-                        resolvedTrack.artwork = np
-                    } else if resolvedTrack.appSource == "Apple Music" || resolvedTrack.appSource.contains("Music") {
-                        resolvedTrack.artwork = self.fetchAppleMusicArtwork()
-                    } else if resolvedTrack.appSource == "Spotify" {
-                        resolvedTrack.artwork = self.fetchSpotifyArtwork()
-                    }
-                }
-                
-                // Si aún no tenemos carátula pero hay título, consultar en segundo plano la API de alta resolución
-                if resolvedTrack.artwork == nil && !resolvedTrack.title.isEmpty {
-                    ArtworkResolverService.shared.fetchArtworkAsync(title: resolvedTrack.title, artist: resolvedTrack.artist) { [weak self] fetchedImage in
-                        guard let self = self, let fetchedImage = fetchedImage else { return }
-                        DispatchQueue.main.async {
-                            if self.currentTrack.title == resolvedTrack.title {
-                                self.updateCurrentArtwork(fetchedImage)
-                            }
-                        }
-                    }
+                if resolvedTrack.appSource == "Spotify" || resolvedTrack.artwork == nil {
+                    // La de Spotify se pide a Spotify: la de "Ahora suena" puede ser todavía la de la canción anterior
+                    resolvedTrack.artwork = self.knownArtwork(for: resolvedTrack)
                 } else if let art = resolvedTrack.artwork {
-                    ArtworkResolverService.shared.storeArtwork(art, title: resolvedTrack.title, artist: resolvedTrack.artist)
-                    self.cachedTrackArtwork = art
+                    ArtworkResolverService.shared.store(art, for: SongIdentity(resolvedTrack))
+                }
+                if resolvedTrack.artwork == nil && !resolvedTrack.title.isEmpty {
+                    // Después de publicar la canción (abajo)
+                    DispatchQueue.main.async { self.loadArtwork(for: resolvedTrack) }
                 }
                 
                 if isPlaying && !resolvedTrack.title.isEmpty {
@@ -222,14 +202,63 @@ public final class MusicService: ObservableObject {
         }
     }
     
-    public func updateCurrentArtwork(_ image: NSImage) {
-        guard !currentTrack.title.isEmpty else { return }
-        var updated = currentTrack
-        updated.artwork = image
-        self.currentTrack = updated
-        self.cachedTrackArtwork = image
-        self.cachedTrackKey = "\(currentTrack.appSource.prefix(2).uppercased())_\(currentTrack.title)_\(currentTrack.artist)"
-        ArtworkResolverService.shared.storeArtwork(image, title: currentTrack.title, artist: currentTrack.artist)
+    // MARK: - Carátula
+
+    /// La que ya se tiene de ESTA canción (mismo título y artista; el título solo confundía canciones con el mismo nombre)
+    private func knownArtwork(for track: MusicTrack) -> NSImage? {
+        let song = SongIdentity(track)
+        if let current = currentTrack.artwork, song.isSameSong(as: SongIdentity(currentTrack)) { return current }
+        return ArtworkResolverService.shared.cachedArtwork(for: song)
+    }
+
+    /// Consigue la que falta: primero la del reproductor (exacta), al final buscándola por nombre
+    private func loadArtwork(for track: MusicTrack, isRetry: Bool = false) {
+        let song = SongIdentity(track)
+        guard ArtworkResolverService.shared.beginAttempt(for: song) else { return }
+        let search = { [weak self] in
+            ArtworkResolverService.shared.search(title: track.title, artist: track.artist, album: track.album) { image in
+                if let image {
+                    self?.applyArtwork(image, for: track)
+                    return
+                }
+                // Sin internet un momento: se intenta otra vez mientras siga sonando
+                DispatchQueue.main.asyncAfter(deadline: .now() + 25) {
+                    guard let self, self.currentTrack.artwork == nil, self.currentTrack.isPlaying,
+                          song.isSameSong(as: SongIdentity(self.currentTrack)) else { return }
+                    self.loadArtwork(for: track)
+                }
+            }
+        }
+        switch track.appSource {
+        case "Spotify":
+            guard let source = spotifyArtworkSource() else { return search() }
+            guard SongIdentity.normalized(source.title) == song.title else {
+                // O ya va en otra (que trae su propio aviso), o Spotify todavía contesta con la anterior: una vez más
+                ArtworkResolverService.shared.forgetAttempt(for: song)
+                guard !isRetry else { return }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { [weak self] in
+                    guard let self, song.isSameSong(as: SongIdentity(self.currentTrack)), self.currentTrack.artwork == nil else { return }
+                    self.loadArtwork(for: track, isRetry: true)
+                }
+                return
+            }
+            guard let url = source.url else { return search() } // archivos locales
+            ArtworkResolverService.shared.download(url, for: song) { [weak self] image in
+                if let image { self?.applyArtwork(image, for: track) } else { search() }
+            }
+        case "Apple Music", "Music":
+            guard let image = fetchAppleMusicArtwork(title: track.title) else { return search() }
+            ArtworkResolverService.shared.store(image, for: song)
+            applyArtwork(image, for: track)
+        default:
+            search()
+        }
+    }
+
+    /// Sólo si sigue sonando esa canción: la descarga pudo terminar después de cambiarla
+    func applyArtwork(_ image: NSImage, for track: MusicTrack) {
+        guard SongIdentity(track).isSameSong(as: SongIdentity(currentTrack)) else { return }
+        currentTrack.artwork = image
     }
     
     private func handleAppleMusicNotification(_ notification: Notification) {
@@ -244,56 +273,22 @@ public final class MusicService: ObservableObject {
         
         // Sincronizar posición real
         let position = fetchCurrentPlaybackPosition(app: "Apple Music")
-        let trackKey = "AM_\(title)_\(artist)"
-        var artwork: NSImage? = nil
-        
-        if trackKey == cachedTrackKey, let cached = cachedTrackArtwork {
-            artwork = cached
-        } else if self.currentTrack.title == title, let current = self.currentTrack.artwork {
-            artwork = current
-            cachedTrackKey = trackKey
-            cachedTrackArtwork = current
-        } else if let disk = ArtworkResolverService.shared.cachedArtwork(title: title, artist: artist) {
-            artwork = disk
-            cachedTrackKey = trackKey
-            cachedTrackArtwork = disk
-        } else if let np = NowPlayingService.shared.cachedArtwork(title: title, artist: artist) {
-            artwork = np
-            cachedTrackKey = trackKey
-            cachedTrackArtwork = np
-        } else if let fetched = fetchAppleMusicArtwork() {
-            artwork = fetched
-            cachedTrackKey = trackKey
-            cachedTrackArtwork = fetched
-        } else {
-            // No sobreescribir con nil si ya teníamos una carátula para esta misma canción
-            if self.currentTrack.title == title && self.currentTrack.artwork != nil {
-                artwork = self.currentTrack.artwork
-            } else {
-                ArtworkResolverService.shared.fetchArtworkAsync(title: title, artist: artist) { [weak self] fetchedImage in
-                    guard let self = self, let fetchedImage = fetchedImage else { return }
-                    DispatchQueue.main.async {
-                        if self.currentTrack.title == title {
-                            self.updateCurrentArtwork(fetchedImage)
-                        }
-                    }
-                }
-            }
-        }
-        
         self.pauseDebounceTimer?.invalidate()
         self.pauseDebounceTimer = nil
         
-        self.currentTrack = MusicTrack(
+        var track = MusicTrack(
             title: title,
             artist: artist,
             album: album,
-            artwork: artwork,
+            artwork: nil,
             isPlaying: isPlaying,
             playbackPosition: position,
             duration: totalTimeMs / 1000.0,
             appSource: "Apple Music"
         )
+        track.artwork = knownArtwork(for: track)
+        self.currentTrack = track
+        if track.artwork == nil { loadArtwork(for: track) }
         self.hasActiveMusic = isPlaying
         updateProgressTimer(isPlaying: isPlaying)
         
@@ -316,55 +311,22 @@ public final class MusicService: ObservableObject {
         
         // La posición viene en la misma notificación (segundos); si no, se pregunta
         let position = (userInfo["Playback Position"] as? NSNumber)?.doubleValue ?? fetchCurrentPlaybackPosition(app: "Spotify")
-        let trackKey = "SP_\(title)_\(artist)"
-        var artwork: NSImage? = nil
-        
-        if trackKey == cachedTrackKey, let cached = cachedTrackArtwork {
-            artwork = cached
-        } else if self.currentTrack.title == title, let current = self.currentTrack.artwork {
-            artwork = current
-            cachedTrackKey = trackKey
-            cachedTrackArtwork = current
-        } else if let disk = ArtworkResolverService.shared.cachedArtwork(title: title, artist: artist) {
-            artwork = disk
-            cachedTrackKey = trackKey
-            cachedTrackArtwork = disk
-        } else if let np = NowPlayingService.shared.cachedArtwork(title: title, artist: artist) {
-            artwork = np
-            cachedTrackKey = trackKey
-            cachedTrackArtwork = np
-        } else if let fetched = fetchSpotifyArtwork() {
-            artwork = fetched
-            cachedTrackKey = trackKey
-            cachedTrackArtwork = fetched
-        } else {
-            if self.currentTrack.title == title && self.currentTrack.artwork != nil {
-                artwork = self.currentTrack.artwork
-            } else {
-                ArtworkResolverService.shared.fetchArtworkAsync(title: title, artist: artist) { [weak self] fetchedImage in
-                    guard let self = self, let fetchedImage = fetchedImage else { return }
-                    DispatchQueue.main.async {
-                        if self.currentTrack.title == title {
-                            self.updateCurrentArtwork(fetchedImage)
-                        }
-                    }
-                }
-            }
-        }
-        
         self.pauseDebounceTimer?.invalidate()
         self.pauseDebounceTimer = nil
         
-        self.currentTrack = MusicTrack(
+        var track = MusicTrack(
             title: title,
             artist: artist,
             album: album,
-            artwork: artwork,
+            artwork: nil,
             isPlaying: isPlaying,
             playbackPosition: position,
             duration: durationSec,
             appSource: "Spotify"
         )
+        track.artwork = knownArtwork(for: track)
+        self.currentTrack = track
+        if track.artwork == nil { loadArtwork(for: track) }
         self.hasActiveMusic = isPlaying
         updateProgressTimer(isPlaying: isPlaying)
         
@@ -564,44 +526,40 @@ public final class MusicService: ObservableObject {
         }
     }
     
-    private func fetchAppleMusicArtwork() -> NSImage? {
+    /// Con el nombre, para no ponerle la portada de la siguiente si cambió justo ahora
+    private func fetchAppleMusicArtwork(title: String) -> NSImage? {
         let script = """
         tell application "Music"
             if exists (current track) then
                 try
-                    return raw data of artwork 1 of current track
+                    return {name of current track, raw data of artwork 1 of current track}
                 end try
             end if
         end tell
         """
-        guard let scriptObj = NSAppleScript(source: script) else { return nil }
         var error: NSDictionary?
-        let descriptor = scriptObj.executeAndReturnError(&error)
-        guard error == nil else { return nil }
-        let data = descriptor.data
+        guard let result = NSAppleScript(source: script)?.executeAndReturnError(&error), error == nil, result.numberOfItems == 2,
+              SongIdentity.normalized(result.atIndex(1)?.stringValue ?? "") == SongIdentity.normalized(title),
+              let data = result.atIndex(2)?.data else { return nil }
         return NSImage.decodedImage(from: data)
     }
     
-    private func fetchSpotifyArtwork() -> NSImage? {
+    /// La canción que Spotify tiene puesta y la dirección de su portada (nil en archivos locales)
+    private func spotifyArtworkSource() -> (title: String, url: URL?)? {
+        // Sin `exists`: Spotify no lo entiende y contesta con un error (por eso su portada nunca se usaba)
         let script = """
         tell application "Spotify"
-            if exists (current track) then
-                try
-                    return artwork url of current track
-                end try
-            end if
+            return {name of current track, artwork url of current track}
         end tell
         """
-        guard let scriptObj = NSAppleScript(source: script) else { return nil }
         var error: NSDictionary?
-        let descriptor = scriptObj.executeAndReturnError(&error)
-        guard error == nil, let urlString = descriptor.stringValue, let url = URL(string: urlString) else {
+        guard let result = NSAppleScript(source: script)?.executeAndReturnError(&error), error == nil, result.numberOfItems == 2,
+              let title = result.atIndex(1)?.stringValue else {
+            DNDLogger.log("Carátula: Spotify no contestó: \(error?[NSAppleScript.errorMessage] ?? "")")
             return nil
         }
-        if let data = try? Data(contentsOf: url) {
-            return NSImage.decodedImage(from: data)
-        }
-        return nil
+        let url = result.atIndex(2)?.stringValue.flatMap(URL.init(string:)).flatMap { $0.scheme?.hasPrefix("http") == true ? $0 : nil }
+        return (title, url)
     }
     
     public func fetchCurrentPlaybackPosition(app: String) -> TimeInterval {
@@ -654,34 +612,22 @@ public final class MusicService: ObservableObject {
                         let pos = Double(posStr) ?? 0
                         let dur = Double(durStr) ?? 180
                         
-                        let artwork = (self.currentTrack.title == title ? self.currentTrack.artwork : nil)
-                            ?? ArtworkResolverService.shared.cachedArtwork(title: title, artist: artist)
-                            ?? NowPlayingService.shared.cachedArtwork(title: title, artist: artist)
-                            ?? self.fetchAppleMusicArtwork()
-                        
                         DispatchQueue.main.async {
-                            self.currentTrack = MusicTrack(
+                            var track = MusicTrack(
                                 title: title,
                                 artist: artist,
                                 album: album,
-                                artwork: artwork,
+                                artwork: nil,
                                 isPlaying: isPlaying,
                                 playbackPosition: pos,
                                 duration: dur,
                                 appSource: "Apple Music"
                             )
+                            track.artwork = self.knownArtwork(for: track)
+                            self.currentTrack = track
                             self.hasActiveMusic = isPlaying
                             self.updateProgressTimer(isPlaying: isPlaying)
-                            if artwork == nil && !title.isEmpty {
-                                ArtworkResolverService.shared.fetchArtworkAsync(title: title, artist: artist) { [weak self] fetchedImage in
-                                    guard let self = self, let fetchedImage = fetchedImage else { return }
-                                    DispatchQueue.main.async {
-                                        if self.currentTrack.title == title {
-                                            self.updateCurrentArtwork(fetchedImage)
-                                        }
-                                    }
-                                }
-                            }
+                            if track.artwork == nil { self.loadArtwork(for: track) }
                         }
                         return
                     }
@@ -711,34 +657,22 @@ public final class MusicService: ObservableObject {
                         let pos = Double(posStr) ?? 0
                         let dur = Self.spotifySeconds(Double(durStr))
                         
-                        let artwork = (self.currentTrack.title == title ? self.currentTrack.artwork : nil)
-                            ?? ArtworkResolverService.shared.cachedArtwork(title: title, artist: artist)
-                            ?? NowPlayingService.shared.cachedArtwork(title: title, artist: artist)
-                            ?? self.fetchSpotifyArtwork()
-                        
                         DispatchQueue.main.async {
-                            self.currentTrack = MusicTrack(
+                            var track = MusicTrack(
                                 title: title,
                                 artist: artist,
                                 album: album,
-                                artwork: artwork,
+                                artwork: nil,
                                 isPlaying: isPlaying,
                                 playbackPosition: pos,
                                 duration: dur,
                                 appSource: "Spotify"
                             )
+                            track.artwork = self.knownArtwork(for: track)
+                            self.currentTrack = track
                             self.hasActiveMusic = isPlaying
                             self.updateProgressTimer(isPlaying: isPlaying)
-                            if artwork == nil && !title.isEmpty {
-                                ArtworkResolverService.shared.fetchArtworkAsync(title: title, artist: artist) { [weak self] fetchedImage in
-                                    guard let self = self, let fetchedImage = fetchedImage else { return }
-                                    DispatchQueue.main.async {
-                                        if self.currentTrack.title == title {
-                                            self.updateCurrentArtwork(fetchedImage)
-                                        }
-                                    }
-                                }
-                            }
+                            if track.artwork == nil { self.loadArtwork(for: track) }
                         }
                     }
                 }

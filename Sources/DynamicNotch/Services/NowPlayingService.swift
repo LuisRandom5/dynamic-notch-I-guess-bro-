@@ -15,8 +15,6 @@ public final class NowPlayingService {
     private var readBuffer = Data()
     private var isTerminating = false
     private var lastActiveBundleId: String?
-    private var lastArtworkImage: NSImage?
-    private var lastArtworkTitle: String = ""
     private var artworkCache: [String: NSImage] = [:]
     private var durationCache: [String: Double] = [:]
     private var artworkRetryCount: Int = 0
@@ -127,17 +125,6 @@ public final class NowPlayingService {
         stdoutPipe = nil
     }
     
-    public func cachedArtwork(title: String, artist: String) -> NSImage? {
-        let trackKey = "\(title)_\(artist)"
-        if let img = artworkCache[trackKey] ?? artworkCache[title] {
-            return img
-        }
-        if !title.isEmpty && title == lastArtworkTitle, let img = lastArtworkImage {
-            return img
-        }
-        return ArtworkResolverService.shared.cachedArtwork(title: title, artist: artist)
-    }
-    
     // MARK: - Procesamiento de eventos en tiempo real
     private func processIncomingData(_ data: Data) {
         readBuffer.append(data)
@@ -165,51 +152,27 @@ public final class NowPlayingService {
         let appSource = json["appSource"] as? String ?? "YouTube"
         let artworkUrlString = json["artworkUrl"] as? String ?? ""
         
+        // Con artista y álbum: el título solo mezclaba canciones distintas que se llaman igual
+        let trackKey = "\(title)_\(artist)_\(album)"
         // Resolver y cachear duración real
         var resolvedDuration = rawDuration
         if rawDuration > 2.0 {
             if durationCache.count > 40 { durationCache.removeAll(keepingCapacity: true) }
-            durationCache[title] = rawDuration
-        } else if let cachedDur = durationCache[title], cachedDur > 2.0 {
+            durationCache[trackKey] = rawDuration
+        } else if let cachedDur = durationCache[trackKey], cachedDur > 2.0 {
             resolvedDuration = cachedDur
         }
         
-        // Carátula opcional en Base64 con preservación en caché por título y artista
+        // Carátula opcional en Base64 (MusicService la guarda en disco)
         var artworkImage: NSImage? = nil
-        let trackKey = "\(title)_\(artist)"
         if let b64 = json["artwork"] as? String, !b64.isEmpty, let artData = Data(base64Encoded: b64) {
             artworkImage = NSImage.decodedImage(from: artData)
-            lastArtworkImage = artworkImage
-            lastArtworkTitle = title
             if !title.isEmpty && artworkImage != nil {
                 if artworkCache.count > 25 { artworkCache.removeAll(keepingCapacity: true) }
-                artworkCache[title] = artworkImage
                 artworkCache[trackKey] = artworkImage
             }
-        } else if let cached = artworkCache[trackKey] ?? artworkCache[title] {
-            artworkImage = cached
-        } else if !title.isEmpty && title == lastArtworkTitle, let last = lastArtworkImage {
-            artworkImage = last
-        } else if let diskCached = ArtworkResolverService.shared.cachedArtwork(title: title, artist: artist) {
-            artworkImage = diskCached
-        }
-        
-        if let art = artworkImage, !title.isEmpty {
-            ArtworkResolverService.shared.storeArtwork(art, title: title, artist: artist)
-        } else if artworkImage == nil && !artworkUrlString.isEmpty, let url = URL(string: artworkUrlString) {
-            DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-                if let data = try? Data(contentsOf: url), let img = NSImage.decodedImage(from: data) {
-                    DispatchQueue.main.async {
-                        if (self?.artworkCache.count ?? 0) > 25 { self?.artworkCache.removeAll(keepingCapacity: true) }
-                        self?.artworkCache[trackKey] = img
-                        self?.artworkCache[title] = img
-                        self?.lastArtworkImage = img
-                        self?.lastArtworkTitle = title
-                        ArtworkResolverService.shared.storeArtwork(img, title: title, artist: artist)
-                        MusicService.shared.updateCurrentArtwork(img)
-                    }
-                }
-            }
+        } else {
+            artworkImage = artworkCache[trackKey]
         }
         
         // Si no tenemos carátula para esta pista y está reproduciendo, solicitar reenvío inmediato
@@ -234,6 +197,14 @@ public final class NowPlayingService {
             duration: max(resolvedDuration, 1.0),
             appSource: appSource
         )
+        
+        if artworkImage == nil, !title.isEmpty, let url = URL(string: artworkUrlString), url.scheme?.hasPrefix("http") == true {
+            ArtworkResolverService.shared.download(url, for: SongIdentity(track)) { [weak self] image in
+                guard let image else { return }
+                self?.artworkCache[trackKey] = image
+                MusicService.shared.applyArtwork(image, for: track)
+            }
+        }
         
         if appSource.lowercased().contains("safari") || appSource.lowercased().contains("youtube") {
             lastActiveBundleId = "com.apple.Safari"

@@ -1,169 +1,130 @@
-import Foundation
 import AppKit
+import Foundation
 
-/// Servicio de resolución y caché persistente de carátulas de alta resolución (Apple Music, Spotify, YouTube)
+/// Carátulas en memoria y en disco, por canción (título, artista y álbum). La fuente buena es el propio reproductor;
+/// buscarla por nombre es el último recurso, y sólo se acepta si coinciden el título y el artista.
 public final class ArtworkResolverService {
     public static let shared = ArtworkResolverService()
-    
-    private let cacheLock = NSLock()
-    private var memoryCache: [String: NSImage] = [:]
-    private var activeRequests: Set<String> = []
-    
-    private var diskCacheDirectory: URL? {
-        guard let cachesURL = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first else { return nil }
-        let dir = cachesURL.appendingPathComponent("com.luisrandom.DynamicNotch/Artworks", isDirectory: true)
-        if !FileManager.default.fileExists(atPath: dir.path) {
-            try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        }
-        return dir
+
+    private let lock = NSLock()
+    private var memory: [SongIdentity: NSImage] = [:]
+    /// Guardadas en disco desde que se abrió la app: lo que dice el reproductor reemplaza a lo que hubiera de antes
+    private var savedThisSession: Set<SongIdentity> = []
+    /// Última vez que se intentó conseguir cada una: "Ahora suena" se actualiza seguido y no hay que insistir
+    private var attempts: [SongIdentity: Date] = [:]
+    private let diskQueue = DispatchQueue(label: "com.luisrandom.DynamicNotch.Artwork", qos: .utility)
+
+    private static let maxFiles = 500
+    private static let retryAfter: TimeInterval = 20
+
+    private static let directory: URL? = {
+        guard let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first else { return nil }
+        let directory = caches.appendingPathComponent("com.luisrandom.DynamicNotch/Covers", isDirectory: true)
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        return directory
+    }()
+
+    private init() {
+        diskQueue.async { Self.cleanUp() }
     }
-    
-    private init() {}
-    
-    private func cacheKey(title: String, artist: String) -> String {
-        let cleanTitle = title.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        let cleanArtist = artist.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        let combined = "\(cleanTitle)_\(cleanArtist)"
-        return combined.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? combined
+
+    // MARK: - Caché
+
+    func cachedArtwork(for song: SongIdentity) -> NSImage? {
+        guard !song.title.isEmpty else { return nil }
+        lock.lock()
+        let inMemory = memory[song]
+        lock.unlock()
+        if let inMemory { return inMemory }
+        guard let url = Self.directory?.appendingPathComponent(song.fileName),
+              let data = try? Data(contentsOf: url), let image = NSImage.decodedImage(from: data) else { return nil }
+        remember(image, for: song)
+        return image
     }
-    
-    /// Obtiene la carátula desde la memoria o el disco
-    public func cachedArtwork(title: String, artist: String) -> NSImage? {
-        guard !title.isEmpty else { return nil }
-        let key = cacheKey(title: title, artist: artist)
-        
-        cacheLock.lock()
-        if let mem = memoryCache[key] {
-            cacheLock.unlock()
-            return mem
-        }
-        cacheLock.unlock()
-        
-        if let dir = diskCacheDirectory {
-            let fileURL = dir.appendingPathComponent("\(key).jpg")
-            if let data = try? Data(contentsOf: fileURL), let img = NSImage.decodedImage(from: data) {
-                cacheLock.lock()
-                // Mismo límite que al guardar (sin él, cada carátula leída del disco se quedaba en memoria)
-                if memoryCache.count > 12 { memoryCache.removeAll(keepingCapacity: true) }
-                memoryCache[key] = img
-                cacheLock.unlock()
-                return img
-            }
-        }
-        return nil
-    }
-    
-    /// Almacena una carátula conocida en memoria y disco
-    public func storeArtwork(_ image: NSImage, title: String, artist: String) {
-        guard !title.isEmpty else { return }
-        let key = cacheKey(title: title, artist: artist)
-        // "Ahora suena" la vuelve a mandar en cada actualización: si es la misma, no se rasteriza ni se
-        // escribe de nuevo en disco
-        cacheLock.lock()
-        let alreadyStored = memoryCache[key] === image
-        cacheLock.unlock()
-        if alreadyStored { return }
-        let rasterizedImage = image.rasterized()
-        
-        cacheLock.lock()
-        // Pocas carátulas en memoria: cada una decodificada pesa ~1–2 MB (antes 50 → la memoria crecía con las horas)
-        if memoryCache.count > 12 { memoryCache.removeAll(keepingCapacity: true) }
-        memoryCache[key] = rasterizedImage
-        cacheLock.unlock()
-        
-        DispatchQueue.global(qos: .background).async { [weak self] in
-            guard let dir = self?.diskCacheDirectory else { return }
-            let fileURL = dir.appendingPathComponent("\(key).jpg")
-            if FileManager.default.fileExists(atPath: fileURL.path) { return }
-            let rep = (rasterizedImage.representations.compactMap { $0 as? NSBitmapImageRep }.first)
-                ?? rasterizedImage.tiffRepresentation.flatMap { NSBitmapImageRep(data: $0) }
+
+    func store(_ image: NSImage, for song: SongIdentity) {
+        guard !song.title.isEmpty else { return }
+        lock.lock()
+        let isKnown = memory[song] === image || (memory[song] != nil && savedThisSession.contains(song))
+        savedThisSession.insert(song)
+        lock.unlock()
+        if isKnown { return }
+        let bitmap = image.rasterized()
+        remember(bitmap, for: song)
+        diskQueue.async {
+            guard let url = Self.directory?.appendingPathComponent(song.fileName) else { return }
+            let rep = (bitmap.representations.compactMap { $0 as? NSBitmapImageRep }.first)
+                ?? bitmap.tiffRepresentation.flatMap { NSBitmapImageRep(data: $0) }
             if let jpeg = rep?.representation(using: .jpeg, properties: [.compressionFactor: 0.88]) {
-                try? jpeg.write(to: fileURL)
+                try? jpeg.write(to: url, options: .atomic)
             }
         }
     }
-    
-    /// Busca asíncronamente en la API oficial de iTunes Search la portada oficial en 600x600 px
-    public func fetchArtworkAsync(title: String, artist: String, completion: @escaping (NSImage?) -> Void) {
-        let cleanTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !cleanTitle.isEmpty else {
-            completion(nil)
-            return
-        }
-        
-        if let cached = cachedArtwork(title: cleanTitle, artist: artist) {
-            completion(cached)
-            return
-        }
-        
-        let key = cacheKey(title: cleanTitle, artist: artist)
-        cacheLock.lock()
-        if activeRequests.contains(key) {
-            cacheLock.unlock()
-            return
-        }
-        activeRequests.insert(key)
-        cacheLock.unlock()
-        
-        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            defer {
-                self?.cacheLock.lock()
-                self?.activeRequests.remove(key)
-                self?.cacheLock.unlock()
-            }
-            
-            // Construir término de búsqueda limpio (eliminando sufijos como "- A COLORS SHOW", "(Official Video)", etc.)
-            var searchTitle = cleanTitle
-            let regexSuffixes = [
-                "\\s*\\([^)]*\\)",
-                "\\s*\\[[^\\]]*\\]",
-                "\\s*-\\s*(official video|audio|remix|colors show|single|lyric video|video oficial).*"
-            ]
-            for pattern in regexSuffixes {
-                if let regex = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive) {
-                    searchTitle = regex.stringByReplacingMatches(
-                        in: searchTitle,
-                        range: NSRange(location: 0, length: searchTitle.utf16.count),
-                        withTemplate: ""
-                    )
-                }
-            }
-            
-            let query = "\(searchTitle) \(artist)".trimmingCharacters(in: .whitespacesAndNewlines)
-            guard let encodedQuery = query.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed),
-                  let apiURL = URL(string: "https://itunes.apple.com/search?term=\(encodedQuery)&entity=song&limit=1") else {
+
+    private func remember(_ image: NSImage, for song: SongIdentity) {
+        lock.lock()
+        // Pocas en memoria: cada una decodificada pesa ~1–2 MB
+        if memory.count > 12 { memory.removeAll(keepingCapacity: true) }
+        memory[song] = image
+        lock.unlock()
+    }
+
+    /// Conserva las más recientes. La carpeta de antes ("Artworks") se identificaba sólo por título y artista y tenía
+    /// carátulas de otras canciones: se quita entera, se vuelven a bajar solas.
+    private static func cleanUp() {
+        guard let directory else { return }
+        try? FileManager.default.removeItem(at: directory.deletingLastPathComponent().appendingPathComponent("Artworks"))
+        let keys: Set<URLResourceKey> = [.contentModificationDateKey]
+        let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: Array(keys))) ?? []
+        guard files.count > maxFiles else { return }
+        let dated = files.map { ($0, (try? $0.resourceValues(forKeys: keys))?.contentModificationDate ?? .distantPast) }
+        for (url, _) in dated.sorted(by: { $0.1 > $1.1 }).dropFirst(maxFiles) { try? FileManager.default.removeItem(at: url) }
+    }
+
+    // MARK: - Conseguirla
+
+    /// false si se acaba de intentar con esta canción
+    func beginAttempt(for song: SongIdentity) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        if let last = attempts[song], Date().timeIntervalSince(last) < Self.retryAfter { return false }
+        if attempts.count > 100 { attempts.removeAll() }
+        attempts[song] = Date()
+        return true
+    }
+
+    func forgetAttempt(for song: SongIdentity) {
+        lock.lock()
+        attempts[song] = nil
+        lock.unlock()
+    }
+
+    /// La dirección que da el propio reproductor: es la de esa canción, sin buscar nada
+    func download(_ url: URL, for song: SongIdentity, completion: @escaping (NSImage?) -> Void) {
+        URLSession.shared.dataTask(with: URLRequest(url: url, timeoutInterval: 8)) { [weak self] data, _, _ in
+            let image = data.flatMap { NSImage.decodedImage(from: $0) }
+            if let image { self?.store(image, for: song) }
+            DispatchQueue.main.async { completion(image) }
+        }.resume()
+    }
+
+    /// Último recurso: el buscador de iTunes, comprobando que sea la misma canción
+    func search(title: String, artist: String, album: String, completion: @escaping (NSImage?) -> Void) {
+        let query = "\(SongIdentity.plainTitle(title)) \(artist)".trimmingCharacters(in: .whitespacesAndNewlines)
+        var components = URLComponents(string: "https://itunes.apple.com/search")
+        components?.queryItems = [.init(name: "term", value: query), .init(name: "entity", value: "song"), .init(name: "limit", value: "15")]
+        guard !artist.isEmpty, let url = components?.url else { return completion(nil) }
+        URLSession.shared.dataTask(with: URLRequest(url: url, timeoutInterval: 5)) { [weak self] data, _, _ in
+            guard let self, let data,
+                  let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let results = json["results"] as? [[String: Any]],
+                  let match = SongIdentity.bestMatch(in: results, title: title, artist: artist, album: album),
+                  let small = match["artworkUrl100"] as? String,
+                  let large = URL(string: small.replacingOccurrences(of: "100x100bb", with: "600x600bb")) else {
                 DispatchQueue.main.async { completion(nil) }
                 return
             }
-            
-            var request = URLRequest(url: apiURL)
-            request.timeoutInterval = 4.0
-            
-            let task = URLSession.shared.dataTask(with: request) { data, _, _ in
-                guard let data = data,
-                      let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                      let results = json["results"] as? [[String: Any]],
-                      let first = results.first,
-                      let rawArtworkUrl = first["artworkUrl100"] as? String else {
-                    DispatchQueue.main.async { completion(nil) }
-                    return
-                }
-                
-                // Reemplazar 100x100 por 600x600 para obtener calidad de estudio Retina
-                let highResUrlString = rawArtworkUrl.replacingOccurrences(of: "100x100bb", with: "600x600bb")
-                guard let imgURL = URL(string: highResUrlString),
-                      let imgData = try? Data(contentsOf: imgURL),
-                      let image = NSImage.decodedImage(from: imgData) else {
-                    DispatchQueue.main.async { completion(nil) }
-                    return
-                }
-                
-                self?.storeArtwork(image, title: cleanTitle, artist: artist)
-                DispatchQueue.main.async {
-                    completion(image)
-                }
-            }
-            task.resume()
-        }
+            self.download(large, for: SongIdentity(title: title, artist: artist, album: album), completion: completion)
+        }.resume()
     }
 }

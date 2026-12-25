@@ -92,6 +92,7 @@ Conecta el ASUS. En **Isla Dinámica › Dónde se ve** elige su pantalla, y en 
 22v. **Temporizador en la tele:** pon uno de 1 minuto y vete a la tele: sale "Se acabó el tiempo".
 22w. **Dos avisos juntos:** en el banco pica "Pide tu contraseña" y luego "Se acabó el tiempo": sale uno y después el otro.
 22x. **Claude en otro proyecto:** ábrelo en otra carpeta: sale su bolita y la tele avisa al terminar.
+22y. **Carátulas:** pon dos canciones distintas con el mismo nombre, una tras otra (p. ej. "Volver"): cada una con su portada.
 22f. **Teclas de brillo:** suben y bajan igual que antes, también después de que macOS cambie el brillo solo.
 
 ## C. Pendientes que dependen de ti

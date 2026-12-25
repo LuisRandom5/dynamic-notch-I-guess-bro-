@@ -8,6 +8,7 @@
 
 ### Reproductor como Apple Music
 - Con Spotify en otro aparato, la barra de volumen de la isla mueve el volumen de ahí (la consola, la tele), no el de la Mac.
+- La carátula siempre es la de la canción que suena: con Spotify se usa la suya, y ya no se confunden canciones distintas que se llaman igual. Buscarla por nombre es el último recurso y exige que coincidan título y artista. Las guardadas de antes se borran y se vuelven a bajar solas.
 - Si Spotify suena en otro aparato (la tele, una consola, una bocina), la isla abierta muestra su ícono y su nombre, y las barras se quedan quietas. Si hay varios aparatos ocupados, dice "Otro aparato" y con un clic eliges cuál; se recuerda. Mientras tanto la app deja de escuchar el audio de la Mac: sin punto morado, sin gastar batería y sin evitar que se duerma.
 - Botón de Duplicación del iPhone en la isla abierta, junto al del temporizador (se puede esconder en Ajustes).
 - Con Spotify ya sonando al abrir la app, el tiempo restante sale bien (antes, miles de minutos).

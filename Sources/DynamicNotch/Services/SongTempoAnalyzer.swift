@@ -34,17 +34,18 @@ public final class SongTempoAnalyzer {
         let pending = cache[key] != nil || inFlight.contains(key)
         if !pending { inFlight.insert(key) }
         lock.unlock()
-        guard !pending, !title.isEmpty else { return }
+        guard !pending, !title.isEmpty, !artist.isEmpty else { return }
 
         let query = "\(title) \(artist)".trimmingCharacters(in: .whitespacesAndNewlines)
         guard let encoded = query.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed),
-              let searchURL = URL(string: "https://itunes.apple.com/search?term=\(encoded)&entity=song&limit=1") else { return }
+              let searchURL = URL(string: "https://itunes.apple.com/search?term=\(encoded)&entity=song&limit=15") else { return }
 
         URLSession.shared.dataTask(with: searchURL) { [weak self] data, _, _ in
             guard let self = self,
                   let data = data,
                   let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                  let first = (json["results"] as? [[String: Any]])?.first,
+                  // La misma canción, no la primera que se llame igual: su ritmo no tendría nada que ver
+                  let first = SongIdentity.bestMatch(in: json["results"] as? [[String: Any]] ?? [], title: title, artist: artist),
                   let previewString = first["previewUrl"] as? String,
                   let previewURL = URL(string: previewString) else { return }
             URLSession.shared.dataTask(with: previewURL) { audio, _, _ in
