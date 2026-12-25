@@ -28,7 +28,7 @@ def command(script):
 def wanted():
     status = {"type": "command", "command": command("claude_notch_hook.py"), "timeout": 3, "async": True}
     ask = {"type": "command", "command": command("claude_permission_hook.py"), "timeout": 60}
-    hooks = {event: [{"hooks": [status]}] for event in ("UserPromptSubmit", "Notification", "Stop", "SessionEnd")}
+    hooks = {event: [{"hooks": [status]}] for event in ("UserPromptSubmit", "Notification", "Stop", "StopFailure", "SessionEnd")}
     hooks.update({event: [{"matcher": "*", "hooks": [status]}] for event in ("PreToolUse", "PostToolUse")})
     hooks["PermissionRequest"] = [{"matcher": "*", "hooks": [ask]}]
     return hooks

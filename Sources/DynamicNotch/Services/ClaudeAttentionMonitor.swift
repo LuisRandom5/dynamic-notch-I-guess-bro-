@@ -1,7 +1,7 @@
 import Combine
 import Foundation
 
-/// Claude Code está detenido esperándote (un permiso o una pregunta) y no estás frente a la Mac: se avisa en la tele.
+/// Claude Code está detenido esperándote (un permiso, una pregunta o un error) y no estás frente a la Mac: se avisa en la tele.
 @MainActor
 final class ClaudeAttentionMonitor {
     static let shared = ClaudeAttentionMonitor()
@@ -46,6 +46,6 @@ final class ClaudeAttentionMonitor {
         let session = Self.waiting(in: ClaudeActivityProvider.shared.sessions)
         guard reminder.shouldNotify(isShowing: session != nil, idle: AttentionReminder.idle, now: Date()), let session else { return }
         DNDLogger.log("ClaudeAttentionMonitor: Claude espera (\(session.needs))")
-        TVNotifier.shared.announceClaudeWaiting(project: session.project, isQuestion: session.needs == "question")
+        TVNotifier.shared.announceClaudeWaiting(project: session.project, needs: session.needs, reason: session.reason)
     }
 }

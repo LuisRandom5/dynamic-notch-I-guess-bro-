@@ -381,6 +381,15 @@ public final class AgentIPCService {
             DispatchQueue.main.async { AnimationStudioWindow.shared.snapshot() }
             sendHTTPResponse(connection: connection, statusCode: 200, statusText: "OK", jsonObject: ["status": "ok"])
             
+        case ("POST", "/debug/app-style"):
+            // Diagnóstico: cómo se acomoda la isla en una app ({"app": "com.apple.Safari", "style": "hidden"}; sin style, se quita)
+            let json = (try? JSONSerialization.jsonObject(with: bodyData) as? [String: Any]) ?? [:]
+            DispatchQueue.main.async {
+                guard let app = json["app"] as? String else { return }
+                AppState.shared.islandStyleByApp[app] = (json["style"] as? String).flatMap(IslandAppStyle.init(rawValue:))
+            }
+            sendHTTPResponse(connection: connection, statusCode: 200, statusText: "OK", jsonObject: ["status": "ok"])
+            
         case ("POST", "/debug/settings-snapshot"):
             let json = (try? JSONSerialization.jsonObject(with: bodyData) as? [String: Any]) ?? [:]
             let tabName = json["tab"] as? String ?? "Apariencia"

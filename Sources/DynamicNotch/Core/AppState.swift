@@ -255,6 +255,15 @@ public final class AppState: ObservableObject {
         ?? (UserDefaults.standard.object(forKey: "keylineEnabled") as? Bool == false ? .off : .subtle) {
         didSet { UserDefaults.standard.set(keylineStyle.rawValue, forKey: "keylineStyle") }
     }
+    /// Las capturas de pantalla aparecen en la repisa (ScreenshotShelf)
+    @Published public var capturesGoToShelf: Bool = UserDefaults.standard.object(forKey: "capturesGoToShelf") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(capturesGoToShelf, forKey: "capturesGoToShelf") }
+    }
+    /// Lo que elegiste para cada app (por su identificador); las demás se acomodan solas
+    @Published public var islandStyleByApp: [String: IslandAppStyle] =
+        (UserDefaults.standard.dictionary(forKey: "islandStyleByApp") as? [String: String] ?? [:]).compactMapValues(IslandAppStyle.init(rawValue:)) {
+        didSet { UserDefaults.standard.set(islandStyleByApp.mapValues(\.rawValue), forKey: "islandStyleByApp") }
+    }
     /// La isla se acomoda para no tapar los menús de la app activa (MenuBarSpace)
     @Published public var yieldsToMenus: Bool = UserDefaults.standard.object(forKey: "yieldsToMenus") as? Bool ?? true {
         didSet { UserDefaults.standard.set(yieldsToMenus, forKey: "yieldsToMenus") }

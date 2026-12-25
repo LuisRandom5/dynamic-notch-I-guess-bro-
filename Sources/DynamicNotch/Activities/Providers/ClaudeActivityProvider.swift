@@ -19,8 +19,10 @@ public struct ClaudeSessionState: Equatable {
 
     public var session: String
     public var phase: Phase
-    /// Qué espera de ti: "permission" o "question" (sólo en `waiting`)
+    /// Qué espera de ti: "permission", "question" o "error" (sólo en `waiting`)
     public var needs: String = ""
+    /// Con "error": "usage", "login", "server" u "other"
+    public var reason: String = ""
     public var title: String
     public var project: String
     public var progress: Double
@@ -116,6 +118,7 @@ public final class ClaudeActivityProvider: ObservableObject {
             session: session,
             phase: phase,
             needs: json["needs"] as? String ?? "",
+            reason: json["reason"] as? String ?? "",
             title: json["title"] as? String ?? "",
             project: json["project"] as? String ?? "",
             progress: phase == .done ? 1.0 : progress,
@@ -130,6 +133,10 @@ public final class ClaudeActivityProvider: ObservableObject {
 
         withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) {
             sessions[session] = state
+        }
+
+        if json["event"] as? String == "UsageIsBack" {
+            Task { @MainActor in TVNotifier.shared.announceClaudeResumed(project: state.project) }
         }
 
         removalTimers[session]?.invalidate()

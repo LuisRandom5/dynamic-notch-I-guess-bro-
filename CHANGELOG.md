@@ -17,9 +17,14 @@
 - El tiempo de la canción ya no se desfasa con Spotify: la duración que manda Spotify viene en milisegundos (una canción "duraba" 38 h y la barra casi no avanzaba), "Ahora suena" mandaba el tiempo de cuando se dio play o pausa sin sumar lo que pasó desde entonces (la barra brincaba hacia atrás), y el contador sumaba +1 s por tic (se atrasaba si la app estaba ocupada). Ahora el tiempo se calcula con el reloj y cada 10 s se compara con Spotify o Música y se corrige.
 
 ### La isla ya no estorba
+- "Según la app" (Ajustes › General): en cada app la isla puede ir automática, siempre completa, sólo con la portada o guardada.
+- Guardada porque no cabe (p. ej. en Xcode), se asoma 3 segundos al cambiar de canción, si el cursor no está en la barra de menús.
 - Si los menús de la app que usas llegan hasta la isla (p. ej. Safari), la música se queda sólo con su portada del lado derecho, las bolitas pasan a ese lado y el temporizador va como bolita. Antes los tapaba y se quedaba con sus clics. Con una app de pocos menús todo vuelve a su lugar. Se apaga en Ajustes › "Dar paso a los menús".
 - Se mueve como una gota: se recoge en la cámara, espera a que la otra app termine de aparecer y sale por el otro lado (portada, luego bolitas o barras). Se quita de inmediato, pero para volver espera a que te quedes en una app. Con muchísimos menús (Xcode) se guarda todo, también las bolitas.
 - El borde en modo oscuro ahora es un gris tenue en lugar del color de la portada; se puede elegir (gris, de color o ninguno).
+
+### Capturas de pantalla en la repisa
+- Al tomar una captura aparece 10 minutos en la repisa: se arrastra, se copia como imagen o se tira a la Papelera. El archivo se queda donde macOS lo guardó. Hasta 3 a la vez; se apaga en Ajustes › Repisa de archivos.
 
 ### Bolitas más limpias y rápidas
 - Al salir y al entrar ya no se rompen: desaparecieron el arco negro suelto junto a la isla, el disco negro corrido detrás de la bolita y la rebaba bajo la esquina. La gota ahora sigue el borde de la isla cuadro por cuadro.
@@ -70,6 +75,7 @@
 - La tele avisa cuando termina el temporizador.
 - Casa TV 1.7: dos avisos seguidos ya no se tapan; el primero se queda al menos 7 segundos y luego sale el otro.
 - La bolita de Claude, los permisos en la isla y sus avisos funcionan en todos tus proyectos: `python3 scripts/claude_hooks.py install` (se quitan con `uninstall`).
+- La tele avisa si Claude Code se detuvo por un error y por qué (se acabó el uso, hay que iniciar sesión, no responde), y cuando vuelve a haber uso y sigue solo.
 - La tele avisa si Claude Code se detuvo a pedirte permiso o a preguntarte algo y no estás frente a la Mac. Nunca muestra qué quiere hacer.
 - La tele avisa si la Mac está esperando tu contraseña (Llavero o administrador) y no la estás escribiendo; insiste cada minuto hasta que contestes, 5 veces como mucho. Se apaga en Ajustes › Casa › En la tele. Casa TV 1.6 trae su candado.
 - Casa TV 1.5: los avisos entran y salen como en la isla (la cápsula crece con rebote y luego aparece el contenido, sin estirar las letras), y la entrada ya no se pierde cuando la app llevaba rato sin mostrar nada.

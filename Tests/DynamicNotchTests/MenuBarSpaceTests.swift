@@ -24,6 +24,16 @@ import Testing
         #expect(MenuBarSpace.wings(free, wingWidth: 42) == .none)
     }
 
+    @Test func appStylesOverrideTheMeasure() {
+        let xcode = MenuBarSpace.Free(left: 1, right: 3), claude = MenuBarSpace.Free(left: 210)
+        func wings(_ free: MenuBarSpace.Free, _ style: IslandAppStyle) -> MenuBarSpace.Wings {
+            MenuBarSpace.wings(MenuBarSpace.adjusted(free, to: style), wingWidth: 42)
+        }
+        #expect(wings(xcode, .automatic) == .none && wings(xcode, .full) == .both)
+        #expect(wings(claude, .cover) == .rightOnly && wings(claude, .hidden) == .none)
+        #expect(wings(xcode, .cover) == .none) // ni la portada cabe
+    }
+
     @Test func bubblesHideWhenThereIsNoRoom() {
         func capacity(_ left: CGFloat, _ right: CGFloat, bothSides: Bool = false) -> Int {
             MenuBarSpace.bubbleCapacity(.init(left: left, right: right), musicIsShown: true, gap: 11, diameter: 33, bothSides: bothSides)

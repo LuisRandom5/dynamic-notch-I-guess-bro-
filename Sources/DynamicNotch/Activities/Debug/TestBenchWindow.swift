@@ -476,7 +476,10 @@ private struct HomeBenchSection: View {
                             TVNotifier.shared.notify(TVNotifier.claudeNotice(project: "Dynamic Notch", duration: 12 * 60), isTest: true)
                         })
                         BenchTile(item: BenchItem(title: "Claude pide permiso", detail: tv.tvName ?? "Tele", icon: "tv", color: .purple) {
-                            TVNotifier.shared.notify(TVNotifier.claudeWaitingNotice(project: "Dynamic Notch", isQuestion: false), isTest: true)
+                            TVNotifier.shared.notify(TVNotifier.claudeWaitingNotice(project: "Dynamic Notch", needs: "permission"), isTest: true)
+                        })
+                        BenchTile(item: BenchItem(title: "Claude tuvo un problema", detail: tv.tvName ?? "Tele", icon: "tv", color: .red) {
+                            TVNotifier.shared.notify(TVNotifier.claudeWaitingNotice(project: "Dynamic Notch", needs: "error", reason: "usage"), isTest: true)
                         })
                         BenchTile(item: BenchItem(title: "Se acabó el tiempo", detail: tv.tvName ?? "Tele", icon: "tv", color: .orange) {
                             TVNotifier.shared.notify(TVNotifier.timerNotice(duration: 15 * 60), isTest: true)

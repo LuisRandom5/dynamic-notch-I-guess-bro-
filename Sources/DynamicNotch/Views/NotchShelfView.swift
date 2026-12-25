@@ -437,7 +437,7 @@ private struct ShelfItemCardView: View {
                 .buttonStyle(.plain)
                 .offset(x: 4, y: -4)
                 .opacity(isHovered ? 1.0 : 0.65)
-                .help("Mover a la Papelera")
+                .help(item.isCapture ? L("Quitar de la repisa (el archivo se queda)") : L("Mover a la Papelera"))
             }
             
             Text(item.name)
@@ -521,6 +521,14 @@ private struct ShelfItemCardView: View {
                 NSWorkspace.shared.activateFileViewerSelecting([item.url])
             }
             Divider()
+            if item.isImage {
+                Button("Copiar imagen") {
+                    guard let image = NSImage(contentsOf: item.url) else { return }
+                    let pb = NSPasteboard.general
+                    pb.clearContents()
+                    pb.writeObjects([image])
+                }
+            }
             Button("Copiar archivo") {
                 let pb = NSPasteboard.general
                 pb.clearContents()
@@ -541,6 +549,8 @@ private struct ShelfItemCardView: View {
             }
             Divider()
             Button("Mover a la Papelera", role: .destructive) {
+                // Una captura no está en la repisa sino en su carpeta: hay que tirar ése archivo
+                if item.isCapture { try? FileManager.default.trashItem(at: item.url, resultingItemURL: nil) }
                 onRemove()
             }
         }

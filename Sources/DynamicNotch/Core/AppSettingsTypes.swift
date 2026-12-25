@@ -18,6 +18,20 @@ public enum NotchAppearanceMode: String, CaseIterable, Identifiable {
     }
 }
 
+/// Cómo se acomoda la isla cerrada en una app
+public enum IslandAppStyle: String, CaseIterable, Identifiable {
+    case automatic, full, cover, hidden
+    public var id: String { rawValue }
+    public var title: String {
+        switch self {
+        case .automatic: return "Automático"
+        case .full: return "Siempre completa"
+        case .cover: return "Sólo la portada"
+        case .hidden: return "Guardada"
+        }
+    }
+}
+
 /// Línea fina que separa la isla negra de un fondo oscuro
 public enum KeylineStyle: String, CaseIterable, Identifiable {
     case subtle, colored, off

@@ -62,7 +62,7 @@ public struct ClaudeStatusView: View {
                     .lineLimit(1)
             }
             Spacer(minLength: 8)
-            phaseBadge(state.phase)
+            phaseBadge(state)
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 Text(elapsed(since: state.startedAt, now: context.date))
                     .font(.system(size: 11, weight: .medium, design: .rounded))
@@ -190,11 +190,11 @@ public struct ClaudeStatusView: View {
         }
     }
 
-    private func phaseBadge(_ phase: ClaudeSessionState.Phase) -> some View {
+    private func phaseBadge(_ state: ClaudeSessionState) -> some View {
         let (text, color): (String, Color) = {
-            switch phase {
+            switch state.phase {
             case .working: return ("Trabajando", ClaudeMarkView.orange)
-            case .waiting: return ("Te necesita", .yellow)
+            case .waiting: return state.needs == "error" ? ("Se detuvo", DesignTokens.red) : ("Te necesita", .yellow)
             case .done, .ended: return ("Listo", .white.opacity(0.7))
             }
         }()

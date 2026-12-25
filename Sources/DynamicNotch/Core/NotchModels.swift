@@ -76,6 +76,8 @@ public struct ShelfItem: Identifiable, Equatable {
     public var sizeString: String
     public var isStashed: Bool
     public var isReadOnlySource: Bool
+    /// Captura de pantalla (ScreenshotShelf): una referencia al archivo, que se queda en su lugar
+    public var isCapture = false
     
     public var isImage: Bool {
         let ext = url.pathExtension.lowercased()

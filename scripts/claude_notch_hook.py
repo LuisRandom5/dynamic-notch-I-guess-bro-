@@ -165,6 +165,7 @@ def summary(session, event, state, now):
         "event": event,
         "state": state.get("state", "working"),
         "needs": state.get("needs", "") if state.get("state") == "waiting" else "",
+        "reason": state.get("reason", "") if state.get("state") == "waiting" and state.get("needs") == "error" else "",
         "title": state.get("title", ""),
         "project": state.get("project", ""),
         "progress": state.get("progress", 0.0),
@@ -179,11 +180,29 @@ def summary(session, event, state, now):
 
 
 def wait_for_user(state, needs, message):
-    """needs: "permission" o "question"; la tele avisa según cuál sea"""
+    """needs: "permission", "question" o "error"; la tele avisa según cuál sea"""
     state["state"] = "waiting"
     state["needs"] = needs
     state["icon"] = "hand.raised"
     state["action"] = short(message)
+
+
+# Tipo de error de Claude Code (evento StopFailure) -> (motivo, qué decir)
+ERRORS = {
+    "rate_limit": ("usage", "Se acabó el uso por ahora"),
+    "billing_error": ("usage", "Se acabó el uso por ahora"),
+    "authentication_failed": ("login", "Hay que volver a iniciar sesión"),
+    "oauth_org_not_allowed": ("login", "Hay que volver a iniciar sesión"),
+    "account_on_hold": ("login", "Hay que revisar la cuenta"),
+    "server_error": ("server", "Claude no responde"),
+}
+
+
+def stopped_by_error(state, error):
+    reason, message = ERRORS.get(error, ("other", "Algo falló y se detuvo"))
+    wait_for_user(state, "error", message)
+    state["reason"] = reason
+    state["icon"] = "exclamationmark.triangle"
 
 
 def report_permission(data, waiting, message=""):
@@ -268,13 +287,28 @@ def main():
                     state["files"].append(f)
         elif event == "Notification":
             kind = data.get("notification_type", "")
-            if kind not in ("", "permission_prompt", "elicitation_dialog", "elicitation_url_dialog", "agent_needs_input"):
+            if kind == "quota_auto_resume_fired":
+                # Volvió a haber uso y siguió solo donde se quedó
+                state["state"] = "working"
+                state["icon"], state["action"] = "sparkle", "Continuando…"
+                event = "UsageIsBack"
+                kind = "resumed"
+            elif kind == "quota_auto_resume_disabled":
+                stopped_by_error(state, "rate_limit")
+                kind = "resumed"
+            elif kind == "quota_auto_resume_stale":
+                wait_for_user(state, "question", "Ya hay uso; espera a que le digas que siga")
+                kind = "resumed"
+            if kind not in ("", "resumed", "permission_prompt", "elicitation_dialog", "elicitation_url_dialog", "agent_needs_input"):
                 return  # "Sigues ahí" después de terminar (idle_prompt), inicio de sesión…: no está detenido
             message = data.get("message") or "Esperando tu respuesta"
             asks_permission = kind == "permission_prompt" or "permission" in message.lower()
             if not kind and not asks_permission:
                 return
-            wait_for_user(state, "permission" if asks_permission else "question", message)
+            if kind != "resumed":
+                wait_for_user(state, "permission" if asks_permission else "question", message)
+        elif event == "StopFailure":
+            stopped_by_error(state, data.get("error", ""))
         elif event == "Stop":
             state["state"] = "done"
             state["progress"] = 1.0

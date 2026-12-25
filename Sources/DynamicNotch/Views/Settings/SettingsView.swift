@@ -230,6 +230,10 @@ public struct SettingsView: View {
                           isOn: $appState.yieldsToMenus)
         }
 
+        SettingsGroup("Según la app") {
+            AppIslandSettings()
+        }
+
         SettingsGroup {
             SettingRow("Versión", nil) {
                 Text(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—")
@@ -691,6 +695,12 @@ public struct SettingsView: View {
             }
         }
 
+        SettingsGroup("Capturas de pantalla") {
+            SettingToggle("Ponerlas en la repisa",
+                          "Al tomar una captura aparece ahí 10 minutos, para arrastrarla, copiarla o tirarla. El archivo se queda donde siempre.",
+                          isOn: $appState.capturesGoToShelf)
+        }
+
         SettingsGroup("Al arrastrar") {
             SettingToggle("Abrirse al acercar un archivo",
                           "Cuando arrastras un archivo cerca del notch, la isla se abre para recibirlo.",
@@ -808,7 +818,7 @@ public struct SettingsView: View {
                           "Si una tarea de Claude Code tardó más de un minuto, la tele lo dice al terminar.",
                           isOn: $tvNotifier.announcesClaude)
             SettingToggle("Avisar cuando Claude te necesita",
-                          "Si Claude Code se detiene a pedirte permiso o a preguntarte algo y no estás frente a la Mac.",
+                          "Si Claude Code se detiene por un permiso, una pregunta o un error y no estás frente a la Mac.",
                           isOn: $tvNotifier.announcesClaudeWaiting)
             SettingToggle("Avisar cuando termina el temporizador",
                           "Para enterarte aunque estés jugando o viendo algo.",

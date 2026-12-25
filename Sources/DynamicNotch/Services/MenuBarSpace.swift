@@ -36,6 +36,8 @@ final class MenuBarSpace: ObservableObject {
     /// ventanas (medido con Safari y otro programa animando al lado): lo que se mueva ahí no se ve, sólo brinca al final.
     /// La isla se recoge, espera escondida en la cámara y sale cuando ya se puede ver.
     static let appSwitchTime: TimeInterval = 0.72
+    /// Lo que se asoma al cambiar de canción
+    static let peekTime: TimeInterval = 3
     /// Al estorbar se quita de inmediato; para volver espera a que te quedes en una app
     static let returnDelay: TimeInterval = 0.6
 
@@ -81,6 +83,14 @@ final class MenuBarSpace: ObservableObject {
         AppState.shared.$yieldsToMenus.removeDuplicates().dropFirst()
             .sink { [weak self] _ in DispatchQueue.main.async { self?.refresh() } }
             .store(in: &cancellables)
+        AppState.shared.$islandStyleByApp.removeDuplicates().dropFirst()
+            .sink { [weak self] _ in DispatchQueue.main.async { self?.refresh() } }
+            .store(in: &cancellables)
+        MusicService.shared.$currentTrack.map { SongIdentity($0) }.removeDuplicates().dropFirst()
+            // Que alcance a llegar su portada
+            .debounce(for: .seconds(0.9), scheduler: DispatchQueue.main)
+            .sink { [weak self] _ in self?.peek() }
+            .store(in: &cancellables)
         timer = PacedTimer(every: 8, saving: 30) { [weak self] in
             guard AppState.shared.mode != .idle || !ActivityCenter.shared.activeActivities.isEmpty else { return }
             self?.refresh()
@@ -89,7 +99,7 @@ final class MenuBarSpace: ObservableObject {
     }
 
     func refresh() {
-        guard AppState.shared.yieldsToMenus else { return receive(Free()) }
+        guard AppState.shared.yieldsToMenus else { return receive(Free(), for: NSWorkspace.shared.menuBarOwningApplication?.bundleIdentifier) }
         guard !SystemIdleState.isScreenUnavailable, let app = NSWorkspace.shared.menuBarOwningApplication else { return }
         let geometry = ScreenService.shared.currentGeometry
         let screens = NSScreen.screens.map(\.frame)
@@ -108,18 +118,27 @@ final class MenuBarSpace: ObservableObject {
                 guard let self else { return }
                 if let id { self.known[id] = free }
                 // Si mientras se medía cambiaste de app, esta medida ya no aplica
-                if NSWorkspace.shared.menuBarOwningApplication?.processIdentifier == pid { self.receive(free) }
+                if NSWorkspace.shared.menuBarOwningApplication?.processIdentifier == pid { self.receive(free, for: id) }
             }
         }
     }
 
     private func applyKnown() {
-        guard AppState.shared.yieldsToMenus, let id = NSWorkspace.shared.menuBarOwningApplication?.bundleIdentifier,
-              let value = known[id] else { return }
-        receive(value)
+        guard let id = NSWorkspace.shared.menuBarOwningApplication?.bundleIdentifier else { return }
+        // Con algo elegido para la app no hace falta esperar a medirla
+        if let value = AppState.shared.yieldsToMenus ? known[id] : Free() {
+            receive(value, for: id)
+        } else if style(for: id) != .automatic {
+            receive(Free(), for: id)
+        }
     }
 
-    private func receive(_ value: Free) {
+    private func style(for id: String?) -> IslandAppStyle {
+        id.flatMap { AppState.shared.islandStyleByApp[$0] } ?? .automatic
+    }
+
+    private func receive(_ measured: Free, for id: String?) {
+        let value = Self.adjusted(measured, to: style(for: id))
         if value == waiting?.value { return }
         waiting?.work.cancel()
         waiting = nil
@@ -176,6 +195,22 @@ final class MenuBarSpace: ObservableObject {
         }
     }
 
+    /// Guardada porque no cabe: al cambiar de canción se asoma un momento y se vuelve a guardar. No si tú elegiste
+    /// guardarla en esa app, ni con el cursor en la barra (irías a un menú).
+    private func peek() {
+        guard wings == .none, motion == .still, AppState.shared.mode == .compact, MusicService.shared.currentTrack.isPlaying,
+              ActivityCenter.shared.currentActivity == nil, ActivityCenter.shared.expandedActivity == nil,
+              style(for: NSWorkspace.shared.menuBarOwningApplication?.bundleIdentifier) != .hidden,
+              let top = NSScreen.screens.first(where: { $0.frame.contains(NSEvent.mouseLocation) })?.frame.maxY,
+              top - NSEvent.mouseLocation.y > 45 else { return }
+        move(to: .rightOnly)
+        let current = step
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.peekTime) { [weak self] in
+            guard let self, self.step == current else { return }
+            self.move(to: Self.wings(self.free, wingWidth: NotchTuning.compactWingWidth))
+        }
+    }
+
     private func settle(_ current: Int) {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { [weak self] in
             guard let self, self.step == current else { return }
@@ -216,6 +251,16 @@ final class MenuBarSpace: ObservableObject {
     /// Quitarse de un menú es urgente; volver a ocupar el lugar, no
     static func mustWait(from old: Free, to new: Free) -> Bool {
         new.left >= old.left && new.right >= old.right
+    }
+
+    /// Lo que elegiste para la app, dicho como lugar libre: así todo lo demás (alas, bolitas, clics) lo respeta igual
+    static func adjusted(_ free: Free, to style: IslandAppStyle) -> Free {
+        switch style {
+        case .automatic: return free
+        case .full: return Free()
+        case .cover: return Free(left: 0, right: free.right)
+        case .hidden: return Free(left: 0, right: 0)
+        }
     }
 
     static func wings(_ free: Free, wingWidth: CGFloat) -> Wings {

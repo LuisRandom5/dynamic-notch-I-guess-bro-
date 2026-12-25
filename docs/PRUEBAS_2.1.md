@@ -94,6 +94,9 @@ Conecta el ASUS. En **Isla Dinámica › Dónde se ve** elige su pantalla, y en 
 22x. **Claude en otro proyecto:** ábrelo en otra carpeta: sale su bolita y la tele avisa al terminar.
 22y. **Carátulas:** pon dos canciones distintas con el mismo nombre, una tras otra (p. ej. "Volver"): cada una con su portada.
 22z. **Menús:** con música, cambia entre Safari y otra app con pocos menús: en Safari la portada queda a la derecha de la cámara y "Ayuda" se ve y se puede abrir; en la otra vuelven las dos alas. Repite con una y dos bolitas. La isla se recoge en la cámara y sale del otro lado; al cambiar rápido de app no brinca.
+22aa. **Según la app:** en Ajustes › General agrega Safari como "Guardada": al pasar a Safari la isla se guarda; ponla en "Automático" y regresa.
+22ab. **Capturas:** toma una con ⌘⇧4: en unos segundos sale la bolita de la repisa; ábrela, arrástrala a un chat y cópiala con clic derecho. El archivo sigue en el escritorio.
+22ac. **Error de Claude:** banco de pruebas › Casa y tele › "Claude tuvo un problema".
 22f. **Teclas de brillo:** suben y bajan igual que antes, también después de que macOS cambie el brillo solo.
 
 ## C. Pendientes que dependen de ti

@@ -94,16 +94,35 @@ public final class TVNotifier: ObservableObject {
         didSet { UserDefaults.standard.set(announcesClaudeWaiting, forKey: "tvAnnouncesClaudeWaiting") }
     }
 
-    public func announceClaudeWaiting(project: String, isQuestion: Bool) {
+    public func announceClaudeWaiting(project: String, needs: String, reason: String) {
         guard announcesClaudeWaiting else { return }
-        notify(Self.claudeWaitingNotice(project: project, isQuestion: isQuestion), isTest: true)
+        notify(Self.claudeWaitingNotice(project: project, needs: needs, reason: reason), isTest: true)
+    }
+
+    /// Se había acabado el uso y ya siguió solo
+    public func announceClaudeResumed(project: String) {
+        guard announcesClaudeWaiting else { return }
+        notify(Notice(title: L("Ya hay uso: Claude siguió"), message: project, symbol: Self.claudeSymbol,
+                      tint: ClaudeMarkView.orange, duration: 12, key: "claude"), isTest: true)
     }
 
     /// Sin decir qué quiere hacer: puede traer rutas o comandos, y la tele la ven todos
-    nonisolated static func claudeWaitingNotice(project: String, isQuestion: Bool) -> Notice {
-        Notice(title: isQuestion ? L("Claude tiene una pregunta") : L("Claude necesita tu permiso"),
-               message: [project, L("Contéstale en la Mac")].filter { !$0.isEmpty }.joined(separator: " · "),
-               symbol: claudeSymbol, tint: ClaudeMarkView.orange, duration: 20, key: "claude")
+    nonisolated static func claudeWaitingNotice(project: String, needs: String, reason: String = "") -> Notice {
+        func message(_ text: String) -> String { [project, text].filter { !$0.isEmpty }.joined(separator: " · ") }
+        guard needs == "error" else {
+            return Notice(title: needs == "question" ? L("Claude tiene una pregunta") : L("Claude necesita tu permiso"),
+                          message: message(L("Contéstale en la Mac")), symbol: claudeSymbol, tint: ClaudeMarkView.orange,
+                          duration: 20, key: "claude")
+        }
+        let detail: String
+        switch reason {
+        case "usage": detail = L("Se acabó el uso por ahora")
+        case "login": detail = L("Hay que volver a iniciar sesión")
+        case "server": detail = L("Claude no responde")
+        default: detail = L("Revísalo en la Mac")
+        }
+        return Notice(title: L("Claude tuvo un problema"), message: message(detail), symbol: "exclamationmark.triangle.fill",
+                      tint: DesignTokens.red, duration: 20, key: "claude")
     }
 
     /// "Se acabó el tiempo" del temporizador

@@ -9,6 +9,12 @@ import Testing
         #expect(TVNotifier.claudeNotice(project: "x", duration: 3 * 3600 + 300).message == "x · 3 h 5 min")
     }
 
+    @Test func errorsSayWhy() {
+        let usage = TVNotifier.claudeWaitingNotice(project: "x", needs: "error", reason: "usage")
+        #expect(usage.title == "Claude tuvo un problema" && usage.message == "x · Se acabó el uso por ahora")
+        #expect(TVNotifier.claudeWaitingNotice(project: "", needs: "error").message == "Revísalo en la Mac")
+    }
+
     @MainActor @Test func casaTVDrawsItsOwnMark() throws {
         let data = try #require(TVNotifier.casaTVPayload(TVNotifier.claudeNotice(project: "x", duration: 60), corner: .topRight))
         let json = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
@@ -26,7 +32,7 @@ import Testing
 
     @MainActor @Test func everyMacNoticeHasIconAndKey() throws {
         let notices = [TVNotifier.timerNotice(duration: 60), TVNotifier.passwordNotice(),
-                       TVNotifier.claudeWaitingNotice(project: "x", isQuestion: true)]
+                       TVNotifier.claudeWaitingNotice(project: "x", needs: "question")]
         var keys: Set<String> = []
         for notice in notices {
             let data = try #require(TVNotifier.casaTVPayload(notice, corner: .topRight))
