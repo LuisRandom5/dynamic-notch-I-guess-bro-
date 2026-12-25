@@ -89,6 +89,21 @@ public final class TVNotifier: ObservableObject {
         return Notice(title: L("Claude terminó"), message: message, symbol: claudeSymbol, tint: ClaudeMarkView.orange, duration: 12)
     }
 
+    /// "Tu Mac pide tu contraseña" (ver PasswordPromptMonitor)
+    @Published public var announcesPasswordPrompts: Bool = UserDefaults.standard.object(forKey: "tvAnnouncesPasswordPrompts") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(announcesPasswordPrompts, forKey: "tvAnnouncesPasswordPrompts") }
+    }
+
+    public func announcePasswordPrompt() {
+        guard announcesPasswordPrompts else { return }
+        notify(Self.passwordNotice(), isTest: true)
+    }
+
+    nonisolated static func passwordNotice() -> Notice {
+        Notice(title: L("Tu Mac pide tu contraseña"), message: L("Te está esperando para continuar"),
+               symbol: "lock.fill", tint: DesignTokens.orange, duration: 20)
+    }
+
     /// Un aviso: se dibuja como la isla (SwiftUI) y viaja como PNG con transparencia
     public struct Notice {
         public var title: String
@@ -202,6 +217,7 @@ public final class TVNotifier: ObservableObject {
         case "thermometer.high": icon = "THERMOMETER"
         case "drop.fill": icon = "DROP"
         case claudeSymbol: icon = "CLAUDE"
+        case "lock.fill": icon = "LOCK"
         default: icon = "HOUSE"
         }
         let rgb = NSColor(notice.tint).usingColorSpace(.sRGB) ?? .systemBlue

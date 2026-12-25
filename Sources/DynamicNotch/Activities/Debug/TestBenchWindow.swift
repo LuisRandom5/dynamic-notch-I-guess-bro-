@@ -472,6 +472,9 @@ private struct HomeBenchSection: View {
                         BenchTile(item: BenchItem(title: "Claude terminó", detail: tv.tvName ?? "Tele", icon: "tv", color: .purple) {
                             TVNotifier.shared.notify(TVNotifier.claudeNotice(project: "Dynamic Notch", duration: 12 * 60), isTest: true)
                         })
+                        BenchTile(item: BenchItem(title: "Pide tu contraseña", detail: tv.tvName ?? "Tele", icon: "tv", color: .orange) {
+                            TVNotifier.shared.notify(TVNotifier.passwordNotice(), isTest: true)
+                        })
                     }
                     if let result = tv.lastResult {
                         Text(result)

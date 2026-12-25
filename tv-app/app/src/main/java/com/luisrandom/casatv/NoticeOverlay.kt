@@ -152,6 +152,7 @@ class NoticeOverlay(private val context: Context, private val corner: () -> Int)
                 NoticeIcon.DROP -> R.drawable.ic_drop
                 NoticeIcon.HOUSE -> R.drawable.ic_house
                 NoticeIcon.CLAUDE -> R.drawable.ic_claude
+                NoticeIcon.LOCK -> R.drawable.ic_lock
             })
             setColorFilter(notice.color, android.graphics.PorterDuff.Mode.MULTIPLY)
             setPadding(dp(11), dp(11), dp(11), dp(11))

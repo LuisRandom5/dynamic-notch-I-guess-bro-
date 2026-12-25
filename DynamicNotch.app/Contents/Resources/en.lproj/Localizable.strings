@@ -1032,3 +1032,7 @@
 "Claude terminó" = "Claude finished";
 "Avisar cuando Claude termina" = "Announce When Claude Finishes";
 "Si una tarea de Claude Code tardó más de un minuto, la tele lo dice al terminar." = "If a Claude Code task took longer than a minute, the TV says so when it's done.";
+"Tu Mac pide tu contraseña" = "Your Mac Needs Your Password";
+"Te está esperando para continuar" = "It's waiting for you to continue";
+"Avisar cuando la Mac pide tu contraseña" = "Announce When the Mac Asks for Your Password";
+"Si aparece la ventana del Llavero o de administrador y no estás frente a la Mac. Sólo ve que la ventana está ahí, nunca lo que escribes." = "When the Keychain or administrator window appears and you're away from the Mac. It only sees that the window is there, never what you type.";

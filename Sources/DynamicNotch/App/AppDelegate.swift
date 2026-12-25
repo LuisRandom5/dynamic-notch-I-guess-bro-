@@ -483,6 +483,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         SystemStatusActivityProvider.shared.start()
         DownloadsActivityProvider.shared.start()
         CalendarActivityProvider.shared.start()
+        // Antes que Casa: al leer su contraseña es cuando macOS suele preguntar
+        PasswordPromptMonitor.shared.start()
         // Casa: la lavadora y el refri de ConnectLife (sólo si hay una cuenta conectada)
         HomeStore.shared.start()
         
