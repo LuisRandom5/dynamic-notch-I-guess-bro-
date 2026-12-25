@@ -8,7 +8,7 @@ extension NotchContainerView {
     }
     
     var baseRestingWidth: CGFloat {
-        if appState.isHoldingBareNotch || appState.isCompactMinimized {
+        if isBareCompact {
             return geometry.width
         }
         switch appState.mode {
@@ -73,10 +73,10 @@ extension NotchContainerView {
             case .compact:
                 // Pausa tras el HUD de volumen/brillo: el notch se recoge por completo (sin alas negras vacías)
                 // y al terminar vuelve a abrirse hacia los lados con la carátula y las barras
-                if appState.isHoldingBareNotch || appState.isCompactMinimized {
+                if isBareCompact {
                     return geometry.width
                 }
-                if isMinimalAttached {
+                if attachedSide != nil {
                     return geometry.width + minimalWingWidth
                 }
                 return geometry.width + NotchTuning.compactWingsExtraWidth
@@ -89,11 +89,35 @@ extension NotchContainerView {
     /// Mínima pegada, como la Isla Dinámica con varias actividades: la música queda sólo con su carátula a la
     /// izquierda de la cámara y la isla se angosta; las demás actividades son bolitas separadas
     var isMinimalAttached: Bool {
-        appState.minimalAttachedEnabled
-            && appState.mode == .compact && !appState.isHoldingBareNotch && !appState.isCompactMinimized
+        appState.minimalAttachedEnabled && showsCompactMusic && !activityCenter.secondaryActivities.isEmpty
+    }
+    
+    private var showsCompactMusic: Bool {
+        appState.mode == .compact && !isBareCompact
             && activityCenter.currentActivity == nil && activityCenter.expandedActivity == nil
-            && !activityCenter.secondaryActivities.isEmpty
             && !appState.isDropInvitationActive && !agentProvider.isProgressHUDExpanded
+    }
+    
+    private var musicWings: MenuBarSpace.Wings {
+        MenuBarSpace.wings(menuBarSpace.free, wingWidth: NotchTuning.compactWingWidth)
+    }
+    
+    /// Sin alas: por una pausa, porque se escondió la música o porque los menús de la app activa no dejan lugar
+    var isBareCompact: Bool {
+        appState.isHoldingBareNotch || appState.isCompactMinimized || musicWings == .none
+    }
+    
+    enum AttachedSide { case left, right }
+    
+    /// Con una sola ala (la portada): de qué lado de la cámara. nil = las dos, o ninguna
+    var attachedSide: AttachedSide? {
+        guard showsCompactMusic else { return nil }
+        switch musicWings {
+        case .rightOnly: return .right
+        case .leftOnly: return .left
+        case .both: return isMinimalAttached ? .left : nil
+        case .none: return nil
+        }
     }
     
     var minimalWingWidth: CGFloat {
@@ -119,9 +143,13 @@ extension NotchContainerView {
         }
     }
     
-    /// La mínima pegada sólo crece hacia la izquierda: la forma se corre para que la cámara quede en su lugar
+    /// Con una sola ala la forma se corre para que la cámara quede en su lugar
     var attachedOffsetX: CGFloat {
-        isMinimalAttached ? -minimalWingWidth / 2 : 0
+        switch attachedSide {
+        case .left: return -minimalWingWidth / 2
+        case .right: return minimalWingWidth / 2
+        case nil: return 0
+        }
     }
     
     // Alto: altura del notch en reposo, 36pt en SliderPill, altura del notch en alas de AirPods, 144pt en Drop Invitation, 204pt en repisa, 196pt en reproductor
@@ -378,14 +406,18 @@ extension NotchContainerView {
     }
     
     
+    /// Se dibuja al 42 %: queda como un filo gris que apenas separa el negro del fondo
+    static let subtleKeyline = Color.white.opacity(0.34)
+    
     /// Color de la keyline (nil = sin keyline): actividad principal, tarjeta abierta o la carátula de la música
     var keylineColor: Color? {
-        guard appState.keylineEnabled, backdropMonitor.isSystemDarkMode, appState.effectiveAppearanceMode == .pureOLED else { return nil }
+        guard appState.keylineStyle != .off, backdropMonitor.isSystemDarkMode, appState.effectiveAppearanceMode == .pureOLED else { return nil }
         if let activity = activityCenter.expandedActivity ?? activityCenter.currentActivity {
-            return activity.tint
+            return appState.keylineStyle == .colored ? activity.tint : Self.subtleKeyline
         }
-        let showsMusic = (appState.mode == .compact && !appState.isHoldingBareNotch && !appState.isCompactMinimized)
+        let showsMusic = (appState.mode == .compact && !isBareCompact)
             || appState.mode == .expanded
+        if showsMusic, appState.keylineStyle == .subtle { return Self.subtleKeyline }
         if showsMusic, let artwork = musicService.currentTrack.artwork {
             return ArtworkGradientCache.colors(for: artwork).top
         }
@@ -445,6 +477,13 @@ extension NotchContainerView {
         )
         // El tamaño viaja en la forma (animable): fondo, borde y recorte del contenido siguen la misma curva
         shape.surfaceSize = CGSize(width: cardExpandedWidth, height: cardExpandedHeight)
+        return shape
+    }
+    
+    /// El borde: igual que el fondo, también cuando se ensancha al soltar o recibir una bolita
+    var keylineShape: ElasticPillShape {
+        var shape = containerPillShape
+        shape.trailingImpulse = activityCenter.pillImpulse
         return shape
     }
     

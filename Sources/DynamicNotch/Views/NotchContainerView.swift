@@ -8,6 +8,7 @@ public struct NotchContainerView: View {
     @EnvironmentObject var batteryService: BatteryService
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     @ObservedObject var activityCenter = ActivityCenter.shared
+    @ObservedObject var menuBarSpace = MenuBarSpace.shared
     @ObservedObject var notificationProvider = NotificationActivityProvider.shared
     @ObservedObject var agentProvider = AgentActivityProvider.shared
     @ObservedObject var speedManager = AnimationSpeedManager.shared
@@ -216,11 +217,12 @@ public struct NotchContainerView: View {
             case .idle:
                 idleContentView
             case .compact:
-                if appState.isHoldingBareNotch || appState.isCompactMinimized {
+                if isBareCompact {
                     Color.clear
                         .frame(width: currentWidth, height: currentHeight)
                 } else {
-                    NotchCompactView(namespace: notchNamespace, minimalWingWidth: isMinimalAttached ? minimalWingWidth : nil)
+                    NotchCompactView(namespace: notchNamespace, minimalWingWidth: attachedSide != nil ? minimalWingWidth : nil,
+                                     coverOnRight: attachedSide == .right)
                         .frame(width: currentWidth, height: currentHeight)
                         .blur(radius: dragBlur)
                         .opacity(isTransitioningFromActivity ? 0.0 : 1.0)
@@ -241,7 +243,7 @@ public struct NotchContainerView: View {
             let gap = appState.bolitaGap
             // Lugares fijos, como la Isla Dinámica: [0] a la derecha, [1] a la izquierda (o segunda a la derecha si
             // el usuario las quiere de un solo lado). El orden lo mantiene estable PresentationEngine.
-            let bothSides = appState.bubblesOnBothSides
+            let bothSides = appState.placesBubblesOnBothSides
         
             // Cada bolita se une al notch con un cuello líquido (LiquidSatelliteModifier): brota de él al
             // aparecer, se funde al tocarla (fusionProgress) y se reabsorbe al desaparecer.
@@ -386,7 +388,7 @@ public struct NotchContainerView: View {
                     // y se veía una píldora fantasma más grande mientras la forma negra todavía crecía. Así sigue la
                     // forma cuadro a cuadro y sólo su opacidad se anima: entra cuando la forma ya casi llegó.
                     .overlay(alignment: .top) {
-                        containerPillShape
+                        keylineShape
                             .stroke(keylineColor ?? .clear, lineWidth: 1)
                             .animation(keylineColor == nil ? .easeOut(duration: 0.12) : .easeInOut(duration: 0.3).delay(0.28)) {
                                 $0.opacity(keylineColor == nil ? 0 : 0.42)

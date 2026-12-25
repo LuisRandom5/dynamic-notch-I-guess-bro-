@@ -225,6 +225,9 @@ public struct SettingsView: View {
             SettingToggle("Ocultar en pantalla completa",
                           "Mientras ves un video o algo a pantalla completa, la isla desaparece.",
                           isOn: $appState.hideNotchInFullScreen)
+            SettingToggle("Dar paso a los menús",
+                          "Si los menús de la app que usas llegan hasta la isla, ésta se acomoda del otro lado para no taparlos.",
+                          isOn: $appState.yieldsToMenus)
         }
 
         SettingsGroup {
@@ -295,9 +298,8 @@ public struct SettingsView: View {
                               "Con el notch cerrado, los lados que muestran la música también son de cristal.",
                               isOn: $appState.glassWingsEnabled)
             }
-            SettingToggle("Borde de color en modo oscuro",
-                          "Una línea fina del color de lo que se muestra, para separar la isla del fondo oscuro.",
-                          isOn: $appState.keylineEnabled)
+            SettingPicker("Borde en modo oscuro", "Una línea fina que separa la isla de un fondo oscuro.",
+                          selection: $appState.keylineStyle) { $0.title }
         }
 
         SettingsGroup("Al pasar el puntero") {

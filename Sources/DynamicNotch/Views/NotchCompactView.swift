@@ -8,13 +8,16 @@ public struct NotchCompactView: View {
     public var namespace: Namespace.ID?
     /// Mínima pegada: sólo el ala izquierda (carátula) con este ancho; nil = compacta con sus dos alas
     public var minimalWingWidth: CGFloat?
+    /// Con una sola ala: del lado derecho (los menús de la app llegan hasta el izquierdo)
+    public var coverOnRight: Bool
     private var wingWidth: CGFloat { minimalWingWidth ?? NotchTuning.compactWingWidth }
     /// La repisa ya no ocupa espacio en las alas (es una bolita)
     private let wingExtra: CGFloat = 0
     
-    public init(namespace: Namespace.ID? = nil, minimalWingWidth: CGFloat? = nil) {
+    public init(namespace: Namespace.ID? = nil, minimalWingWidth: CGFloat? = nil, coverOnRight: Bool = false) {
         self.namespace = namespace
         self.minimalWingWidth = minimalWingWidth
+        self.coverOnRight = coverOnRight
     }
     
     private var trackColor: Color {
@@ -32,65 +35,69 @@ public struct NotchCompactView: View {
         }
     }
     
+    private var coverWing: some View {
+        // Ala izquierda compacta (Leading): Carátula con 3D Flip estilo Apple Music
+        ZStack {
+            if !musicService.hasActiveMusic && !appState.shelfItems.isEmpty {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 5, style: .continuous)
+                        .fill(DesignTokens.blue.opacity(0.22))
+                        .frame(width: 19, height: 19)
+                    Image(systemName: "tray.fill")
+                        .font(.system(size: 9.5, weight: .bold))
+                        .foregroundColor(DesignTokens.blue)
+                }
+            } else if let art = musicService.currentTrack.artwork {
+                Image(nsImage: art)
+                    .resizable()
+                    .aspectRatio(contentMode: .fill)
+                    .frame(width: 19, height: 19)
+                    .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 5, style: .continuous)
+                            .stroke(Color.white.opacity(0.18), lineWidth: 0.5)
+                    )
+                    .id(musicService.currentTrack.title + musicService.currentTrack.artist)
+                    .transition(.artworkSwap())
+            } else {
+                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                    .fill(
+                        LinearGradient(
+                            colors: [
+                                trackColor.opacity(0.9),
+                                trackColor.opacity(0.5)
+                            ],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+                    .frame(width: 19, height: 19)
+                    .overlay(
+                        Image(systemName: musicService.currentTrack.appSource.lowercased().contains("youtube") ? "play.rectangle.fill" : "music.note")
+                            .font(.system(size: 9.5, weight: .bold))
+                            .foregroundColor(.white)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 5, style: .continuous)
+                            .stroke(Color.white.opacity(0.18), lineWidth: 0.5)
+                    )
+                    .id(musicService.currentTrack.title + musicService.currentTrack.artist)
+                    .transition(.artworkSwap())
+            }
+        }
+        .frame(width: 19, height: 19)
+        // Cambio de canción como Apple Music: la carátula nueva crece con un rebote leve mientras la vieja
+        // se encoge y se desvanece (antes daba una vuelta 3D completa)
+        .animation(.artworkSwap, value: musicService.currentTrack.title + musicService.currentTrack.artist)
+        .modifier(OptionalMatchedGeometry(id: "albumArtwork", namespace: namespace))
+        .frame(width: wingWidth + wingExtra, height: screenService.currentGeometry.height)
+        .contentShape(Rectangle())
+    }
+    
     public var body: some View {
         HStack(spacing: 0) {
             
-            // Ala izquierda compacta (Leading): Carátula con 3D Flip estilo Apple Music
-            ZStack {
-                if !musicService.hasActiveMusic && !appState.shelfItems.isEmpty {
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 5, style: .continuous)
-                            .fill(DesignTokens.blue.opacity(0.22))
-                            .frame(width: 19, height: 19)
-                        Image(systemName: "tray.fill")
-                            .font(.system(size: 9.5, weight: .bold))
-                            .foregroundColor(DesignTokens.blue)
-                    }
-                } else if let art = musicService.currentTrack.artwork {
-                    Image(nsImage: art)
-                        .resizable()
-                        .aspectRatio(contentMode: .fill)
-                        .frame(width: 19, height: 19)
-                        .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 5, style: .continuous)
-                                .stroke(Color.white.opacity(0.18), lineWidth: 0.5)
-                        )
-                        .id(musicService.currentTrack.title + musicService.currentTrack.artist)
-                        .transition(.artworkSwap())
-                } else {
-                    RoundedRectangle(cornerRadius: 5, style: .continuous)
-                        .fill(
-                            LinearGradient(
-                                colors: [
-                                    trackColor.opacity(0.9),
-                                    trackColor.opacity(0.5)
-                                ],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
-                        .frame(width: 19, height: 19)
-                        .overlay(
-                            Image(systemName: musicService.currentTrack.appSource.lowercased().contains("youtube") ? "play.rectangle.fill" : "music.note")
-                                .font(.system(size: 9.5, weight: .bold))
-                                .foregroundColor(.white)
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 5, style: .continuous)
-                                .stroke(Color.white.opacity(0.18), lineWidth: 0.5)
-                        )
-                        .id(musicService.currentTrack.title + musicService.currentTrack.artist)
-                        .transition(.artworkSwap())
-                }
-            }
-            .frame(width: 19, height: 19)
-            // Cambio de canción como Apple Music: la carátula nueva crece con un rebote leve mientras la vieja
-            // se encoge y se desvanece (antes daba una vuelta 3D completa)
-            .animation(.artworkSwap, value: musicService.currentTrack.title + musicService.currentTrack.artist)
-            .modifier(OptionalMatchedGeometry(id: "albumArtwork", namespace: namespace))
-            .frame(width: wingWidth + wingExtra, height: screenService.currentGeometry.height)
-            .contentShape(Rectangle())
+            if !coverOnRight { coverWing }
             
             // Área central que coincide con el sensor de la cámara
             Color.clear
@@ -98,6 +105,8 @@ public struct NotchCompactView: View {
                     width: screenService.currentGeometry.width,
                     height: screenService.currentGeometry.height
                 )
+            
+            if coverOnRight { coverWing }
             
             // Ala derecha compacta (Trailing): Visualizador + Badge activo con pulso de radar si hay archivos.
             // En la mínima pegada no existe (como el iPhone: el lado derecho se oculta)

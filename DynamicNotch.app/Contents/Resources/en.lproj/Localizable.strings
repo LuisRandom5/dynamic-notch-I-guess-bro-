@@ -1047,3 +1047,10 @@
 "Temporizador de %@" = "%@ timer";
 "Avisar cuando termina el temporizador" = "Announce When the Timer Ends";
 "Para enterarte aunque estés jugando o viendo algo." = "So you find out even while playing or watching something.";
+"Borde en modo oscuro" = "Edge in Dark Mode";
+"Una línea fina que separa la isla de un fondo oscuro." = "A thin line that sets the island apart from a dark background.";
+"Gris tenue" = "Subtle Gray";
+"Del color de lo que se muestra" = "Color of What's Showing";
+"Ninguno" = "None";
+"Dar paso a los menús" = "Make Room for Menus";
+"Si los menús de la app que usas llegan hasta la isla, ésta se acomoda del otro lado para no taparlos." = "If the menus of the app you're using reach the island, it moves to the other side so it doesn't cover them.";

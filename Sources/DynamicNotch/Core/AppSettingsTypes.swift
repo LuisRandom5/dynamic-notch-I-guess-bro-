@@ -18,6 +18,19 @@ public enum NotchAppearanceMode: String, CaseIterable, Identifiable {
     }
 }
 
+/// Línea fina que separa la isla negra de un fondo oscuro
+public enum KeylineStyle: String, CaseIterable, Identifiable {
+    case subtle, colored, off
+    public var id: String { rawValue }
+    public var title: String {
+        switch self {
+        case .subtle: return "Gris tenue"
+        case .colored: return "Del color de lo que se muestra"
+        case .off: return "Ninguno"
+        }
+    }
+}
+
 public enum VisualizerColorStyle: String, CaseIterable, Identifiable {
     case adaptive = "adaptive"
     case vibrant = "vibrant"

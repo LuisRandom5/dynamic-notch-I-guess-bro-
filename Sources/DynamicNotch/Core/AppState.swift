@@ -71,6 +71,12 @@ public final class AppState: ObservableObject {
         get { satelliteLocation != .rightOnly }
         set { satelliteLocation = newValue ? .automatic : .rightOnly }
     }
+    /// Lo mismo, si además cabe: con los menús de la app activa pegados a la isla, las dos van a la derecha
+    var placesBubblesOnBothSides: Bool {
+        guard bubblesOnBothSides else { return false }
+        let wing = mode == .compact ? NotchTuning.compactWingWidth : 0
+        return MenuBarSpace.shared.free.left >= wing + bolitaGap + effectiveBolitaDiameter + MenuBarSpace.margin
+    }
     /// Qué hace un clic en una bolita (mantener presionado siempre la expande)
     @Published public var bubbleTapAction: BubbleTapAction = {
         if let raw = UserDefaults.standard.string(forKey: "bubbleTapAction"), let action = BubbleTapAction(rawValue: raw) {
@@ -244,10 +250,14 @@ public final class AppState: ObservableObject {
         ? UserDefaults.standard.bool(forKey: "morphBlurEnabled") : true {
         didSet { UserDefaults.standard.set(morphBlurEnabled, forKey: "morphBlurEnabled") }
     }
-    /// Borde fino de color en modo oscuro (keyline)
-    @Published public var keylineEnabled: Bool = UserDefaults.standard.object(forKey: "keylineEnabled") != nil
-        ? UserDefaults.standard.bool(forKey: "keylineEnabled") : true {
-        didSet { UserDefaults.standard.set(keylineEnabled, forKey: "keylineEnabled") }
+    /// Borde fino en modo oscuro (keyline). Quien lo había apagado sigue sin él
+    @Published public var keylineStyle: KeylineStyle = UserDefaults.standard.string(forKey: "keylineStyle").flatMap(KeylineStyle.init(rawValue:))
+        ?? (UserDefaults.standard.object(forKey: "keylineEnabled") as? Bool == false ? .off : .subtle) {
+        didSet { UserDefaults.standard.set(keylineStyle.rawValue, forKey: "keylineStyle") }
+    }
+    /// La isla se acomoda para no tapar los menús de la app activa (MenuBarSpace)
+    @Published public var yieldsToMenus: Bool = UserDefaults.standard.object(forKey: "yieldsToMenus") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(yieldsToMenus, forKey: "yieldsToMenus") }
     }
     /// Alas de cristal en el notch cerrado con actividad
     @Published public var glassWingsEnabled: Bool = UserDefaults.standard.object(forKey: "glassWingsEnabled") != nil

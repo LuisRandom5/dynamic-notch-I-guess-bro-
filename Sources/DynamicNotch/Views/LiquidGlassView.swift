@@ -292,7 +292,9 @@ public struct DynamicNotchBackgroundView: View {
                         }
                 }
             }
-            .animation(.easeInOut(duration: 0.35), value: backdrop.isBackdropBright)
+            // Sólo para el vidrio: en negro no cambia nada con el brillo del fondo, y como suele cambiar al pasar de una
+            // app a otra, le ponía esta curva al tamaño de la forma y el borde y el contenido se quedaban atrás
+            .animation(.easeInOut(duration: 0.35), value: mode != .pureOLED && backdrop.isBackdropBright)
         }
         // Las animaciones propias (fundidos del vidrio y del negro) van SÓLO en la opacidad: un
         // `.animation(value: isExpanded)` aquí cambiaba también la curva del TAMAÑO de la forma, que se encogía

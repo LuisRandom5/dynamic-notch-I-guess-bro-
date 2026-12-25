@@ -285,7 +285,7 @@ public struct NotchBolitaView: View {
             .overlay {
                 if showsKeyline {
                     Circle()
-                        .strokeBorder(iconColor.opacity(0.42), lineWidth: 1)
+                        .strokeBorder((appState.keylineStyle == .colored ? iconColor : NotchContainerView.subtleKeyline).opacity(0.42), lineWidth: 1)
                         .allowsHitTesting(false)
                 }
             }
@@ -323,7 +323,7 @@ public struct NotchBolitaView: View {
     
     /// Igual que la keyline de la isla: modo oscuro, negro OLED y el ajuste encendido
     private var showsKeyline: Bool {
-        appState.keylineEnabled && appState.effectiveAppearanceMode == .pureOLED
+        appState.keylineStyle != .off && appState.effectiveAppearanceMode == .pureOLED
             && BackdropBrightnessMonitor.shared.isSystemDarkMode
     }
 

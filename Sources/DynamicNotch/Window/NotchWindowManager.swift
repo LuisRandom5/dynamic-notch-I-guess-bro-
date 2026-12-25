@@ -157,7 +157,16 @@ public final class NotchWindowManager: ObservableObject {
         // In macOS coordinates, (0,0) is bottom-left
         let originX = (hitView.bounds.width - width) / 2
         let originY = hitView.bounds.height - height
-        hitView.updateHitArea(CGRect(x: originX, y: originY, width: width, height: height))
+        var area = CGRect(x: originX, y: originY, width: width, height: height)
+        // Cerrada, la isla no se queda con los clics de los menús de la app activa
+        let free = MenuBarSpace.shared.free
+        if AppState.shared.mode == .compact || AppState.shared.mode == .idle, ActivityCenter.shared.currentActivity == nil,
+           ActivityCenter.shared.expandedActivity == nil {
+            let rest = ScreenService.shared.currentGeometry.width / 2, center = hitView.bounds.midX
+            let left = max(area.minX, center - rest - free.left), right = min(area.maxX, center + rest + free.right)
+            area = CGRect(x: left, y: originY, width: right - left, height: height)
+        }
+        hitView.updateHitArea(area)
     }
     
     public func hitTestDebugInfo() -> [String: Any] {

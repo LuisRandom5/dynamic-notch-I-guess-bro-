@@ -210,6 +210,12 @@ public final class ActivityCenter: ObservableObject {
         AppState.shared.timerYieldsToMusic && activity.kind == .timer && !activity.isUrgent && MusicService.shared.currentTrack.isPlaying
     }
     
+    /// El temporizador ocupa 85 pt a cada lado de la cámara: si taparía los menús de la app activa, va como bolita
+    func yieldsToMenus(_ activity: LiveActivity) -> Bool {
+        let free = MenuBarSpace.shared.free
+        return activity.kind == .timer && !activity.isUrgent && min(free.left, free.right) < 85 + MenuBarSpace.margin
+    }
+    
     // MARK: - Publicación y Actualización
     
     /// Publica o actualiza una actividad según las reglas de prioridad y actualización en sitio
@@ -519,7 +525,7 @@ public final class ActivityCenter: ObservableObject {
         // (la cápsula se abulta al recibirla). Sólo con el notch cerrado y sin la bolita que se está fundiendo.
         // El extremo derecho reacciona a la bolita pegada a la derecha
         let newRightLayout = PresentationEngine.assignSides(ids: newSecondaries.map(\.id), previous: sidesFollowOrderOnce ? [:] : satelliteLayout,
-                                                            bothSides: AppState.shared.bubblesOnBothSides)
+                                                            bothSides: AppState.shared.placesBubblesOnBothSides)
         let oldRightId = satelliteLayout.first { $0.value == SatellitePlacement(isLeft: false, slotIndex: 0) }?.key
         let newRightId = newRightLayout.first { $0.value == SatellitePlacement(isLeft: false, slotIndex: 0) }?.key
         if oldRightId != newRightId {
@@ -531,7 +537,7 @@ public final class ActivityCenter: ObservableObject {
         }
         
         let newLayout = PresentationEngine.assignSides(ids: newSecondaries.map(\.id), previous: sidesFollowOrderOnce ? [:] : satelliteLayout,
-                                                       bothSides: AppState.shared.bubblesOnBothSides)
+                                                       bothSides: AppState.shared.placesBubblesOnBothSides)
         registerDepartures(from: satelliteLayout, old: secondaryActivities, to: newLayout)
         if newLayout != satelliteLayout { satelliteLayout = newLayout }
         sidesFollowOrderOnce = false
@@ -601,6 +607,8 @@ public final class ActivityCenter: ObservableObject {
             canBePrimary = true
         } else if activity.prefersBubble || activity.kind == .claude || activity.id == ShelfActivityProvider.activityId {
             // Claude y la repisa viven siempre como bolita satélite
+            canBePrimary = false
+        } else if yieldsToMenus(activity) {
             canBePrimary = false
         } else if yieldsToPlayback(activity) {
             // La música o el video toman el notch; el temporizador sigue visible como bolita en vivo
