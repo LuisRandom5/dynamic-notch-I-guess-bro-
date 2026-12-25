@@ -24,6 +24,26 @@ import Testing
         #expect(MenuBarSpace.wings(free, wingWidth: 42) == .none)
     }
 
+    @Test func bubblesHideWhenThereIsNoRoom() {
+        func capacity(_ left: CGFloat, _ right: CGFloat, bothSides: Bool = false) -> Int {
+            MenuBarSpace.bubbleCapacity(.init(left: left, right: right), musicIsShown: true, gap: 11, diameter: 33, bothSides: bothSides)
+        }
+        #expect(capacity(210, .infinity, bothSides: true) == 2)
+        #expect(capacity(25, .infinity) == 2) // Safari: las dos a la derecha
+        #expect(capacity(9, 8) == 0) // Xcode: los menús siguen del otro lado de la cámara
+        #expect(capacity(9, 100) == 1)
+    }
+
+    /// Se quita de inmediato, pero espera antes de volver
+    @Test func givesWayAtOnceAndReturnsLater() {
+        let claude = MenuBarSpace.Free(left: 210), safari = MenuBarSpace.Free(left: 25)
+        let xcode = MenuBarSpace.Free(left: 1, right: 3)
+        #expect(!MenuBarSpace.mustWait(from: claude, to: safari))
+        #expect(!MenuBarSpace.mustWait(from: safari, to: xcode))
+        #expect(MenuBarSpace.mustWait(from: safari, to: claude))
+        #expect(MenuBarSpace.mustWait(from: xcode, to: claude))
+    }
+
     @Test func withoutDataNothingChanges() {
         #expect(MenuBarSpace.wings(MenuBarSpace.free(menus: [], island: island), wingWidth: 42) == .both)
     }

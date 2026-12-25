@@ -93,7 +93,7 @@ Conecta el ASUS. En **Isla Dinámica › Dónde se ve** elige su pantalla, y en 
 22w. **Dos avisos juntos:** en el banco pica "Pide tu contraseña" y luego "Se acabó el tiempo": sale uno y después el otro.
 22x. **Claude en otro proyecto:** ábrelo en otra carpeta: sale su bolita y la tele avisa al terminar.
 22y. **Carátulas:** pon dos canciones distintas con el mismo nombre, una tras otra (p. ej. "Volver"): cada una con su portada.
-22z. **Menús:** con música, cambia entre Safari y otra app con pocos menús: en Safari la portada queda a la derecha de la cámara y "Ayuda" se ve y se puede abrir; en la otra vuelven las dos alas. Repite con una y dos bolitas.
+22z. **Menús:** con música, cambia entre Safari y otra app con pocos menús: en Safari la portada queda a la derecha de la cámara y "Ayuda" se ve y se puede abrir; en la otra vuelven las dos alas. Repite con una y dos bolitas. La isla se recoge en la cámara y sale del otro lado; al cambiar rápido de app no brinca.
 22f. **Teclas de brillo:** suben y bajan igual que antes, también después de que macOS cambie el brillo solo.
 
 ## C. Pendientes que dependen de ti

@@ -586,8 +586,17 @@ public final class AudioSpectrumEngine: ObservableObject {
         os_unfair_lock_lock(&lock)
         let lastNonZero = lastNonZeroSampleTime
         os_unfair_lock_unlock(&lock)
-        let snapshot = LocalAudioOutput.snapshot(playerBundleId: LocalAudioOutput.bundleId(forSource: track.appSource))
-        let elsewhere = LocalAudioOutput.isPlayingElsewhere(snapshot, silentFor: CFAbsoluteTimeGetCurrent() - lastNonZero)
+        let bundleId = LocalAudioOutput.bundleId(forSource: track.appSource)
+        // Preguntarle a Core Audio por cada programa tarda ~12 ms: en el hilo principal tiraba un cuadro cada vez
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            let snapshot = LocalAudioOutput.snapshot(playerBundleId: bundleId)
+            let elsewhere = LocalAudioOutput.isPlayingElsewhere(snapshot, silentFor: CFAbsoluteTimeGetCurrent() - lastNonZero)
+            DispatchQueue.main.async { self?.applyPlaybackLocation(elsewhere) }
+        }
+    }
+
+    private func applyPlaybackLocation(_ elsewhere: Bool) {
+        guard MusicService.shared.currentTrack.isPlaying else { return }
         elsewhereStreak = elsewhere ? elsewhereStreak + 1 : 0
         if elsewhere, !isPlayingElsewhere, elsewhereStreak >= 2 {
             DNDLogger.log("AudioSpectrumEngine: la música suena en otro aparato → captura de audio apagada")

@@ -19,7 +19,37 @@ final class MenuBarSpace: ObservableObject {
     /// Qué lados puede usar la música
     enum Wings { case both, leftOnly, rightOnly, none }
 
+    /// Lugar libre ya aplicado (ver `receive`)
     @Published private(set) var free = Free()
+    /// Lados que la isla tiene abiertos AHORA. Para cambiar de lado pasa por `.none`: se recoge en la cámara y sale por
+    /// el otro. Cruzar de un lado al otro no se ve (queda detrás de la cámara) y parecía un brinco.
+    @Published private(set) var wings: Wings = .both
+    /// Cómo está acomodado lo de adentro: sólo cambia con la isla recogida, cuando no se ve
+    @Published private(set) var content: Wings = .both
+    /// Qué movimiento va en curso, para darle su resorte
+    private(set) var motion: Motion = .still
+    enum Motion { case still, gathering, emerging }
+
+    /// Lo que tarda en recogerse antes de salir por el otro lado
+    static let gatherTime: TimeInterval = 0.2
+    /// Lo que tarda una app en pasar al frente. macOS deja de refrescar la pantalla hasta ~0.65 s mientras aparecen sus
+    /// ventanas (medido con Safari y otro programa animando al lado): lo que se mueva ahí no se ve, sólo brinca al final.
+    /// La isla se recoge, espera escondida en la cámara y sale cuando ya se puede ver.
+    static let appSwitchTime: TimeInterval = 0.72
+    /// Al estorbar se quita de inmediato; para volver espera a que te quedes en una app
+    static let returnDelay: TimeInterval = 0.6
+
+    /// Última medida de cada app: al volver a ella la isla se acomoda junto con el cambio, no después de medir
+    private var known: [String: Free] = [:]
+    private var waiting: (value: Free, work: DispatchWorkItem)?
+    private var gatheredAt = Date.distantPast
+    private var activatedAt = Date.distantPast
+
+    /// Cuánto falta para que salga por el otro lado (las bolitas la esperan)
+    var timeToEmerge: TimeInterval {
+        max(0, Self.gatherTime - Date().timeIntervalSince(gatheredAt), Self.appSwitchTime - Date().timeIntervalSince(activatedAt))
+    }
+    private var step = 0
 
     /// Aire entre el último menú y la isla
     static let margin: CGFloat = 4
@@ -34,12 +64,19 @@ final class MenuBarSpace: ObservableObject {
         guard timer == nil else { return }
         NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didActivateApplicationNotification)
             .sink { [weak self] _ in
+                self?.activatedAt = Date()
+                self?.applyKnown()
                 // La barra tarda un instante en cambiar, y algunas apps agregan menús poco después de abrir
                 for delay in [0.12, 0.9] { DispatchQueue.main.asyncAfter(deadline: .now() + delay) { self?.refresh() } }
             }
             .store(in: &cancellables)
         ScreenService.shared.$currentGeometry.removeDuplicates().dropFirst()
-            .sink { [weak self] _ in DispatchQueue.main.async { self?.refresh() } }
+            .sink { [weak self] _ in
+                DispatchQueue.main.async {
+                    self?.known.removeAll() // medidas con otra pantalla u otra forma
+                    self?.refresh()
+                }
+            }
             .store(in: &cancellables)
         AppState.shared.$yieldsToMenus.removeDuplicates().dropFirst()
             .sink { [weak self] _ in DispatchQueue.main.async { self?.refresh() } }
@@ -52,11 +89,12 @@ final class MenuBarSpace: ObservableObject {
     }
 
     func refresh() {
-        guard AppState.shared.yieldsToMenus else { return publish(Free()) }
+        guard AppState.shared.yieldsToMenus else { return receive(Free()) }
         guard !SystemIdleState.isScreenUnavailable, let app = NSWorkspace.shared.menuBarOwningApplication else { return }
         let geometry = ScreenService.shared.currentGeometry
         let screens = NSScreen.screens.map(\.frame)
         let pid = app.processIdentifier
+        let id = app.bundleIdentifier
         queue.async { [weak self] in
             guard let items = Self.menuFrames(pid: pid) else { return }
             // La barra se repite en cada pantalla: cuenta la posición dentro de la suya
@@ -66,18 +104,82 @@ final class MenuBarSpace: ObservableObject {
             }
             let rest = geometry.notchBoundsInScreen.offsetBy(dx: -geometry.screenBounds.minX, dy: 0)
             let free = Self.free(menus: relative, island: rest)
-            DispatchQueue.main.async { self?.publish(free) }
+            DispatchQueue.main.async {
+                guard let self else { return }
+                if let id { self.known[id] = free }
+                // Si mientras se medía cambiaste de app, esta medida ya no aplica
+                if NSWorkspace.shared.menuBarOwningApplication?.processIdentifier == pid { self.receive(free) }
+            }
         }
     }
 
-    private func publish(_ value: Free) {
+    private func applyKnown() {
+        guard AppState.shared.yieldsToMenus, let id = NSWorkspace.shared.menuBarOwningApplication?.bundleIdentifier,
+              let value = known[id] else { return }
+        receive(value)
+    }
+
+    private func receive(_ value: Free) {
+        if value == waiting?.value { return }
+        waiting?.work.cancel()
+        waiting = nil
         guard value != free else { return }
+        guard Self.mustWait(from: free, to: value) else { return apply(value) }
+        let work = DispatchWorkItem { [weak self] in
+            self?.waiting = nil
+            self?.apply(value)
+        }
+        waiting = (value, work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.returnDelay, execute: work)
+    }
+
+    private func apply(_ value: Free) {
         free = value
-        DNDLogger.log("MenuBarSpace: libre a la izquierda \(value.left), a la derecha \(value.right)")
-        // Con la isla ya acomodada: las bolitas cambian de lado y la zona de clic se recorta
+        let target = Self.wings(value, wingWidth: NotchTuning.compactWingWidth)
+        DNDLogger.log("MenuBarSpace: libre a la izquierda \(value.left), a la derecha \(value.right) → \(target)")
+        move(to: target)
         DispatchQueue.main.async {
             ActivityCenter.shared.recalculateRoles()
             NotchWindowManager.shared.updateHitAreaForCurrentState()
+        }
+    }
+
+    // MARK: - Movimiento
+
+    private func move(to target: Wings) {
+        step += 1
+        let current = step
+        // Sin música a la vista no hay nada que recoger
+        guard AppState.shared.mode == .compact, ActivityCenter.shared.currentActivity == nil else {
+            motion = .still
+            if target != .none { content = target }
+            wings = target
+            return
+        }
+        if wings != .none, target != wings {
+            motion = .gathering
+            gatheredAt = Date()
+            wings = .none
+        }
+        guard target != wings else { return settle(current) }
+        // Si todavía se está recogiendo, termina antes de salir
+        DispatchQueue.main.asyncAfter(deadline: .now() + timeToEmerge) { [weak self] in
+            guard let self, self.step == current else { return }
+            self.content = target
+            // Un cuadro después: primero se reacomoda lo de adentro (sin verse) y luego se abre
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.02) { [weak self] in
+                guard let self, self.step == current else { return }
+                self.motion = .emerging
+                self.wings = target
+                self.settle(current)
+            }
+        }
+    }
+
+    private func settle(_ current: Int) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { [weak self] in
+            guard let self, self.step == current else { return }
+            self.motion = .still
         }
     }
 
@@ -93,6 +195,27 @@ final class MenuBarSpace: ObservableObject {
             }
         }
         return result
+    }
+
+    /// Cuántas bolitas caben sin tapar menús. Las que no, esperan guardadas en la cámara. La de la izquierda sólo existe
+    /// con lugar de los dos lados, así que lo que manda es la derecha.
+    static func bubbleCapacity(_ free: Free, musicIsShown: Bool, gap: CGFloat, diameter: CGFloat, bothSides: Bool) -> Int {
+        var wing: CGFloat = 0
+        if musicIsShown {
+            switch wings(free, wingWidth: NotchTuning.compactWingWidth) {
+            case .both: wing = NotchTuning.compactWingWidth
+            case .rightOnly: wing = NotchTuning.minimalWingWidth
+            case .leftOnly, .none: wing = 0
+            }
+        }
+        let first = wing + gap + diameter + margin
+        guard free.right >= first else { return 0 }
+        return bothSides || free.right >= first + diameter + 8 ? 2 : 1
+    }
+
+    /// Quitarse de un menú es urgente; volver a ocupar el lugar, no
+    static func mustWait(from old: Free, to new: Free) -> Bool {
+        new.left >= old.left && new.right >= old.right
     }
 
     static func wings(_ free: Free, wingWidth: CGFloat) -> Wings {

@@ -10,14 +10,17 @@ public struct NotchCompactView: View {
     public var minimalWingWidth: CGFloat?
     /// Con una sola ala: del lado derecho (los menús de la app llegan hasta el izquierdo)
     public var coverOnRight: Bool
+    /// La isla está recogida en la cámara: lo de adentro se encoge hacia ella
+    public var isGathered: Bool
     private var wingWidth: CGFloat { minimalWingWidth ?? NotchTuning.compactWingWidth }
     /// La repisa ya no ocupa espacio en las alas (es una bolita)
     private let wingExtra: CGFloat = 0
     
-    public init(namespace: Namespace.ID? = nil, minimalWingWidth: CGFloat? = nil, coverOnRight: Bool = false) {
+    public init(namespace: Namespace.ID? = nil, minimalWingWidth: CGFloat? = nil, coverOnRight: Bool = false, isGathered: Bool = false) {
         self.namespace = namespace
         self.minimalWingWidth = minimalWingWidth
         self.coverOnRight = coverOnRight
+        self.isGathered = isGathered
     }
     
     private var trackColor: Color {
@@ -97,7 +100,7 @@ public struct NotchCompactView: View {
     public var body: some View {
         HStack(spacing: 0) {
             
-            if !coverOnRight { coverWing }
+            if !coverOnRight { coverWing.modifier(GatherEffect(isGathered: isGathered, towards: 1, order: 0)) }
             
             // Área central que coincide con el sensor de la cámara
             Color.clear
@@ -106,7 +109,7 @@ public struct NotchCompactView: View {
                     height: screenService.currentGeometry.height
                 )
             
-            if coverOnRight { coverWing }
+            if coverOnRight { coverWing.modifier(GatherEffect(isGathered: isGathered, towards: -1, order: 0)) }
             
             // Ala derecha compacta (Trailing): Visualizador + Badge activo con pulso de radar si hay archivos.
             // En la mínima pegada no existe (como el iPhone: el lado derecho se oculta)
@@ -121,6 +124,7 @@ public struct NotchCompactView: View {
                 }
                 .frame(width: wingWidth + wingExtra, height: screenService.currentGeometry.height)
                 .contentShape(Rectangle())
+                .modifier(GatherEffect(isGathered: isGathered, towards: -1, order: 1))
                 .transition(.opacity)
             }
         }
@@ -132,6 +136,33 @@ public struct NotchCompactView: View {
         .onTapGesture {
             appState.toggleExpand()
         }
+    }
+}
+
+/// Lo que llevan las alas al recogerse en la cámara (se encoge, se desenfoca y se va hacia ella) y al volver a salir
+private struct GatherEffect: ViewModifier {
+    let isGathered: Bool
+    /// Hacia dónde queda la cámara: 1 = a la derecha, -1 = a la izquierda
+    let towards: CGFloat
+    /// Al salir, primero la portada (0) y al final las barras (1)
+    let order: Int
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        let moves = isGathered && !reduceMotion
+        content
+            .scaleEffect(moves ? 0.4 : 1)
+            .blur(radius: moves ? 5 : 0)
+            .offset(x: moves ? 20 * towards : 0)
+            .opacity(isGathered ? 0 : 1)
+            .animation(animation, value: isGathered)
+    }
+
+    private var animation: Animation {
+        if reduceMotion { return .easeInOut(duration: 0.18) }
+        return isGathered
+            ? .easeIn(duration: 0.17)
+            : .spring(response: 0.42, dampingFraction: 0.68).delay(0.05 + Double(order) * 0.09)
     }
 }
 

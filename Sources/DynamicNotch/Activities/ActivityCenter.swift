@@ -496,7 +496,18 @@ public final class ActivityCenter: ObservableObject {
         let primaryId = decision.primaryId
         let chosenPrimary = primaryId.flatMap { activitiesById[$0] }
         var newSecondaries = decision.secondaryIds.compactMap { activitiesById[$0] }
-        let newOverflow = decision.overflowIds.compactMap { activitiesById[$0] }
+        var newOverflow = decision.overflowIds.compactMap { activitiesById[$0] }
+        // Sin lugar entre la isla y los menús de la app activa: esperan guardadas (con una tarjeta abierta no aplica)
+        if expandedActivity == nil, !isFusing {
+            let state = AppState.shared
+            let capacity = MenuBarSpace.bubbleCapacity(MenuBarSpace.shared.free, musicIsShown: state.mode == .compact,
+                                                       gap: state.bolitaGap, diameter: state.effectiveBolitaDiameter,
+                                                       bothSides: state.placesBubblesOnBothSides)
+            if newSecondaries.count > capacity {
+                newOverflow = Array(newSecondaries.dropFirst(capacity)) + newOverflow
+                newSecondaries = Array(newSecondaries.prefix(capacity))
+            }
+        }
         
         // Detección de un cambio de rol notch ⇄ bolita (ver RoleHandoff)
         if let handoff = roleHandoff, handoff.until <= now { roleHandoff = nil }
@@ -660,6 +671,8 @@ public final class ActivityCenter: ObservableObject {
     func firePillImpulse(_ kind: PillImpulse) {
         let mode = AppState.shared.mode
         guard mode != .expanded && mode != .shelf, expandedActivity == nil,
+              // Al darles paso a los menús la isla ya trae su propio movimiento
+              MenuBarSpace.shared.motion == .still,
               !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
         impulseToken += 1
         let token = impulseToken

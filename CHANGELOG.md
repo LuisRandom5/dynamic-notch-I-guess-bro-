@@ -18,6 +18,7 @@
 
 ### La isla ya no estorba
 - Si los menús de la app que usas llegan hasta la isla (p. ej. Safari), la música se queda sólo con su portada del lado derecho, las bolitas pasan a ese lado y el temporizador va como bolita. Antes los tapaba y se quedaba con sus clics. Con una app de pocos menús todo vuelve a su lugar. Se apaga en Ajustes › "Dar paso a los menús".
+- Se mueve como una gota: se recoge en la cámara, espera a que la otra app termine de aparecer y sale por el otro lado (portada, luego bolitas o barras). Se quita de inmediato, pero para volver espera a que te quedes en una app. Con muchísimos menús (Xcode) se guarda todo, también las bolitas.
 - El borde en modo oscuro ahora es un gris tenue en lugar del color de la portada; se puede elegir (gris, de color o ninguno).
 
 ### Bolitas más limpias y rápidas

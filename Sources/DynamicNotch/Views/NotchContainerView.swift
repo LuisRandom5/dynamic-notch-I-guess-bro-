@@ -217,12 +217,12 @@ public struct NotchContainerView: View {
             case .idle:
                 idleContentView
             case .compact:
-                if isBareCompact {
+                if isMusicHidden {
                     Color.clear
                         .frame(width: currentWidth, height: currentHeight)
                 } else {
-                    NotchCompactView(namespace: notchNamespace, minimalWingWidth: attachedSide != nil ? minimalWingWidth : nil,
-                                     coverOnRight: attachedSide == .right)
+                    NotchCompactView(namespace: notchNamespace, minimalWingWidth: coverSide != nil ? minimalWingWidth : nil,
+                                     coverOnRight: coverSide == .right, isGathered: menuBarSpace.wings == .none)
                         .frame(width: currentWidth, height: currentHeight)
                         .blur(radius: dragBlur)
                         .opacity(isTransitioningFromActivity ? 0.0 : 1.0)
@@ -308,7 +308,9 @@ public struct NotchContainerView: View {
                     departing.placement.isLeft == slot.isLeft && departing.activity.id != activity.id
                 }
                 LiquidSatelliteHost(placement: placementFor(slot.isLeft, slot.index, isFusingThis), phase: .appearing, animated: !reduceMotion,
-                                    delay: sideIsBusy ? LiquidSatelliteHost<EmptyView>.handoverDelay : 0) {
+                                    // Si la isla se está recogiendo, brota cuando ya salió por ese lado
+                                    delay: menuBarSpace.motion == .gathering ? menuBarSpace.timeToEmerge + 0.12
+                                        : (sideIsBusy ? LiquidSatelliteHost<EmptyView>.handoverDelay : 0)) {
                     NotchBolitaView(activity: activity, side: slot.isLeft ? .left : .right)
                         .scaleEffect(isNotchHovered && !isFusingThis ? 0.88 : 1)
                         .notchHitRegion("satellite.\(activity.id)") // dentro del .offset de LiquidSatelliteModifier: lo sigue solo

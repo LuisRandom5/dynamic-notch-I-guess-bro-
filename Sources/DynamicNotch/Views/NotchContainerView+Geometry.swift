@@ -98,13 +98,23 @@ extension NotchContainerView {
             && !appState.isDropInvitationActive && !agentProvider.isProgressHUDExpanded
     }
     
-    private var musicWings: MenuBarSpace.Wings {
-        MenuBarSpace.wings(menuBarSpace.free, wingWidth: NotchTuning.compactWingWidth)
+    private var musicWings: MenuBarSpace.Wings { menuBarSpace.wings }
+    
+    /// Escondida del todo por una pausa o porque se minimizó (no por los menús: ésa se recoge con animación)
+    var isMusicHidden: Bool { appState.isHoldingBareNotch || appState.isCompactMinimized }
+    
+    /// De qué lado va la portada, también mientras la isla está recogida (ver MenuBarSpace.content)
+    var coverSide: AttachedSide? {
+        switch menuBarSpace.content {
+        case .rightOnly: return .right
+        case .leftOnly: return .left
+        case .both, .none: return isMinimalAttached ? .left : nil
+        }
     }
     
     /// Sin alas: por una pausa, porque se escondió la música o porque los menús de la app activa no dejan lugar
     var isBareCompact: Bool {
-        appState.isHoldingBareNotch || appState.isCompactMinimized || musicWings == .none
+        isMusicHidden || musicWings == .none
     }
     
     enum AttachedSide { case left, right }
@@ -520,6 +530,12 @@ extension NotchContainerView {
             )
         } else if isCollapsing {
             return collapseSpring
+        } else if menuBarSpace.motion != .still, activityCenter.currentActivity == nil, activityCenter.dismissingActivityId == nil {
+            // Darles paso a los menús: se recoge rápido y sale por el otro lado con un rebote leve
+            if reduceMotion { return .easeOut(duration: 0.2) }
+            return menuBarSpace.motion == .gathering
+                ? speedManager.spring(response: 0.27, dampingFraction: 0.86)
+                : speedManager.spring(response: 0.44, dampingFraction: 0.70)
         } else if let activity = activityCenter.currentActivity ?? activityCenter.lastDismissedActivity, activity.style == .card {
             let isDismissing = activityCenter.dismissingActivityId != nil
             return speedManager.spring(
