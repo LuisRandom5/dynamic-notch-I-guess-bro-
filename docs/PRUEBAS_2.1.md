@@ -86,7 +86,7 @@ Conecta el ASUS. En **Isla Dinámica › Dónde se ve** elige su pantalla, y en 
 22p. **Spotify en otro aparato:** pasa la música de la Mac a la tele o la consola: en unos segundos las barras se quedan quietas y la isla abierta muestra el ícono y el nombre del aparato (o "Otro aparato", con un clic para elegir). De regreso en la Mac, las barras siguen el sonido real.
 22q. **WhatsApp a la vista:** con WhatsApp Web al frente, pide que te escriban: la isla no avisa. Cambia de pestaña o de app y que te escriban otra vez: sí avisa.
 22r. **Claude en la tele:** pídele a Claude algo de más de un minuto con la tele prendida: al terminar sale "Claude terminó" con el proyecto y el tiempo. Con la tele apagada no sale después.
-22s. **Contraseña en la tele:** al instalar una versión nueva, no contestes el Llavero ni toques la Mac: a los 5 s la tele dice "Tu Mac pide tu contraseña" y lo repite a los 2 minutos. Si contestas de inmediato no sale nada.
+22s. **Contraseña en la tele:** al instalar una versión nueva, no contestes el Llavero (puedes mover el mouse): a los 8 s la tele dice "Tu Mac pide tu contraseña" y lo repite cada minuto. Si contestas de inmediato no sale nada.
 22t. **Claude te necesita:** banco de pruebas › Actividades › "Claude te necesita" y suelta el mouse: a los 5 s sale en la tele. Si sigues usando la Mac no sale.
 22u. **Volumen de Spotify:** con la música en la Play, abre la vista extendida y mueve la barra: cambia el de la música en la tele, no el de la Mac. De regreso en la Mac, mueve el de la Mac.
 22v. **Temporizador en la tele:** pon uno de 1 minuto y vete a la tele: sale "Se acabó el tiempo".

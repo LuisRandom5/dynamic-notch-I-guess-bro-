@@ -814,7 +814,7 @@ public struct SettingsView: View {
                           "Para enterarte aunque estés jugando o viendo algo.",
                           isOn: $tvNotifier.announcesTimer)
             SettingToggle("Avisar cuando la Mac pide tu contraseña",
-                          "Si aparece la ventana del Llavero o de administrador y no estás frente a la Mac. Sólo ve que la ventana está ahí, nunca lo que escribes.",
+                          "Si aparece la ventana del Llavero o de administrador y no la contestas en unos segundos. Sólo ve que la ventana está ahí, nunca lo que escribes.",
                           isOn: $tvNotifier.announcesPasswordPrompts)
             SettingPicker("Dónde aparece", nil, selection: $tvNotifier.corner) { $0.title }
             SettingRow(L("Probar"), tvNotifier.lastResult) {

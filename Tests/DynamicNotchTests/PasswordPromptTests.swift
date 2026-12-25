@@ -46,4 +46,14 @@ import Testing
         #expect(!ask(&leaving, 0, idle: 0))
         #expect(ask(&leaving, 7, idle: 6))
     }
+
+    /// Contraseña: mover el mouse no la cancela, escribir sí; y recuerda cada minuto
+    @Test func passwordOnlyWaitsWhileTyping() {
+        var reminder = AttentionReminder(grace: 8, quiet: 3, repeatEvery: 60)
+        #expect(!ask(&reminder, 0))
+        #expect(!ask(&reminder, 9, idle: 0.5)) // escribiéndola
+        #expect(ask(&reminder, 12, idle: 3.5))
+        #expect(!ask(&reminder, 60))
+        #expect(ask(&reminder, 72))
+    }
 }

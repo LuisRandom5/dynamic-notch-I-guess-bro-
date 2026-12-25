@@ -71,7 +71,7 @@
 - Casa TV 1.7: dos avisos seguidos ya no se tapan; el primero se queda al menos 7 segundos y luego sale el otro.
 - La bolita de Claude, los permisos en la isla y sus avisos funcionan en todos tus proyectos: `python3 scripts/claude_hooks.py install` (se quitan con `uninstall`).
 - La tele avisa si Claude Code se detuvo a pedirte permiso o a preguntarte algo y no estás frente a la Mac. Nunca muestra qué quiere hacer.
-- La tele avisa si la Mac está esperando tu contraseña (Llavero o administrador) y no estás enfrente; insiste cada 2 minutos hasta que contestes, 5 veces como mucho. Se apaga en Ajustes › Casa › En la tele. Casa TV 1.6 trae su candado.
+- La tele avisa si la Mac está esperando tu contraseña (Llavero o administrador) y no la estás escribiendo; insiste cada minuto hasta que contestes, 5 veces como mucho. Se apaga en Ajustes › Casa › En la tele. Casa TV 1.6 trae su candado.
 - Casa TV 1.5: los avisos entran y salen como en la isla (la cápsula crece con rebote y luego aparece el contenido, sin estirar las letras), y la entrada ya no se pierde cuando la app llevaba rato sin mostrar nada.
 - **Cuenta de ConnectLife** (Hisense, Gorenje, ASKO) en Ajustes › Casa. La contraseña se guarda en el Llavero. Si entras a la app ConnectLife con Apple, se usa una segunda cuenta con correo y contraseña a la que le compartes tus aparatos.
 - **Mini app "Casa" en la isla** (botón 🏠 junto al temporizador): la lavadora con su fase (Lavar → Enjuagar → Centrifugar → Secar), lo que falta, a qué hora termina, programa, temperatura y rpm; el refri con la temperatura que elegiste y la que mide, congelador, la de afuera y sus modos.
