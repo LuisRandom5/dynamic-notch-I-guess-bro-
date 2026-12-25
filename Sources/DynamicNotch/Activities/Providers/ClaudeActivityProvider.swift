@@ -168,6 +168,20 @@ public final class ClaudeActivityProvider: ObservableObject {
         }
     }
 
+    /// Banco de pruebas: una tarea de 12 minutos que acaba de terminar, por el mismo camino que una de verdad
+    public func simulateFinishedTask() {
+        var report: [String: Any] = [
+            "session": "banco", "state": "working", "title": "Tarea de prueba", "project": "Dynamic Notch",
+            "progress": 0.9, "action": "Terminando…", "startedAt": Date().timeIntervalSince1970 - 12 * 60,
+        ]
+        handle(json: report)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+            report["state"] = "done"
+            report["action"] = "Listo"
+            self.handle(json: report)
+        }
+    }
+
     private func makeActivity(for state: ClaudeSessionState) -> LiveActivity {
         let lifecycle: ActivityLifecycleState
         switch state.phase {

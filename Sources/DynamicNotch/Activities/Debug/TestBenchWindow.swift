@@ -263,6 +263,9 @@ struct TestBenchView: View {
         BenchItem(title: "Claude trabajando", detail: "Progreso de un agente", icon: "sparkles", color: .purple) {
             AgentActivityProvider.shared.showProgress(payload: AgentLiveProgressPayload())
         },
+        BenchItem(title: "Claude termina", detail: "Aviso en la isla y en la tele", icon: "checkmark.circle.fill", color: .purple) {
+            ClaudeActivityProvider.shared.simulateFinishedTask()
+        },
         BenchItem(title: "Agente pide permiso", detail: "Pregunta antes de un comando", icon: "hand.raised.fill", color: .purple) {
             AgentActivityProvider.shared.showInteraction(
                 type: .permission, title: "Antigravity", subtitle: "Permiso requerido",
@@ -466,6 +469,9 @@ private struct HomeBenchSection: View {
                                 TVNotifier.shared.notify(HomeActivityProvider.tvNotice(for: simulation), isTest: true)
                             })
                         }
+                        BenchTile(item: BenchItem(title: "Claude terminó", detail: tv.tvName ?? "Tele", icon: "tv", color: .purple) {
+                            TVNotifier.shared.notify(TVNotifier.claudeNotice(project: "Dynamic Notch", duration: 12 * 60), isTest: true)
+                        })
                     }
                     if let result = tv.lastResult {
                         Text(result)

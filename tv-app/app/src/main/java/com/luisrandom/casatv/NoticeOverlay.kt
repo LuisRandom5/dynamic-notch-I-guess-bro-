@@ -8,19 +8,17 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
-import android.view.animation.AccelerateInterpolator
-import android.view.animation.OvershootInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
-import kotlin.math.min
 
 /** Dibuja los avisos encima de lo que estén viendo, uno a la vez, con la forma de la isla. Sólo desde el hilo principal. */
 class NoticeOverlay(private val context: Context, private val corner: () -> Int) {
@@ -85,13 +83,26 @@ class NoticeOverlay(private val context: Context, private val corner: () -> Int)
         root = container
         current = notice
         Log.i(TAG, "Aviso: ${notice.title}")
-        animate(card, entering = true) {}
-        handler.postDelayed(hide, notice.seconds * 1000L)
+        val shownAt = SystemClock.uptimeMillis()
+        val enter = Runnable {
+            if (current !== notice || root !== container) return@Runnable
+            animate(card, entering = true) { frames ->
+                Log.i(TAG, "Entrada: lista en ${enteredAt - shownAt} ms, $frames cuadros")
+            }
+            handler.postDelayed(hide, notice.seconds * 1000L)
+        }
+        card.onReady = {
+            handler.removeCallbacks(enter)
+            enter.run()
+        }
+        // Por si la tele no avisa que ya dibujó
+        handler.postDelayed(enter, 1500)
     }
 
     private fun dismiss() {
         handler.removeCallbacks(hide)
-        val card = (root as? FrameLayout)?.getChildAt(0) ?: return
+        val card = (root as? FrameLayout)?.getChildAt(0) as? NoticeCard ?: return
+        card.onReady = null
         animate(card, entering = false) {
             remove()
             handler.postDelayed({ if (current == null) next() }, 400)
@@ -99,39 +110,39 @@ class NoticeOverlay(private val context: Context, private val corner: () -> Int)
     }
 
     private fun remove() {
+        animator?.cancel()
         handler.removeCallbacks(hide)
         root?.let { runCatching { windows.removeViewImmediate(it) } }
         root = null
         current = null
     }
 
-    /** La cápsula nace pequeña y se expande con rebote; luego aparece lo de adentro. Al irse se recoge rápido. */
-    private fun animate(card: View, entering: Boolean, onEnd: () -> Unit) {
-        val content = (card as LinearLayout).let { c -> (0 until c.childCount).map(c::getChildAt) }
-        fun apply(shape: Float, inside: Float) {
-            card.scaleX = 0.2f + 0.8f * shape
-            card.scaleY = 0.6f + 0.4f * min(shape, 1.05f)
-            card.alpha = min(1f, shape * 4)
-            content.forEach { it.alpha = inside }
-        }
-        apply(if (entering) 0f else 1f, if (entering) 0f else 1f)
-        val overshoot = OvershootInterpolator(1.4f)
-        val accelerate = AccelerateInterpolator()
-        ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = if (entering) 560 else 200
+    private var enteredAt = 0L
+    private var animator: ValueAnimator? = null
+
+    /** Ver NoticeMotion. Al terminar dice cuántos cuadros se dibujaron. */
+    private fun animate(card: NoticeCard, entering: Boolean, onEnd: (Int) -> Unit) {
+        animator?.cancel()
+        var frames = 0
+        var cancelled = false
+        if (entering) enteredAt = SystemClock.uptimeMillis()
+        animator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = if (entering) NoticeMotion.ENTRANCE else NoticeMotion.EXIT
             interpolator = null // lineal: cada parte lleva su curva
             addUpdateListener {
-                val t = it.animatedFraction
-                if (entering) apply(overshoot.getInterpolation(min(1f, t / 0.75f)), ((t - 0.4f) / 0.5f).coerceIn(0f, 1f))
-                else apply(1f - accelerate.getInterpolation(t), (1f - t / 0.4f).coerceIn(0f, 1f))
+                val ms = it.animatedFraction * duration
+                card.apply(if (entering) NoticeMotion.entering(ms) else NoticeMotion.leaving(ms))
+                frames++
             }
             addListener(object : android.animation.AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: android.animation.Animator) = onEnd()
+                override fun onAnimationCancel(animation: android.animation.Animator) { cancelled = true }
+                override fun onAnimationEnd(animation: android.animation.Animator) { if (!cancelled) onEnd(frames) }
             })
-        }.start()
+            start()
+        }
     }
 
-    private fun card(notice: Notice): LinearLayout {
+    private fun card(notice: Notice): NoticeCard {
         val icon = ImageView(context).apply {
             setImageResource(when (notice.icon) {
                 NoticeIcon.WASHER -> R.drawable.ic_washer
@@ -154,17 +165,10 @@ class NoticeOverlay(private val context: Context, private val corner: () -> Int)
             addView(text(notice.title, 19f, Color.WHITE, true))
             addView(text(notice.message, 14.5f, withAlpha(Color.WHITE, 0.62f), false))
         }
-        return LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
+        return NoticeCard(context, notice.color).apply {
             minimumWidth = dp(340)
             minimumHeight = dp(72)
             setPadding(dp(13), 0, dp(26), 0)
-            background = GradientDrawable().apply {
-                cornerRadius = dp(36).toFloat()
-                setColor(Color.BLACK)
-                setStroke(dp(1), withAlpha(notice.color, 0.35f))
-            }
             addView(icon, LinearLayout.LayoutParams(dp(46), dp(46)))
             addView(texts, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(14) })
