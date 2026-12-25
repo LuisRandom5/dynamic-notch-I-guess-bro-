@@ -15,3 +15,25 @@ import Testing
         #expect(json["icon"] as? String == "CLAUDE")
     }
 }
+
+@Suite struct TimerTVNoticeTests {
+    @Test func saysHowLongItWas() {
+        #expect(TVNotifier.timerLength(45) == "45 s")
+        #expect(TVNotifier.timerLength(15 * 60) == "15 min")
+        #expect(TVNotifier.timerLength(90) == "1 min 30 s")
+        #expect(TVNotifier.timerLength(2 * 3600 + 300) == "2 h 5 min")
+    }
+
+    @MainActor @Test func everyMacNoticeHasIconAndKey() throws {
+        let notices = [TVNotifier.timerNotice(duration: 60), TVNotifier.passwordNotice(),
+                       TVNotifier.claudeWaitingNotice(project: "x", isQuestion: true)]
+        var keys: Set<String> = []
+        for notice in notices {
+            let data = try #require(TVNotifier.casaTVPayload(notice, corner: .topRight))
+            let json = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+            #expect(json["icon"] as? String != "HOUSE")
+            keys.insert(try #require(json["key"] as? String))
+        }
+        #expect(keys.count == notices.count)
+    }
+}

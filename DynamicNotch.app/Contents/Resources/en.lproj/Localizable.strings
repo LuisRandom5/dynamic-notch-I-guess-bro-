@@ -1041,3 +1041,9 @@
 "Contéstale en la Mac" = "Answer on the Mac";
 "Avisar cuando Claude te necesita" = "Announce When Claude Needs You";
 "Si Claude Code se detiene a pedirte permiso o a preguntarte algo y no estás frente a la Mac." = "When Claude Code stops to ask for permission or a question and you're away from the Mac.";
+"Volumen de Spotify en %@" = "Spotify Volume on %@";
+"otro aparato" = "another device";
+"Volumen de la Mac" = "Mac Volume";
+"Temporizador de %@" = "%@ timer";
+"Avisar cuando termina el temporizador" = "Announce When the Timer Ends";
+"Para enterarte aunque estés jugando o viendo algo." = "So you find out even while playing or watching something.";

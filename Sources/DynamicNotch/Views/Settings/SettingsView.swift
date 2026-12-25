@@ -808,6 +808,9 @@ public struct SettingsView: View {
             SettingToggle("Avisar cuando Claude te necesita",
                           "Si Claude Code se detiene a pedirte permiso o a preguntarte algo y no estás frente a la Mac.",
                           isOn: $tvNotifier.announcesClaudeWaiting)
+            SettingToggle("Avisar cuando termina el temporizador",
+                          "Para enterarte aunque estés jugando o viendo algo.",
+                          isOn: $tvNotifier.announcesTimer)
             SettingToggle("Avisar cuando la Mac pide tu contraseña",
                           "Si aparece la ventana del Llavero o de administrador y no estás frente a la Mac. Sólo ve que la ventana está ahí, nunca lo que escribes.",
                           isOn: $tvNotifier.announcesPasswordPrompts)

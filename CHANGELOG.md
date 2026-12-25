@@ -7,6 +7,7 @@
 - La bolita de una app se oculta mientras ves esa app (p. ej. la ventana de Claude en el otro monitor).
 
 ### Reproductor como Apple Music
+- Con Spotify en otro aparato, la barra de volumen de la isla mueve el volumen de ahí (la consola, la tele), no el de la Mac.
 - Si Spotify suena en otro aparato (la tele, una consola, una bocina), la isla abierta muestra su ícono y su nombre, y las barras se quedan quietas. Si hay varios aparatos ocupados, dice "Otro aparato" y con un clic eliges cuál; se recuerda. Mientras tanto la app deja de escuchar el audio de la Mac: sin punto morado, sin gastar batería y sin evitar que se duerma.
 - Botón de Duplicación del iPhone en la isla abierta, junto al del temporizador (se puede esconder en Ajustes).
 - Con Spotify ya sonando al abrir la app, el tiempo restante sale bien (antes, miles de minutos).
@@ -60,6 +61,9 @@
 
 ### Casa: tu lavadora, tu refri y tu tele (nuevo)
 - La tele avisa cuando Claude Code termina una tarea de más de un minuto (proyecto y cuánto tardó, nunca lo que pediste). Se apaga en Ajustes › Casa › En la tele. Está en el banco de pruebas.
+- La tele avisa cuando termina el temporizador.
+- Casa TV 1.7: dos avisos seguidos ya no se tapan; el primero se queda al menos 7 segundos y luego sale el otro.
+- La bolita de Claude, los permisos en la isla y sus avisos funcionan en todos tus proyectos: `python3 scripts/claude_hooks.py install` (se quitan con `uninstall`).
 - La tele avisa si Claude Code se detuvo a pedirte permiso o a preguntarte algo y no estás frente a la Mac. Nunca muestra qué quiere hacer.
 - La tele avisa si la Mac está esperando tu contraseña (Llavero o administrador) y no estás enfrente; insiste cada 2 minutos hasta que contestes, 5 veces como mucho. Se apaga en Ajustes › Casa › En la tele. Casa TV 1.6 trae su candado.
 - Casa TV 1.5: los avisos entran y salen como en la isla (la cápsula crece con rebote y luego aparece el contenido, sin estirar las letras), y la entrada ya no se pierde cuando la app llevaba rato sin mostrar nada.

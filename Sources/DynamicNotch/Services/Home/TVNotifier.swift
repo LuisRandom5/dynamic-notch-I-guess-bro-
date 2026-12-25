@@ -86,7 +86,7 @@ public final class TVNotifier: ObservableObject {
         let minutes = max(1, Int((duration / 60).rounded()))
         let time = minutes < 60 ? "\(minutes) min" : "\(minutes / 60) h \(minutes % 60) min"
         let message = [project, time].filter { !$0.isEmpty }.joined(separator: " · ")
-        return Notice(title: L("Claude terminó"), message: message, symbol: claudeSymbol, tint: ClaudeMarkView.orange, duration: 12)
+        return Notice(title: L("Claude terminó"), message: message, symbol: claudeSymbol, tint: ClaudeMarkView.orange, duration: 12, key: "claude")
     }
 
     /// "Claude necesita tu permiso" (ver ClaudeAttentionMonitor)
@@ -103,7 +103,29 @@ public final class TVNotifier: ObservableObject {
     nonisolated static func claudeWaitingNotice(project: String, isQuestion: Bool) -> Notice {
         Notice(title: isQuestion ? L("Claude tiene una pregunta") : L("Claude necesita tu permiso"),
                message: [project, L("Contéstale en la Mac")].filter { !$0.isEmpty }.joined(separator: " · "),
-               symbol: claudeSymbol, tint: ClaudeMarkView.orange, duration: 20)
+               symbol: claudeSymbol, tint: ClaudeMarkView.orange, duration: 20, key: "claude")
+    }
+
+    /// "Se acabó el tiempo" del temporizador
+    @Published public var announcesTimer: Bool = UserDefaults.standard.object(forKey: "tvAnnouncesTimer") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(announcesTimer, forKey: "tvAnnouncesTimer") }
+    }
+
+    public func announceTimerEnded(duration: TimeInterval) {
+        guard announcesTimer else { return }
+        notify(Self.timerNotice(duration: duration), isTest: true)
+    }
+
+    nonisolated static func timerNotice(duration: TimeInterval) -> Notice {
+        Notice(title: L("Se acabó el tiempo"), message: String(format: L("Temporizador de %@"), timerLength(duration)),
+               symbol: "timer", tint: DesignTokens.orange, duration: 15, key: "timer")
+    }
+
+    /// 45 s · 15 min · 1 min 30 s · 2 h 5 min
+    nonisolated static func timerLength(_ duration: TimeInterval) -> String {
+        let total = max(1, Int(duration.rounded()))
+        let parts = [(total / 3600, "h"), (total / 60 % 60, "min"), (total % 60, "s")].filter { $0.0 > 0 }
+        return parts.prefix(2).map { "\($0.0) \($0.1)" }.joined(separator: " ")
     }
 
     /// "Tu Mac pide tu contraseña" (ver PasswordPromptMonitor)
@@ -128,6 +150,8 @@ public final class TVNotifier: ObservableObject {
         public var symbol: String
         public var tint: Color
         public var duration: Int = 15
+        /// En la tele, uno nuevo con la misma clave reemplaza al anterior; con otra, espera su turno. Vacía: el título
+        public var key: String = ""
     }
 
     /// Manda un aviso a la tele (si está activado). Si no contesta, busca la tele por su nombre y lo reintenta una vez.
@@ -235,6 +259,7 @@ public final class TVNotifier: ObservableObject {
         case "drop.fill": icon = "DROP"
         case claudeSymbol: icon = "CLAUDE"
         case "lock.fill": icon = "LOCK"
+        case "timer": icon = "TIMER"
         default: icon = "HOUSE"
         }
         let rgb = NSColor(notice.tint).usingColorSpace(.sRGB) ?? .systemBlue
@@ -242,7 +267,7 @@ public final class TVNotifier: ObservableObject {
             .map { String(format: "%02X", Int((min(1, max(0, $0)) * 255).rounded())) }.joined()
         return try? JSONSerialization.data(withJSONObject: [
             "title": notice.title, "message": notice.message, "icon": icon, "color": hex,
-            "seconds": notice.duration, "corner": corner.rawValue,
+            "seconds": notice.duration, "corner": corner.rawValue, "key": notice.key.isEmpty ? notice.title : notice.key,
         ] as [String: Any], options: [.sortedKeys])
     }
 

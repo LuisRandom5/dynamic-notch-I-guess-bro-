@@ -386,6 +386,8 @@ public final class TimerActivityProvider: ObservableObject {
         AppState.shared.hapticService.triggerExpand()
         Self.endSound?.stop()
         Self.endSound?.play()
+        let duration = totalDuration
+        Task { @MainActor in TVNotifier.shared.announceTimerEnded(duration: duration) }
         
         if isExpandedCard {
             publishCurrentState()

@@ -193,8 +193,16 @@ class MacNoticeTest {
 
     @Test fun `lee el aviso de la Mac`() {
         val n = parse("""{"title":"La ropa está lista","message":"Algodón · 40°","icon":"WASHER","color":"30D158","seconds":30,"corner":2}""")!!
-        assertEquals(Notice("mac", "La ropa está lista", "Algodón · 40°", NoticeIcon.WASHER, AlertEngine.GREEN, 30), n.notice)
+        assertEquals(Notice("mac:La ropa está lista", "La ropa está lista", "Algodón · 40°", NoticeIcon.WASHER, AlertEngine.GREEN, 30), n.notice)
         assertEquals(2, n.corner)
+    }
+
+    @Test fun `dos avisos distintos de la Mac no comparten clave`() {
+        val asks = parse("""{"title":"Claude necesita tu permiso","key":"claude"}""")!!.notice
+        val done = parse("""{"title":"Claude terminó","key":"claude"}""")!!.notice
+        val password = parse("""{"title":"Tu Mac pide tu contraseña"}""")!!.notice
+        assertEquals(asks.key, done.key) // terminar reemplaza al permiso que ya no aplica
+        assertTrue(password.key != done.key)
     }
 
     @Test fun `acota lo raro y descarta lo roto`() {

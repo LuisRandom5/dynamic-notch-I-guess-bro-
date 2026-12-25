@@ -19,6 +19,7 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import kotlin.math.min
 
 /** Dibuja los avisos encima de lo que estén viendo, uno a la vez, con la forma de la isla. Sólo desde el hilo principal. */
 class NoticeOverlay(private val context: Context, private val corner: () -> Int) {
@@ -32,8 +33,21 @@ class NoticeOverlay(private val context: Context, private val corner: () -> Int)
     fun show(notice: Notice) {
         queue.removeAll { it.key == notice.key }
         queue.addLast(notice)
-        if (current == null) next() else if (current?.key == notice.key) dismiss()
+        val showing = current
+        if (showing == null) next()
+        else if (showing.key == notice.key) dismiss()
+        else hurry(showing)
     }
+
+    /** Hay otro esperando: el de ahora se queda lo justo para leerse, no sus 20 segundos */
+    private fun hurry(showing: Notice) {
+        if (enteredAt == 0L) return // todavía no entra; al entrar ve la cola
+        val left = secondsFor(showing) * 1000L - (SystemClock.uptimeMillis() - enteredAt)
+        handler.removeCallbacks(hide)
+        handler.postDelayed(hide, left.coerceAtLeast(0))
+    }
+
+    private fun secondsFor(notice: Notice) = if (queue.isEmpty()) notice.seconds else min(notice.seconds, MIN_SECONDS)
 
     fun clear(key: String) {
         queue.removeAll { it.key == key }
@@ -89,7 +103,7 @@ class NoticeOverlay(private val context: Context, private val corner: () -> Int)
             animate(card, entering = true) { frames ->
                 Log.i(TAG, "Entrada: lista en ${enteredAt - shownAt} ms, $frames cuadros")
             }
-            handler.postDelayed(hide, notice.seconds * 1000L)
+            handler.postDelayed(hide, secondsFor(notice) * 1000L)
         }
         card.onReady = {
             handler.removeCallbacks(enter)
@@ -115,6 +129,7 @@ class NoticeOverlay(private val context: Context, private val corner: () -> Int)
         root?.let { runCatching { windows.removeViewImmediate(it) } }
         root = null
         current = null
+        enteredAt = 0L
     }
 
     private var enteredAt = 0L
@@ -153,6 +168,7 @@ class NoticeOverlay(private val context: Context, private val corner: () -> Int)
                 NoticeIcon.HOUSE -> R.drawable.ic_house
                 NoticeIcon.CLAUDE -> R.drawable.ic_claude
                 NoticeIcon.LOCK -> R.drawable.ic_lock
+                NoticeIcon.TIMER -> R.drawable.ic_timer
             })
             setColorFilter(notice.color, android.graphics.PorterDuff.Mode.MULTIPLY)
             setPadding(dp(11), dp(11), dp(11), dp(11))
@@ -193,6 +209,8 @@ class NoticeOverlay(private val context: Context, private val corner: () -> Int)
 
     companion object {
         const val TAG = "CasaTV"
+        /** Con otro aviso esperando */
+        private const val MIN_SECONDS = 7
         fun withAlpha(color: Int, alpha: Float) = (color and 0x00FFFFFF) or ((alpha * 255).toInt() shl 24)
     }
 }

@@ -17,7 +17,7 @@ data class MacNotice(val notice: Notice, val corner: Int) {
             val title = o.getString("title").trim().take(80)
             require(title.isNotEmpty())
             MacNotice(
-                Notice("mac", title, o.optString("message").trim().take(120),
+                Notice("mac:" + o.optString("key").ifBlank { title }.take(80), title, o.optString("message").trim().take(120),
                     NoticeIcon.entries.firstOrNull { it.name == o.optString("icon") } ?: NoticeIcon.HOUSE,
                     o.optString("color").toLongOrNull(16)?.let { (it or 0xFF000000).toInt() } ?: AlertEngine.BLUE,
                     o.optInt("seconds", 15).coerceIn(3, 60)),

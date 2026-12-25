@@ -4,6 +4,7 @@ import AppKit
 public struct NotchPlayerView: View {
     @EnvironmentObject var musicService: MusicService
     @ObservedObject private var location = PlaybackLocation.shared
+    @ObservedObject private var spotifyVolume = SpotifyVolume.shared
     @EnvironmentObject var appState: AppState
     @ObservedObject var audioService = AudioDeviceService.shared
     @ObservedObject var debugOverlay = DebugOverlayManager.shared
@@ -593,15 +594,15 @@ public struct NotchPlayerView: View {
             controlsRow
             
             // MARK: - Slider de volumen integrado y ultra-smooth
-            let displayVolume = dragVolumeLevel ?? audioService.currentVolume
+            let displayVolume = dragVolumeLevel ?? playerVolume
             let isVolumeActive = isHoveringVolume || isDraggingVolume
             let barHeight: CGFloat = isVolumeActive ? 7.5 : 4.5
             
             HStack(spacing: 8) {
                 // Icono dinámico izquierdo (mute / restaurar)
                 Button(action: {
-                    let newVol: Float = audioService.currentVolume > 0.05 ? 0.0 : 0.35
-                    audioService.setVolume(newVol)
+                    let newVol: Float = playerVolume > 0.05 ? 0.0 : 0.35
+                    setPlayerVolume(newVol)
                     appState.hapticService.triggerSnap()
                 }) {
                     Image(systemName: displayVolume <= 0.01 ? "speaker.slash.fill" : (displayVolume < 0.33 ? "speaker.fill" : "speaker.wave.1.fill"))
@@ -646,11 +647,11 @@ public struct NotchPlayerView: View {
                                 isDraggingVolume = true
                                 let ratio = max(0.0, min(1.0, Float(val.location.x / geo.size.width)))
                                 dragVolumeLevel = ratio
-                                audioService.setVolume(ratio)
+                                setPlayerVolume(ratio)
                             }
                             .onEnded { val in
                                 let ratio = max(0.0, min(1.0, Float(val.location.x / geo.size.width)))
-                                audioService.setVolume(ratio)
+                                setPlayerVolume(ratio)
                                 dragVolumeLevel = nil
                                 withAnimation(.spring(response: 0.26, dampingFraction: 0.82)) {
                                     isDraggingVolume = false
@@ -665,7 +666,7 @@ public struct NotchPlayerView: View {
                 
                 // Icono dinámico derecho (volumen al máximo)
                 Button(action: {
-                    audioService.setVolume(1.0)
+                    setPlayerVolume(1.0)
                     appState.hapticService.triggerSnap()
                 }) {
                     Image(systemName: displayVolume >= 0.66 ? "speaker.wave.3.fill" : "speaker.wave.2.fill")
@@ -676,10 +677,25 @@ public struct NotchPlayerView: View {
                 .buttonStyle(.plain)
             }
             .padding(.horizontal, 8)
+            .help(controlsSpotifyVolume ? String(format: L("Volumen de Spotify en %@"), location.device?.name ?? L("otro aparato")) : L("Volumen de la Mac"))
+            .onAppear { if controlsSpotifyVolume { spotifyVolume.refresh() } }
+            .onChange(of: controlsSpotifyVolume) { _, isRemote in if isRemote { spotifyVolume.refresh() } }
         }
         .contentShape(Rectangle())
     }
     
+    // MARK: - Volumen: el de la Mac, o el de Spotify si la música suena en otro aparato
+
+    private var controlsSpotifyVolume: Bool { location.isElsewhere && track.appSource == "Spotify" }
+
+    private var playerVolume: Float {
+        controlsSpotifyVolume ? (spotifyVolume.level ?? 1) : audioService.currentVolume
+    }
+
+    private func setPlayerVolume(_ value: Float) {
+        if controlsSpotifyVolume { spotifyVolume.set(value) } else { audioService.setVolume(value) }
+    }
+
     // Fila de controles compartida
     private var controlsRow: some View {
         ZStack {
