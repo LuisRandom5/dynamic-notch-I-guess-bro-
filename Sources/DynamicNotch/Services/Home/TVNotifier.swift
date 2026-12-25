@@ -89,6 +89,23 @@ public final class TVNotifier: ObservableObject {
         return Notice(title: L("Claude terminó"), message: message, symbol: claudeSymbol, tint: ClaudeMarkView.orange, duration: 12)
     }
 
+    /// "Claude necesita tu permiso" (ver ClaudeAttentionMonitor)
+    @Published public var announcesClaudeWaiting: Bool = UserDefaults.standard.object(forKey: "tvAnnouncesClaudeWaiting") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(announcesClaudeWaiting, forKey: "tvAnnouncesClaudeWaiting") }
+    }
+
+    public func announceClaudeWaiting(project: String, isQuestion: Bool) {
+        guard announcesClaudeWaiting else { return }
+        notify(Self.claudeWaitingNotice(project: project, isQuestion: isQuestion), isTest: true)
+    }
+
+    /// Sin decir qué quiere hacer: puede traer rutas o comandos, y la tele la ven todos
+    nonisolated static func claudeWaitingNotice(project: String, isQuestion: Bool) -> Notice {
+        Notice(title: isQuestion ? L("Claude tiene una pregunta") : L("Claude necesita tu permiso"),
+               message: [project, L("Contéstale en la Mac")].filter { !$0.isEmpty }.joined(separator: " · "),
+               symbol: claudeSymbol, tint: ClaudeMarkView.orange, duration: 20)
+    }
+
     /// "Tu Mac pide tu contraseña" (ver PasswordPromptMonitor)
     @Published public var announcesPasswordPrompts: Bool = UserDefaults.standard.object(forKey: "tvAnnouncesPasswordPrompts") as? Bool ?? true {
         didSet { UserDefaults.standard.set(announcesPasswordPrompts, forKey: "tvAnnouncesPasswordPrompts") }

@@ -263,6 +263,9 @@ struct TestBenchView: View {
         BenchItem(title: "Claude trabajando", detail: "Progreso de un agente", icon: "sparkles", color: .purple) {
             AgentActivityProvider.shared.showProgress(payload: AgentLiveProgressPayload())
         },
+        BenchItem(title: "Claude te necesita", detail: "La tele avisa si no tocas la Mac 5 s", icon: "hand.raised.circle.fill", color: .purple) {
+            ClaudeActivityProvider.shared.simulateWaiting()
+        },
         BenchItem(title: "Claude termina", detail: "Aviso en la isla y en la tele", icon: "checkmark.circle.fill", color: .purple) {
             ClaudeActivityProvider.shared.simulateFinishedTask()
         },
@@ -471,6 +474,9 @@ private struct HomeBenchSection: View {
                         }
                         BenchTile(item: BenchItem(title: "Claude terminó", detail: tv.tvName ?? "Tele", icon: "tv", color: .purple) {
                             TVNotifier.shared.notify(TVNotifier.claudeNotice(project: "Dynamic Notch", duration: 12 * 60), isTest: true)
+                        })
+                        BenchTile(item: BenchItem(title: "Claude pide permiso", detail: tv.tvName ?? "Tele", icon: "tv", color: .purple) {
+                            TVNotifier.shared.notify(TVNotifier.claudeWaitingNotice(project: "Dynamic Notch", isQuestion: false), isTest: true)
                         })
                         BenchTile(item: BenchItem(title: "Pide tu contraseña", detail: tv.tvName ?? "Tele", icon: "tv", color: .orange) {
                             TVNotifier.shared.notify(TVNotifier.passwordNotice(), isTest: true)

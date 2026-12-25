@@ -19,6 +19,8 @@ public struct ClaudeSessionState: Equatable {
 
     public var session: String
     public var phase: Phase
+    /// Qué espera de ti: "permission" o "question" (sólo en `waiting`)
+    public var needs: String = ""
     public var title: String
     public var project: String
     public var progress: Double
@@ -113,6 +115,7 @@ public final class ClaudeActivityProvider: ObservableObject {
         let state = ClaudeSessionState(
             session: session,
             phase: phase,
+            needs: json["needs"] as? String ?? "",
             title: json["title"] as? String ?? "",
             project: json["project"] as? String ?? "",
             progress: phase == .done ? 1.0 : progress,
@@ -166,6 +169,14 @@ public final class ClaudeActivityProvider: ObservableObject {
         } else {
             ActivityCenter.shared.publish(activity)
         }
+    }
+
+    /// Banco de pruebas: Claude se detiene a pedir permiso; a los 40 s lo retira solo
+    public func simulateWaiting() {
+        handle(json: ["session": "banco", "state": "waiting", "needs": "permission", "title": "Tarea de prueba",
+                      "project": "Dynamic Notch", "progress": 0.5, "icon": "hand.raised", "action": "Claude necesita tu permiso",
+                      "startedAt": Date().timeIntervalSince1970])
+        DispatchQueue.main.asyncAfter(deadline: .now() + 40) { self.handle(json: ["session": "banco", "state": "ended"]) }
     }
 
     /// Banco de pruebas: una tarea de 12 minutos que acaba de terminar, por el mismo camino que una de verdad

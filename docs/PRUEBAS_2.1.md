@@ -87,6 +87,7 @@ Conecta el ASUS. En **Isla Dinámica › Dónde se ve** elige su pantalla, y en 
 22q. **WhatsApp a la vista:** con WhatsApp Web al frente, pide que te escriban: la isla no avisa. Cambia de pestaña o de app y que te escriban otra vez: sí avisa.
 22r. **Claude en la tele:** pídele a Claude algo de más de un minuto con la tele prendida: al terminar sale "Claude terminó" con el proyecto y el tiempo. Con la tele apagada no sale después.
 22s. **Contraseña en la tele:** al instalar una versión nueva, no contestes el Llavero ni toques la Mac: a los 5 s la tele dice "Tu Mac pide tu contraseña" y lo repite a los 2 minutos. Si contestas de inmediato no sale nada.
+22t. **Claude te necesita:** banco de pruebas › Actividades › "Claude te necesita" y suelta el mouse: a los 5 s sale en la tele. Si sigues usando la Mac no sale.
 22f. **Teclas de brillo:** suben y bajan igual que antes, también después de que macOS cambie el brillo solo.
 
 ## C. Pendientes que dependen de ti

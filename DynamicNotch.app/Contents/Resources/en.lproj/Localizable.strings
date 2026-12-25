@@ -1036,3 +1036,8 @@
 "Te está esperando para continuar" = "It's waiting for you to continue";
 "Avisar cuando la Mac pide tu contraseña" = "Announce When the Mac Asks for Your Password";
 "Si aparece la ventana del Llavero o de administrador y no estás frente a la Mac. Sólo ve que la ventana está ahí, nunca lo que escribes." = "When the Keychain or administrator window appears and you're away from the Mac. It only sees that the window is there, never what you type.";
+"Claude necesita tu permiso" = "Claude Needs Your Permission";
+"Claude tiene una pregunta" = "Claude Has a Question";
+"Contéstale en la Mac" = "Answer on the Mac";
+"Avisar cuando Claude te necesita" = "Announce When Claude Needs You";
+"Si Claude Code se detiene a pedirte permiso o a preguntarte algo y no estás frente a la Mac." = "When Claude Code stops to ask for permission or a question and you're away from the Mac.";

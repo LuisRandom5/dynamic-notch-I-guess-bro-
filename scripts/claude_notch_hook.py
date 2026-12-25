@@ -158,6 +158,60 @@ def new_turn_state(prompt, now):
     }
 
 
+def summary(session, event, state, now):
+    """Lo que recibe Dynamic Notch"""
+    return {
+        "session": session[:8],
+        "event": event,
+        "state": state.get("state", "working"),
+        "needs": state.get("needs", "") if state.get("state") == "waiting" else "",
+        "title": state.get("title", ""),
+        "project": state.get("project", ""),
+        "progress": state.get("progress", 0.0),
+        "steps": state.get("steps", []),
+        "stepIndex": state.get("current_step"),
+        "action": state.get("action", ""),
+        "icon": state.get("icon", "sparkle"),
+        "tools": state.get("tools", 0),
+        "files": state.get("files", []),
+        "startedAt": state.get("started_at", now),
+    }
+
+
+def wait_for_user(state, needs, message):
+    """needs: "permission" o "question"; la tele avisa según cuál sea"""
+    state["state"] = "waiting"
+    state["needs"] = needs
+    state["icon"] = "hand.raised"
+    state["action"] = short(message)
+
+
+def report_permission(data, waiting, message=""):
+    """La usa claude_permission_hook.py: Claude está detenido esperando un permiso, o ya le contestaron"""
+    session = str(data.get("session_id") or "default")
+    now = time.time()
+    os.makedirs(STATE_DIR, exist_ok=True)
+    with open(os.path.join(STATE_DIR, f"{session}.json"), "a+") as fh:
+        fcntl.flock(fh, fcntl.LOCK_EX)
+        fh.seek(0)
+        try:
+            state = json.loads(fh.read() or "{}")
+        except Exception:
+            state = {}
+        if not state:
+            state = new_turn_state("", now)
+            state["project"] = basename(data.get("cwd", ""))
+        if waiting:
+            wait_for_user(state, "permission", message)
+        else:
+            state["state"] = "working"
+            state["icon"], state["action"] = "sparkle", "Continuando…"
+        fh.seek(0)
+        fh.truncate()
+        json.dump(state, fh)
+    post(summary(session, "PermissionRequest", state, now))
+
+
 def main():
     try:
         data = json.loads(sys.stdin.read() or "{}")
@@ -194,6 +248,8 @@ def main():
         if event == "PreToolUse":
             state["state"] = "working"
             state["icon"], state["action"] = describe_tool(tool_name, tool_input)
+            if tool_name in ("AskUserQuestion", "ExitPlanMode"):
+                wait_for_user(state, "question", "Claude tiene una pregunta")
         elif event == "PostToolUse":
             if state.get("state") == "waiting":
                 # El usuario ya respondió al permiso: no dejar el aviso pegado
@@ -211,9 +267,14 @@ def main():
                 if f and f not in state["files"]:
                     state["files"].append(f)
         elif event == "Notification":
-            state["state"] = "waiting"
-            state["icon"] = "hand.raised"
-            state["action"] = short(data.get("message") or "Esperando tu respuesta")
+            kind = data.get("notification_type", "")
+            if kind not in ("", "permission_prompt", "elicitation_dialog", "elicitation_url_dialog", "agent_needs_input"):
+                return  # "Sigues ahí" después de terminar (idle_prompt), inicio de sesión…: no está detenido
+            message = data.get("message") or "Esperando tu respuesta"
+            asks_permission = kind == "permission_prompt" or "permission" in message.lower()
+            if not kind and not asks_permission:
+                return
+            wait_for_user(state, "permission" if asks_permission else "question", message)
         elif event == "Stop":
             state["state"] = "done"
             state["progress"] = 1.0
@@ -231,23 +292,7 @@ def main():
         fh.truncate()
         json.dump(state, fh)
 
-    current = state.get("current_step")
-    steps = state.get("steps", [])
-    post({
-        "session": session[:8],
-        "event": event,
-        "state": state.get("state", "working"),
-        "title": state.get("title", ""),
-        "project": state.get("project", ""),
-        "progress": state.get("progress", 0.0),
-        "steps": steps,
-        "stepIndex": current,
-        "action": state.get("action", ""),
-        "icon": state.get("icon", "sparkle"),
-        "tools": state.get("tools", 0),
-        "files": state.get("files", []),
-        "startedAt": state.get("started_at", now),
-    })
+    post(summary(session, event, state, now))
     if event == "SessionEnd":
         try:
             os.remove(path)

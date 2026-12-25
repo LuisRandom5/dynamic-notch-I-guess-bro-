@@ -1,25 +1,39 @@
 import AppKit
 
-/// Cuándo avisar de una ventana que espera la contraseña. Pura, para poder probarla.
-struct PasswordPromptReminder {
+/// Cuándo avisar en la tele de algo que te espera en la Mac. Pura, para poder probarla.
+struct AttentionReminder {
     /// Si estás frente a la Mac la contestas antes de esto y no hace falta avisar
     static let grace: TimeInterval = 5
     static let repeatEvery: TimeInterval = 120
     static let maxNotices = 5
 
+    /// Una ventana se ve cerrarse; de Claude no siempre se sabe cuándo le contestaste (en su propia app no avisa hasta que
+    /// termina el comando). Ahí, usar la Mac después de que preguntó cuenta como atendido.
+    var endsWhenAttended = false
+    private var wasAttended = false
+
     private var shownSince: Date?
     private var lastNotice: Date?
     private var notices = 0
 
+    /// Segundos sin tocar el teclado ni el mouse
+    static var idle: TimeInterval {
+        CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!)
+    }
+
     /// - idle: segundos sin tocar el teclado ni el mouse
     mutating func shouldNotify(isShowing: Bool, idle: TimeInterval, now: Date) -> Bool {
         guard isShowing else {
-            self = PasswordPromptReminder()
+            self = AttentionReminder(endsWhenAttended: endsWhenAttended)
             return false
         }
         let since = shownSince ?? now
         shownSince = since
-        guard now.timeIntervalSince(since) >= Self.grace, idle >= Self.grace, notices < Self.maxNotices else { return false }
+        let waited = now.timeIntervalSince(since)
+        // (2 s de margen: al llegar la pregunta puedes estar todavía soltando el mouse)
+        if endsWhenAttended, waited > 2, idle < waited - 2 { wasAttended = true }
+        guard !wasAttended else { return false }
+        guard waited >= Self.grace, idle >= Self.grace, notices < Self.maxNotices else { return false }
         if let lastNotice, now.timeIntervalSince(lastNotice) < Self.repeatEvery { return false }
         lastNotice = now
         notices += 1
@@ -38,7 +52,7 @@ final class PasswordPromptMonitor {
 
     private var observation: NSKeyValueObservation?
     private var timer: Timer?
-    private var reminder = PasswordPromptReminder()
+    private var reminder = AttentionReminder()
 
     private init() {}
 
@@ -66,14 +80,13 @@ final class PasswordPromptMonitor {
         } else if !isRunning, timer != nil {
             timer?.invalidate()
             timer = nil
-            reminder = PasswordPromptReminder()
+            reminder = AttentionReminder()
         }
     }
 
     private func check() {
         guard let pid = agentPid else { return agentMayHaveChanged() }
-        let idle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!)
-        guard reminder.shouldNotify(isShowing: Self.hasWindow(pid: pid), idle: idle, now: Date()) else { return }
+        guard reminder.shouldNotify(isShowing: Self.hasWindow(pid: pid), idle: AttentionReminder.idle, now: Date()) else { return }
         DNDLogger.log("PasswordPromptMonitor: la Mac espera una contraseña")
         TVNotifier.shared.announcePasswordPrompt()
     }

@@ -12,6 +12,9 @@ Cuando Claude necesita permiso para una herramienta, muestra en el notch qué qu
 import json
 import os
 import sys
+
+sys.dont_write_bytecode = True
+
 import urllib.request
 
 AUTHORIZE_URL = "http://127.0.0.1:48123/authorize"
@@ -42,6 +45,15 @@ def describe(tool_name, tool_input):
     return (f"Usar {tool_name.split('__')[-1]}", f"Claude quiere usar {tool_name}", short(detail, 400))
 
 
+def tell_notch(data, waiting, message=""):
+    """Para la bolita y el aviso de la tele. Si nadie contesta en la isla, sigue "esperando" en la ventana de Claude."""
+    try:
+        import claude_notch_hook
+        claude_notch_hook.report_permission(data, waiting, message)
+    except Exception:
+        pass
+
+
 def main():
     try:
         data = json.loads(sys.stdin.read() or "{}")
@@ -61,6 +73,7 @@ def main():
             {"id": "allow", "label": "Permitir", "isPrimary": True},
         ],
     }
+    tell_notch(data, True, message)
     try:
         req = urllib.request.Request(
             AUTHORIZE_URL,
@@ -74,6 +87,8 @@ def main():
         return  # Notch cerrado, timeout (408) o error: Claude sigue con su diálogo normal
 
     decision = answer.get("decision") or answer.get("action")
+    if decision in ("allow", "deny"):
+        tell_notch(data, False)
     if decision == "allow":
         out = {"behavior": "allow"}
     elif decision == "deny":
