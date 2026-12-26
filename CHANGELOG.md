@@ -26,6 +26,12 @@
 ### Capturas de pantalla en la repisa
 - Al tomar una captura aparece 10 minutos en la repisa: se arrastra, se copia como imagen o se tira a la Papelera. El archivo se queda donde macOS lo guardó. Hasta 3 a la vez; se apaga en Ajustes › Repisa de archivos.
 
+### La isla ya no se pierde
+- A veces, al salir de un video a pantalla completa, macOS la dejaba en otro escritorio: recibía los gestos pero no se veía. Ahora se da cuenta y se regresa sola.
+
+### Micrófono y cámara en uso
+- La bolita lleva su propio ícono: micrófono naranja, cámara verde y onda roja en Notas de Voz. Antes salía siempre el punto rojo de "grabando".
+
 ### Lo último que copiaste
 - La repisa puede enseñar también lo último que copiaste (textos, enlaces e imágenes): un clic lo vuelve a copiar. Se cambia entre "Archivos" y "Copiado" donde estaba el título; el aspecto es el mismo.
 - Viene apagado. En Ajustes › Repisa de archivos eliges dónde se ve (la repisa, el ícono de la barra de menús o los dos), qué se guarda, cuántos y cuándo se borran.

@@ -390,6 +390,14 @@ public final class AgentIPCService {
             }
             sendHTTPResponse(connection: connection, statusCode: 200, statusText: "OK", jsonObject: ["status": "ok"])
             
+        case ("POST", "/debug/lose-island"):
+            // Diagnóstico: amarra la isla a otro escritorio, como lo hizo macOS, para ver si regresa sola
+            // ({"space": 2397}, uno que no sea el que ves)
+            let space = ((try? JSONSerialization.jsonObject(with: bodyData)) as? [String: Any])?["space"] as? Int ?? 0
+            var ok = false
+            DispatchQueue.main.sync { ok = IslandPresence.shared.loseForDiagnostics(space: space) }
+            sendHTTPResponse(connection: connection, statusCode: 200, statusText: "OK", jsonObject: ["ok": ok])
+            
         case ("GET", "/debug/clipboard"), ("POST", "/debug/clipboard"):
             // Diagnóstico: cuánto hay y si macOS deja leer (nunca el contenido). POST {"place": "shelf", "demo": true, "page": "copied"}
             let json = (try? JSONSerialization.jsonObject(with: bodyData) as? [String: Any]) ?? [:]

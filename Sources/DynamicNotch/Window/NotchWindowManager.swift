@@ -103,6 +103,33 @@ public final class NotchWindowManager: ObservableObject {
         previous.activate()
     }
     
+    // MARK: - Si macOS pierde la ventana (IslandPresence)
+
+    /// Repetirle el mismo valor no hace nada: hay que quitarlo y volverlo a poner
+    func reassertPanel() {
+        guard let panel, !isHiddenForFullScreen else { return }
+        let behavior = panel.collectionBehavior
+        panel.collectionBehavior = []
+        panel.collectionBehavior = behavior
+        panel.orderFrontRegardless()
+    }
+
+    /// Otra ventana con el mismo contenido: la isla sigue igual que estaba
+    func replacePanel() {
+        guard let old = panel, let content = hitTestView, !isHiddenForFullScreen else { return }
+        let new = NotchPanel(contentRect: old.frame)
+        new.isReleasedWhenClosed = false
+        old.isReleasedWhenClosed = false
+        old.contentView = nil
+        old.orderOut(nil)
+        new.contentView = content
+        new.setFrame(old.frame, display: true)
+        new.allowsKeyInput = old.allowsKeyInput
+        panel = new
+        new.orderFrontRegardless()
+        updateHitAreaForCurrentState()
+    }
+
     /// Pantalla completa con reproducción: el notch se desvanece y no recibe eventos hasta salir
     public private(set) var isHiddenForFullScreen = false
     
@@ -137,6 +164,7 @@ public final class NotchWindowManager: ObservableObject {
                 context.timingFunction = CAMediaTimingFunction(name: .easeOut)
                 panel.animator().alphaValue = 1
             }
+            IslandPresence.shared.check(after: 1)
         }
     }
     

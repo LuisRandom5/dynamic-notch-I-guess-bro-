@@ -221,8 +221,8 @@ public struct NotchBolitaView: View {
                         .foregroundColor(ShelfActivityProvider.blue)
                         .contentTransition(.numericText())
                 }
-            } else if activity.kind == .recording {
-                // Punto de grabación circular rojo minimalista idéntico a iOS
+            } else if activity.kind == .recording && iconName.hasPrefix("record") {
+                // Punto rojo sólo al grabar; micrófono, cámara y Notas de Voz llevan su propio icono
                 Circle()
                     .fill(Color(red: 0.98, green: 0.26, blue: 0.22))
                     .frame(width: size * 0.21, height: size * 0.21)
