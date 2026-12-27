@@ -390,6 +390,22 @@ public final class AgentIPCService {
             }
             sendHTTPResponse(connection: connection, statusCode: 200, statusText: "OK", jsonObject: ["status": "ok"])
             
+        case ("POST", "/debug/now-playing"):
+            // Diagnóstico: lo que diría macOS si otra app tomara "Ahora suena" ({"title": "Reel", "source": "Safari", "isPlaying": true})
+            let json = ((try? JSONSerialization.jsonObject(with: bodyData)) as? [String: Any]) ?? [:]
+            if let title = json["title"] as? String {
+                let isPlaying = json["isPlaying"] as? Bool ?? true
+                let track = MusicTrack(title: title, artist: "", album: "", artwork: nil, isPlaying: isPlaying, playbackPosition: 0, duration: 30,
+                                       appSource: json["source"] as? String ?? "Safari")
+                DispatchQueue.main.async { NowPlayingService.shared.onTrackChanged?(track, isPlaying) }
+            }
+            var info: [String: Any] = [:]
+            DispatchQueue.main.sync {
+                let track = MusicService.shared.currentTrack
+                info = ["title": track.title, "source": track.appSource, "isPlaying": track.isPlaying, "elsewhere": PlaybackLocation.shared.isElsewhere]
+            }
+            sendHTTPResponse(connection: connection, statusCode: 200, statusText: "OK", jsonObject: info)
+            
         case ("POST", "/debug/desktop-swipe"):
             // Diagnóstico: el gesto de cambiar de escritorio sin cambiarlo ({"step": "began" | "landed" | "cancelled"})
             let json = (try? JSONSerialization.jsonObject(with: bodyData)) as? [String: Any]

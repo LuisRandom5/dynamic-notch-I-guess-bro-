@@ -95,6 +95,12 @@ public final class MusicService: ObservableObject {
                     return
                 }
                 
+                // Un reel o un video encima de tu música no la quita de la isla
+                if Self.musicKeepsItsPlace(current: self.currentTrack, isElsewhere: PlaybackLocation.shared.isElsewhere, incoming: track) {
+                    self.confirmMusicStillPlays()
+                    return
+                }
+                
                 var resolvedTrack = track
                 if resolvedTrack.appSource == "Spotify" || resolvedTrack.artwork == nil {
                     // La de Spotify se pide a Spotify: la de "Ahora suena" puede ser todavía la de la canción anterior
@@ -153,16 +159,21 @@ public final class MusicService: ObservableObject {
                                     return
                                 }
                                 
-                                print("[MusicService] Pausa confirmada tras debounce. Desactivando minirreproductor.")
-                                if !resolvedTrack.title.isEmpty {
-                                    var updated = resolvedTrack
-                                    updated.isPlaying = false
-                                    self.currentTrack = updated
-                                } else {
-                                    self.currentTrack.isPlaying = false
+                                // Lo que se calló era un reel o un video: ¿tu música seguía sonando abajo? macOS no lo dice (el
+                                // lugar de "Ahora suena" se queda con el navegador hasta que Spotify cambie de canción)
+                                self.recoverPlayingMusic { found in
+                                    guard !found, self.pauseDebounceTimer == nil else { return }
+                                    print("[MusicService] Pausa confirmada tras debounce. Desactivando minirreproductor.")
+                                    if !resolvedTrack.title.isEmpty {
+                                        var updated = resolvedTrack
+                                        updated.isPlaying = false
+                                        self.currentTrack = updated
+                                    } else {
+                                        self.currentTrack.isPlaying = false
+                                    }
+                                    self.hasActiveMusic = false
+                                    self.updateProgressTimer(isPlaying: false)
                                 }
-                                self.hasActiveMusic = false
-                                self.updateProgressTimer(isPlaying: false)
                             }
                         }
                     } else {
@@ -180,6 +191,73 @@ public final class MusicService: ObservableObject {
         NowPlayingService.shared.refreshNowPlaying()
     }
     
+    // MARK: - Música y otra cosa sonando a la vez
+
+    static func isMusicPlayer(_ source: String) -> Bool { ["Spotify", "Apple Music", "Music"].contains(source) }
+
+    /// Con la música sonando en otro aparato (la consola), lo que se oye en la Mac es lo otro: ahí sí toma la isla
+    static func musicKeepsItsPlace(current: MusicTrack, isElsewhere: Bool, incoming: MusicTrack) -> Bool {
+        isMusicPlayer(current.appSource) && current.isPlaying && !isElsewhere && !isMusicPlayer(incoming.appSource)
+    }
+
+    private var lastMusicCheck = Date.distantPast
+
+    /// Por si el reproductor se cerró sin avisar: si ya no suena, se deja pasar lo que haya
+    private func confirmMusicStillPlays() {
+        guard Date().timeIntervalSince(lastMusicCheck) > 5 else { return }
+        lastMusicCheck = Date()
+        recoverPlayingMusic { [weak self] found in
+            guard let self, !found, Self.isMusicPlayer(self.currentTrack.appSource) else { return }
+            DNDLogger.log("Música: el reproductor ya no suena; se muestra lo que esté sonando")
+            self.currentTrack.isPlaying = false
+            self.hasActiveMusic = false
+            self.updateProgressTimer(isPlaying: false)
+            NowPlayingService.shared.refreshNowPlaying()
+        }
+    }
+
+    /// Busca un reproductor que esté sonando de verdad y lo pone en la isla. Contesta en el hilo principal.
+    private func recoverPlayingMusic(then: @escaping (Bool) -> Void) {
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            guard let self else { return }
+            let track = self.playingTrack(app: "Spotify", bundleId: "com.spotify.client", source: "Spotify")
+                ?? self.playingTrack(app: "Music", bundleId: "com.apple.Music", source: "Apple Music")
+            DispatchQueue.main.async {
+                guard var track else { return then(false) }
+                track.artwork = self.knownArtwork(for: track)
+                if !SongIdentity(track).isSameSong(as: SongIdentity(self.currentTrack)) || !self.currentTrack.isPlaying {
+                    DNDLogger.log("Música: \(track.appSource) seguía sonando; regresa a la isla")
+                    AudioSpectrumEngine.shared.resetEnvelopes()
+                    self.currentTrack = track
+                    self.hasActiveMusic = true
+                    self.updateProgressTimer(isPlaying: true)
+                    AppState.shared.reconcileCompactMode()
+                    if track.artwork == nil { self.loadArtwork(for: track) }
+                }
+                then(true)
+            }
+        }
+    }
+
+    private func playingTrack(app: String, bundleId: String, source: String) -> MusicTrack? {
+        // Sin abrirlo: un `tell application` a una app cerrada la abre
+        guard !NSRunningApplication.runningApplications(withBundleIdentifier: bundleId).isEmpty else { return nil }
+        let script = """
+        tell application "\(app)"
+            if player state is playing then
+                return {name of current track, artist of current track, album of current track, player position as string, duration of current track as string}
+            end if
+        end tell
+        """
+        var error: NSDictionary?
+        guard let result = NSAppleScript(source: script)?.executeAndReturnError(&error), error == nil, result.numberOfItems == 5,
+              let title = result.atIndex(1)?.stringValue, !title.isEmpty else { return nil }
+        func number(_ index: Int) -> Double? { result.atIndex(index)?.stringValue.flatMap { Double($0.replacingOccurrences(of: ",", with: ".")) } }
+        return MusicTrack(title: title, artist: result.atIndex(2)?.stringValue ?? "", album: result.atIndex(3)?.stringValue ?? "", artwork: nil,
+                          isPlaying: true, playbackPosition: number(4) ?? 0,
+                          duration: source == "Spotify" ? Self.spotifySeconds(number(5)) : (number(5) ?? 180), appSource: source)
+    }
+
     private func setupDistributedNotifications() {
         let center = DistributedNotificationCenter.default()
         
@@ -296,6 +374,9 @@ public final class MusicService: ObservableObject {
             DispatchQueue.main.async {
                 AppState.shared.reconcileCompactMode()
             }
+        } else {
+            // Si abajo sonaba un video, ahora sí toma su lugar
+            NowPlayingService.shared.refreshNowPlaying()
         }
     }
     
@@ -334,6 +415,9 @@ public final class MusicService: ObservableObject {
             DispatchQueue.main.async {
                 AppState.shared.reconcileCompactMode()
             }
+        } else {
+            // Si abajo sonaba un video, ahora sí toma su lugar
+            NowPlayingService.shared.refreshNowPlaying()
         }
     }
     
