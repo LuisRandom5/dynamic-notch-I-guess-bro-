@@ -102,6 +102,8 @@ Conecta el ASUS. En **Isla Dinámica › Dónde se ve** elige su pantalla, y en 
 22ag. **Una sola vista:** con la isla abierta mantén presionada una bolita: la isla se cierra y queda su tarjeta. Con la tarjeta puesta abre la repisa: queda sólo la repisa. Nunca se ve aplastada.
 22ah. **Sin barras no escucha:** con música, pasa a Safari (sólo portada): a los 3 segundos se va el punto morado. Regresa a otra app: vuelven las barras y siguen la canción.
 22ai. **Contraseña copiada de un chat:** copia algo como Perro#2026: en "Copiado" sale con puntitos, se puede volver a copiar y se borra a los 5 minutos.
+22aj. **iMessage exacto:** contesta desde la isla un mensaje de alguien de confianza: llega a su chat y no a un grupo. Si no encuentra el chat, sale "Respuesta sin enviar" y queda copiada.
+22ak. **Contraseña en la tele:** cuando el Llavero pregunte, el aviso sale en la tele a los 3 segundos y se quita al ponerla.
 22af. **Casa TV sola:** apaga la tele desde la corriente, préndela y espera un minuto sin abrir nada; en el banco de pruebas › Casa y tele manda un aviso.
 22f. **Teclas de brillo:** suben y bajan igual que antes, también después de que macOS cambie el brillo solo.
 

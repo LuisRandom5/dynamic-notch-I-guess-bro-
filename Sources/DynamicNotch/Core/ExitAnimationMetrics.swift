@@ -23,8 +23,8 @@ public struct ExitAnimationMetrics {
     public static let shapeOpenDamping: Double = 0.90
     
     // Morphing hacia la píldora compacta con música activa
-    public static let compactMorphResponse: Double = 0.52      // response 0.52 (cierre un poco más pausado, curva orgánica continua)
-    public static let compactMorphDamping: Double = 0.86       // damping 0.86 (asentamiento sedoso estilo Apple)
+    public static let compactMorphResponse: Double = 0.38      // response 0.38 (cierre ágil; con 0.52 la cola del resorte se sentía lenta)
+    public static let compactMorphDamping: Double = 0.88       // damping 0.88 (se asienta casi sin rebote)
     
     // Notificaciones Card (Carga MagSafe / Batería Baja / AirDrop / Pop-ups grandes)
     // Curva de aceleración y desaceleración suave estilo macOS (críticamente amortiguada, sin rebotes ni overshoot)

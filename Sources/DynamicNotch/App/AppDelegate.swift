@@ -487,6 +487,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         DownloadsActivityProvider.shared.start()
         CalendarActivityProvider.shared.start()
         // Antes que Casa: al leer su contraseña es cuando macOS suele preguntar
+        TVNotifier.shared.start()
         PasswordPromptMonitor.shared.start()
         // Para no tapar los menús de la app activa
         MenuBarSpace.shared.start()

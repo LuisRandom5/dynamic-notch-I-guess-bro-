@@ -14,7 +14,15 @@ class NoticeMotionTest {
 
     @Test fun leavesContentFirst() {
         assertEquals(NoticeMotion.Frame(1f, 1f), NoticeMotion.leaving(0f))
-        assertTrue(NoticeMotion.leaving(60f).let { it.content == 0f && it.expansion > 0.8f })
-        assertEquals(0f, NoticeMotion.leaving(NoticeMotion.EXIT.toFloat()).expansion, 0.001f)
+        assertTrue(NoticeMotion.leaving(90f).let { it.content == 0f && it.expansion > 0.4f && it.shell == 1f })
+        val end = NoticeMotion.leaving(NoticeMotion.EXIT.toFloat())
+        assertEquals(0f, end.expansion, 0.001f)
+        assertEquals(0f, end.shell, 0.001f)
+    }
+
+    /** Antes la cápsula todavía iba a la mitad en su último cuadro y desaparecía de golpe */
+    @Test fun closesWithoutJumping() {
+        val steps = (0..NoticeMotion.EXIT.toInt() step 16).map { NoticeMotion.leaving(it.toFloat()) }
+        assertTrue(steps.zipWithNext().all { (a, b) -> a.expansion - b.expansion < 0.15f && a.shell - b.shell < 0.2f })
     }
 }

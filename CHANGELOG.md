@@ -29,6 +29,17 @@
 ### La isla ya no se pierde
 - A veces, al salir de un video a pantalla completa, macOS la dejaba en otro escritorio: recibía los gestos pero no se veía. Ahora se da cuenta y se regresa sola.
 
+### Avisos de la tele al momento
+- La conexión con la tele queda lista al abrir la app: el primer aviso fallaba siempre, tardaba unos 6 segundos y a veces salía por PiPup. PiPup ya sólo se usa si la tele no tiene Casa TV.
+- "Tu Mac pide tu contraseña" sale a los 2 o 3 segundos (antes 8) y se quita de la tele en cuanto la pones.
+- Casa TV 1.9: al irse, la cápsula se junta en un círculo y se cierra; antes desaparecía a la mitad.
+
+### Salidas más ágiles
+- La isla se cierra y las bolitas se guardan más rápido.
+
+### Contestar iMessage
+- Sólo manda si el nombre coincide completo con un chat de una persona o con el nombre de un grupo. Antes bastaba una parte del nombre, y contaba cualquier grupo donde estuviera. Si no encuentra el chat, no manda nada: la respuesta queda copiada y te avisa.
+
 ### Barras, bolitas y batería
 - Los graves se marcan más: cada golpe llega hasta arriba (y un poco más alto que las demás barras) y entre golpes la barra baja casi por completo.
 - Sin barras a la vista (la isla con la pura portada, guardada, en pantalla completa o con la pantalla apagada) deja de escuchar el audio de la Mac: sin punto morado y con cerca de la mitad del gasto.

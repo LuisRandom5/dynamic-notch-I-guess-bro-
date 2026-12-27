@@ -118,6 +118,7 @@ class NoticeOverlay(private val context: Context, private val corner: () -> Int)
         handler.removeCallbacks(hide)
         val card = (root as? FrameLayout)?.getChildAt(0) as? NoticeCard ?: return
         card.onReady = null
+        card.isLeaving = true
         animate(card, entering = false) {
             remove()
             handler.postDelayed({ if (current == null) next() }, 400)

@@ -72,6 +72,7 @@ class WatcherService : Service() {
                 store.corner = it.corner
                 main.post { overlay.show(it.notice) }
             }
+            ACTION_CLEAR -> macClearKey(intent.getStringExtra(EXTRA_NOTICE))?.let { main.post { overlay.clear(it) } }
             ACTION_TEST -> main.post {
                 overlay.show(Notice("test", "Así se ven los avisos", "Casa TV · funciona sin la Mac", NoticeIcon.WASHER,
                     AlertEngine.BLUE, 8))
@@ -203,6 +204,7 @@ class WatcherService : Service() {
         const val ACTION_RELOAD = "reload"
         const val ACTION_TEST = "test"
         const val ACTION_SHOW = "show"
+        const val ACTION_CLEAR = "clear"
         private const val EXTRA_NOTICE = "n"
         private const val PENDING_LIMIT = 6 * 60 * 60 * 1000L
 

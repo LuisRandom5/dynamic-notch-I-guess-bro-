@@ -29,11 +29,21 @@ data class MacNotice(val notice: Notice, val corner: Int) {
     }
 }
 
+/** La Mac avisa que algo ya no aplica (ya pusiste la contraseña): {"key": "...", "clear": true} */
+fun macClearKey(encoded: String?): String? = try {
+    val o = JSONObject(String(Base64.getDecoder().decode(encoded)))
+    if (o.optBoolean("clear")) o.getString("key").takeIf { it.isNotBlank() }?.let { "mac:" + it.take(80) } else null
+} catch (_: Exception) {
+    null
+}
+
 /** Contesta en `data` qué pasó, para que la Mac sepa si tiene que mostrarlo de otra forma */
 class MacReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val encoded = intent.getStringExtra("n")
         resultData = when {
+            macClearKey(encoded) != null ->
+                if (WatcherService.start(context, WatcherService.ACTION_CLEAR, encoded)) "cleared" else "failed"
             MacNotice.parse(encoded) == null -> "invalid"
             !Settings.canDrawOverlays(context) -> "no-permission"
             !context.getSystemService(PowerManager::class.java).isInteractive -> "screen-off"

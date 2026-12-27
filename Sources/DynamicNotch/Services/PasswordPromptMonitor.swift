@@ -63,8 +63,15 @@ final class PasswordPromptMonitor {
 
     private var observation: NSKeyValueObservation?
     private var timer: Timer?
-    private static let rules = AttentionReminder(grace: 8, quiet: 3, repeatEvery: 60)
+    private static let rules = AttentionReminder(grace: 2, quiet: 1, repeatEvery: 60)
     private var reminder = PasswordPromptMonitor.rules
+    private var isShowing = false {
+        didSet {
+            guard isShowing != oldValue else { return }
+            DNDLogger.log("PasswordPromptMonitor: \(isShowing ? "apareció" : "se cerró") la ventana de contraseña")
+            if !isShowing { TVNotifier.shared.passwordPromptEnded() }
+        }
+    }
 
     private init() {}
 
@@ -93,12 +100,14 @@ final class PasswordPromptMonitor {
             timer?.invalidate()
             timer = nil
             reminder = Self.rules
+            isShowing = false
         }
     }
 
     private func check() {
         guard let pid = agentPid else { return agentMayHaveChanged() }
-        guard reminder.shouldNotify(isShowing: Self.hasWindow(pid: pid), idle: AttentionReminder.typingIdle, now: Date()) else { return }
+        isShowing = Self.hasWindow(pid: pid)
+        guard reminder.shouldNotify(isShowing: isShowing, idle: AttentionReminder.typingIdle, now: Date()) else { return }
         DNDLogger.log("PasswordPromptMonitor: la Mac espera una contraseña")
         TVNotifier.shared.announcePasswordPrompt()
     }

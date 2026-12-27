@@ -152,14 +152,25 @@ public final class TVNotifier: ObservableObject {
         didSet { UserDefaults.standard.set(announcesPasswordPrompts, forKey: "tvAnnouncesPasswordPrompts") }
     }
 
+    nonisolated static let passwordKey = "password"
+    private var isPasswordPending = false
+
     public func announcePasswordPrompt() {
         guard announcesPasswordPrompts else { return }
+        isPasswordPending = true
         notify(Self.passwordNotice(), isTest: true)
+    }
+
+    /// Ya la pusiste (o cancelaste)
+    func passwordPromptEnded() {
+        guard isPasswordPending else { return }
+        isPasswordPending = false
+        clear(key: Self.passwordKey)
     }
 
     nonisolated static func passwordNotice() -> Notice {
         Notice(title: L("Tu Mac pide tu contraseña"), message: L("Te está esperando para continuar"),
-               symbol: "lock.fill", tint: DesignTokens.orange, duration: 20)
+               symbol: "lock.fill", tint: DesignTokens.orange, duration: 30, key: passwordKey)
     }
 
     /// Un aviso: se dibuja como la isla (SwiftUI) y viaja como PNG con transparencia
@@ -316,21 +327,79 @@ public final class TVNotifier: ObservableObject {
     }
 
     static let retryDelays: [TimeInterval] = [4, 10, 20]
+    /// Recién abierta la app o despierta la Mac, macOS tarda un instante en dejarla usar la red local
+    static let quickRetryDelays: [TimeInterval] = [0, 0.5, 1, 2]
+
+    /// Casa TV ya mostró algún aviso en esta tele: si no contesta es la red, no que falte. PiPup sólo es para quien no la tiene
+    private var knowsCasaTV: Bool {
+        get { UserDefaults.standard.bool(forKey: "tvAppSeen") }
+        set { if newValue != knowsCasaTV { UserDefaults.standard.set(newValue, forKey: "tvAppSeen") } }
+    }
+
+    private var wakeObserver: NSObjectProtocol?
+
+    /// Deja lista la conexión con la tele, para que el primer aviso salga al momento
+    public func start() {
+        guard wakeObserver == nil else { return }
+        wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { _ in
+            Task { @MainActor in await TVNotifier.shared.warmUp() }
+        }
+        Task { await warmUp() }
+    }
+
+    private func warmUp() async {
+        guard isReady else { return }
+        for delay in [1.0, 2, 4, 8, 15] {
+            try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+            // Las dos: la red de la app y la de adb piden permiso por separado
+            let hasApp = await refreshTVApp()
+            if hasApp { knowsCasaTV = true }
+            if await TVRemote.shared.connect() {
+                DNDLogger.log("Tele: conexión lista\(hasApp ? " (Casa TV)" : "")")
+                return
+            }
+        }
+    }
+
+    /// Lo que decía el aviso ya no aplica (p. ej. ya pusiste la contraseña): se quita de la tele
+    private func clear(key: String) {
+        guard isReady, knowsCasaTV,
+              let payload = try? JSONSerialization.data(withJSONObject: ["key": key, "clear": true] as [String: Any]) else { return }
+        Task { _ = await TVRemote.shared.showInCasaTV(payload) }
+    }
 
     /// Primero Casa TV; si no está, PiPup
     private func send(_ notice: Notice, retry: Bool, isTest: Bool = false, attempt: Int = 0) async {
         if let payload = Self.casaTVPayload(notice, corner: corner) {
-            switch await TVRemote.shared.showInCasaTV(payload) {
-            case .shown:
-                lastResult = L("Último aviso enviado") + " · " + Date().formatted(date: .omitted, time: .shortened)
-                DNDLogger.log("Tele: aviso mostrado por Casa TV (\(notice.title))")
+            var isUnreachable = false
+            attempts: for delay in knowsCasaTV ? Self.quickRetryDelays : [0] {
+                if delay > 0 { try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000)) }
+                isUnreachable = false
+                switch await TVRemote.shared.showInCasaTV(payload) {
+                case .shown:
+                    knowsCasaTV = true
+                    lastResult = L("Último aviso enviado") + " · " + Date().formatted(date: .omitted, time: .shortened)
+                    DNDLogger.log("Tele: aviso mostrado por Casa TV (\(notice.title))")
+                    return
+                case .screenOff:
+                    lastResult = L("La tele está apagada")
+                    if retry && !isTest { hold(notice) }
+                    return
+                case .unavailable:
+                    break attempts
+                case .unreachable:
+                    isUnreachable = true
+                }
+            }
+            if isUnreachable && knowsCasaTV {
+                if retry, let name = tvName, let tv = await findTV(named: name), tv.host != tvHost {
+                    DNDLogger.log("Tele: \(name) ahora está en \(tv.host)")
+                    choose(tv)
+                    await send(notice, retry: false, isTest: isTest, attempt: attempt)
+                    return
+                }
+                await giveUpForNow(notice, retry: retry, isTest: isTest, attempt: attempt)
                 return
-            case .screenOff:
-                lastResult = L("La tele está apagada")
-                if retry && !isTest { hold(notice) }
-                return
-            case .unavailable:
-                break
             }
         }
         guard let host = tvHost, let url = URL(string: "http://\(host):\(Self.port)/notify") else { return }
@@ -362,18 +431,23 @@ public final class TVNotifier: ObservableObject {
                 await send(notice, retry: false, isTest: isTest, attempt: attempt)
                 return
             }
-            // Los que sólo sabe la Mac (Claude, contraseña) se perdían aquí: recién abierta la app o despierta la Mac, la red
-            // y adb tardan unos segundos
-            if isTest, attempt < Self.retryDelays.count {
-                DNDLogger.log("Tele: \(notice.title) se reintenta en \(Int(Self.retryDelays[attempt])) s")
-                try? await Task.sleep(nanoseconds: UInt64(Self.retryDelays[attempt] * 1_000_000_000))
-                await send(notice, retry: false, isTest: true, attempt: attempt + 1)
-                return
-            }
-            lastResult = L("La tele no contestó: ¿está prendida y con Casa TV o PiPup?")
-            // Apagada del todo (sin red): igual que con la pantalla apagada, el aviso espera a que la prendan
-            if retry && !isTest { hold(notice) }
+            await giveUpForNow(notice, retry: retry, isTest: isTest, attempt: attempt)
         }
+    }
+
+    private func giveUpForNow(_ notice: Notice, retry: Bool, isTest: Bool, attempt: Int) async {
+        // Los que sólo sabe la Mac (Claude, contraseña) se perdían aquí
+        if isTest, attempt < Self.retryDelays.count {
+            DNDLogger.log("Tele: \(notice.title) se reintenta en \(Int(Self.retryDelays[attempt])) s")
+            try? await Task.sleep(nanoseconds: UInt64(Self.retryDelays[attempt] * 1_000_000_000))
+            // Ya no hace falta (pusiste la contraseña mientras tanto)
+            guard notice.key != Self.passwordKey || isPasswordPending else { return }
+            await send(notice, retry: false, isTest: true, attempt: attempt + 1)
+            return
+        }
+        lastResult = L("La tele no contestó: ¿está prendida y con Casa TV o PiPup?")
+        // Apagada del todo (sin red): igual que con la pantalla apagada, el aviso espera a que la prendan
+        if retry && !isTest { hold(notice) }
     }
 
     /// El aviso animado: la Mac sirve el GIF y PiPup lo descarga (con JSON y una dirección; subido no se anima)

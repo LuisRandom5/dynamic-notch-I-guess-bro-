@@ -509,53 +509,90 @@ public final class MessagesObserverService: ObservableObject {
         let trimmed = message.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         
-        let escapedMsg = trimmed.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
-        let escapedRecipient = recipient.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
+        guard let target = Self.exactRecipient(recipient) else { return Self.keepReply(trimmed, recipient: nil) }
+        let scriptSource = Self.replyScript(message: trimmed, recipient: target)
         
-        let scriptSource = """
+        queue.async {
+            var errorInfo: NSDictionary?
+            let result = NSAppleScript(source: scriptSource)?.executeAndReturnError(&errorInfo).stringValue
+            if let errorInfo {
+                DNDLogger.log("MessagesObserverService: Error enviando respuesta AppleScript: \(errorInfo[NSAppleScript.errorNumber] ?? "?")")
+            }
+            if result == "sent" {
+                DNDLogger.log("MessagesObserverService: ✅ Respuesta enviada a '\(recipient)' vía iMessage: \(DNDLogger.redact(trimmed))")
+            } else {
+                DNDLogger.log("MessagesObserverService: ⚠️ Ningún chat se llama exactamente '\(recipient)'; la respuesta queda copiada y no se envía")
+                DispatchQueue.main.async { Self.keepReply(trimmed, recipient: recipient) }
+            }
+        }
+    }
+
+    /// Los avisos traen marcas invisibles alrededor de los nombres. Un teléfono se compara por sus puros números.
+    static func exactRecipient(_ raw: String) -> String? {
+        let invisible = CharacterSet(charactersIn: "\u{200E}\u{200F}\u{202A}\u{202B}\u{202C}\u{202D}\u{202E}\u{2066}\u{2067}\u{2068}\u{2069}\u{FEFF}")
+        let name = String(String.UnicodeScalarView(raw.unicodeScalars.filter { !invisible.contains($0) })).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return nil }
+        let phoneCharacters = CharacterSet(charactersIn: "+0123456789 ()-.\u{00A0}")
+        let digits = name.filter(\.isNumber)
+        if digits.count >= 7, name.unicodeScalars.allSatisfy(phoneCharacters.contains) { return (name.hasPrefix("+") ? "+" : "") + digits }
+        return name
+    }
+
+    /// Sólo manda si el nombre coincide COMPLETO: un grupo con ese nombre, o el chat de una sola persona que se llama así.
+    /// Antes bastaba una parte ("Ana" también era "Mariana") y contaba cualquier grupo donde estuviera.
+    static func replyScript(message: String, recipient: String) -> String {
+        func quoted(_ text: String) -> String {
+            "\"" + text.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\""
+        }
+        // A un teléfono o correo se le puede escribir aunque no haya chat; a un nombre no
+        let isAddress = recipient.contains("@") || recipient.allSatisfy { $0.isNumber || $0 == "+" }
+        return """
+        set wanted to \(quoted(recipient))
+        set reply to \(quoted(message))
         tell application "Messages"
             set targetChat to missing value
             repeat with c in chats
                 try
-                    if (name of c as string) contains "\(escapedRecipient)" or (id of c as string) contains "\(escapedRecipient)" then
-                        set targetChat to c
-                        exit repeat
-                    end if
+                    if (name of c as string) is wanted then set targetChat to c
                 end try
-                repeat with p in participants of c
+                if targetChat is missing value then
                     try
-                        if (name of p as string) contains "\(escapedRecipient)" or (full name of p as string) contains "\(escapedRecipient)" or (handle of p as string) contains "\(escapedRecipient)" then
-                            set targetChat to c
-                            exit repeat
+                        if (count of participants of c) is 1 then
+                            set p to participant 1 of c
+                            if (name of p as string) is wanted or (full name of p as string) is wanted or (handle of p as string) is wanted then set targetChat to c
                         end if
                     end try
-                end repeat
+                end if
                 if targetChat is not missing value then exit repeat
             end repeat
-            
             if targetChat is not missing value then
-                send "\(escapedMsg)" to targetChat
-            else
-                try
-                    set iMessageService to 1st service whose service type is iMessage
-                    set newBuddy to participant "\(escapedRecipient)" of iMessageService
-                    send "\(escapedMsg)" to newBuddy
-                end try
+                send reply to targetChat
+                return "sent"
             end if
+            \(isAddress ? """
+            set iMessageService to 1st service whose service type is iMessage
+            send reply to participant wanted of iMessageService
+            return "sent"
+            """ : "return \"none\"")
         end tell
         """
-        
-        queue.async {
-            var errorInfo: NSDictionary?
-            if let script = NSAppleScript(source: scriptSource) {
-                script.executeAndReturnError(&errorInfo)
-                if let err = errorInfo {
-                    DNDLogger.log("MessagesObserverService: Error enviando respuesta AppleScript: \(err)")
-                } else {
-                    DNDLogger.log("MessagesObserverService: ✅ Respuesta enviada exitosamente a '\(recipient)' vía iMessage: \(DNDLogger.redact(trimmed))")
-                }
-            }
-        }
+    }
+
+    /// No se supo a quién: no se manda a otro lado; queda copiada y se avisa
+    private static func keepReply(_ message: String, recipient: String?) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(message, forType: .string)
+        ActivityCenter.shared.publish(LiveActivity(
+            id: "imessage_reply_not_sent",
+            kind: .generic,
+            style: .card,
+            title: L("Respuesta sin enviar"),
+            subtitle: recipient.map { String(format: L("No pude abrir el chat de %@. Tu respuesta quedó copiada: pégala ahí."), $0) }
+                ?? L("No supe a qué chat mandarla. Tu respuesta quedó copiada."),
+            tint: DesignTokens.green,
+            duration: 6,
+            onTap: { NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Messages.app")) }
+        ))
     }
     
     // MARK: - Simulación para Pruebas
