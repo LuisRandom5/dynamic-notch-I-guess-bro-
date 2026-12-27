@@ -230,7 +230,8 @@ public struct LockScreenPlayerView: View {
     private var heroEqualizerView: some View {
         AudioVisualizer(
             isPlaying: track.isPlaying,
-            colorMode: .fromArtwork(track.artwork)
+            colorMode: .fromArtwork(track.artwork),
+            isOnLockScreen: true
         )
     }
     

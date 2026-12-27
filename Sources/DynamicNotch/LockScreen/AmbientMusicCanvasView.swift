@@ -134,7 +134,7 @@ public struct AmbientMusicCanvasView: View {
             .padding(.horizontal, 44)
             .frame(maxWidth: .infinity)
             .overlay(alignment: .topTrailing) {
-                AudioVisualizer(isPlaying: track.isPlaying, colorMode: .fromArtwork(track.artwork))
+                AudioVisualizer(isPlaying: track.isPlaying, colorMode: .fromArtwork(track.artwork), isOnLockScreen: true)
                     .frame(width: 26, height: 14)
                     .padding(.top, 5)
             }

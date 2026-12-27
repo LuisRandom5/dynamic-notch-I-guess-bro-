@@ -205,12 +205,25 @@ def stopped_by_error(state, error):
     state["icon"] = "exclamationmark.triangle"
 
 
+def state_path(session):
+    name = "".join(c for c in session if c.isalnum() or c in "-_") or "default"
+    return os.path.join(STATE_DIR, f"{name}.json")
+
+
+def state_file(session):
+    """Trae el título de lo que pediste: sólo lo puede leer este usuario"""
+    os.makedirs(STATE_DIR, mode=0o700, exist_ok=True)
+    os.chmod(STATE_DIR, 0o700)
+    fh = os.fdopen(os.open(state_path(session), os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600), "r+")
+    os.fchmod(fh.fileno(), 0o600)
+    return fh
+
+
 def report_permission(data, waiting, message=""):
     """La usa claude_permission_hook.py: Claude está detenido esperando un permiso, o ya le contestaron"""
     session = str(data.get("session_id") or "default")
     now = time.time()
-    os.makedirs(STATE_DIR, exist_ok=True)
-    with open(os.path.join(STATE_DIR, f"{session}.json"), "a+") as fh:
+    with state_file(session) as fh:
         fcntl.flock(fh, fcntl.LOCK_EX)
         fh.seek(0)
         try:
@@ -240,9 +253,7 @@ def main():
     session = str(data.get("session_id") or "default")
     now = time.time()
 
-    os.makedirs(STATE_DIR, exist_ok=True)
-    path = os.path.join(STATE_DIR, f"{session}.json")
-    with open(path, "a+") as fh:
+    with state_file(session) as fh:
         fcntl.flock(fh, fcntl.LOCK_EX)  # Herramientas en paralelo: un escritor a la vez
         fh.seek(0)
         try:
@@ -329,7 +340,7 @@ def main():
     post(summary(session, event, state, now))
     if event == "SessionEnd":
         try:
-            os.remove(path)
+            os.remove(state_path(session))
         except Exception:
             pass
 

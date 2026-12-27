@@ -29,6 +29,16 @@
 ### La isla ya no se pierde
 - A veces, al salir de un video a pantalla completa, macOS la dejaba en otro escritorio: recibía los gestos pero no se veía. Ahora se da cuenta y se regresa sola.
 
+### Barras, bolitas y batería
+- Los graves se marcan más: cada golpe llega hasta arriba (y un poco más alto que las demás barras) y entre golpes la barra baja casi por completo.
+- Sin barras a la vista (la isla con la pura portada, guardada, en pantalla completa o con la pantalla apagada) deja de escuchar el audio de la Mac: sin punto morado y con cerca de la mitad del gasto.
+- Las bolitas salen y se guardan más rápido.
+- "Lo último que copiaste" mira menos seguido cuando no usas la Mac, y revisar en qué aparato suena la música cuesta menos.
+
+### Privacidad
+- Lo copiado que parece contraseña sale con puntitos y se borra a los 5 minutos.
+- El registro ya no guarda el texto de las respuestas que mandas desde la isla, y los archivos temporales de Claude sólo los puede leer tu usuario.
+
 ### Movimientos sin cortes
 - Al dar paso a los menús espera a que la otra app termine de aparecer y recoge sólo el lado que estorba, en un solo movimiento; antes se metía toda y volvía a salir, y con el cambio de app parecía un brinco.
 - Al deslizar entre escritorios se cierra al ritmo de los dedos y ya cerrada desaparece; si te regresas se vuelve a abrir, y al llegar se abre directo del lado correcto.

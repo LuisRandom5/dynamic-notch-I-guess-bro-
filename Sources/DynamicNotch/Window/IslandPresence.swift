@@ -16,7 +16,7 @@ final class IslandPresence {
 
     func start() {
         guard timer == nil else { return }
-        timer = PacedTimer(every: 10, saving: 20) { [weak self] in self?.check() }
+        timer = PacedTimer(every: 30, saving: 60) { [weak self] in self?.check() }
         let center = NSWorkspace.shared.notificationCenter
         for name in [NSWorkspace.activeSpaceDidChangeNotification, NSWorkspace.screensDidWakeNotification, NSWorkspace.didWakeNotification] {
             center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in self?.check(after: 1) }

@@ -23,11 +23,26 @@ struct ClipboardEntry: Identifiable, Equatable {
         switch content {
         case .image: return L("Imagen")
         case .text(let text):
+            if isSecret { return "••••••••" }
             if kind == .link, let host = URL(string: text.trimmingCharacters(in: .whitespacesAndNewlines))?.host {
                 return host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
             }
             return text.prefix(400).split(whereSeparator: \.isWhitespace).joined(separator: " ")
         }
+    }
+
+    /// Parece una contraseña (copiada de un chat o una nota): se puede volver a copiar, pero no se enseña
+    var isSecret: Bool {
+        guard kind == .text, case .text(let text) = content else { return false }
+        return Self.looksLikePassword(text)
+    }
+
+    /// Una sola palabra con letras, números y algún signo raro. Es una suposición: una contraseña de puras letras no se nota.
+    static func looksLikePassword(_ text: String) -> Bool {
+        let word = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard (8...64).contains(word.count), !word.contains(where: \.isWhitespace), !word.contains("/"), !word.contains("@.") else { return false }
+        let signs = Set("!#$%&*+=?¿¡^~<>{}[]|\\")
+        return word.contains(where: \.isLetter) && word.contains(where: \.isNumber) && word.contains(where: signs.contains)
     }
 
     var byteCount: Int {
@@ -52,10 +67,13 @@ final class ClipboardHistory: ObservableObject {
     @Published var page: Page = .files
 
     static let maxTextBytes = 1_000_000
+    /// Lo que parece contraseña se va pronto, elijas lo que elijas
+    static let secretLifetime: TimeInterval = 5 * 60
     /// Entre todas las imágenes; al pasarse se van las más viejas
     static let maxImageBytes = 40_000_000
 
-    private var timer: PacedTimer?
+    private var timer: Timer?
+    private var isWatching = false
     private var cancellables = Set<AnyCancellable>()
     private var lastChange = 0
     /// Leer puede esperar a que contestes el permiso de macOS: nunca en el hilo principal
@@ -82,14 +100,35 @@ final class ClipboardHistory: ObservableObject {
     }
 
     private func watch() {
-        guard timer == nil else { return }
+        guard !isWatching else { return }
+        isWatching = true
         // Lo que ya estaba copiado antes de prenderlo no se guarda
         lastChange = NSPasteboard.general.changeCount
         refreshAccess()
-        timer = PacedTimer(every: 0.6, saving: 1) { [weak self] in self?.check() }
+        scheduleCheck()
+    }
+
+    /// macOS no avisa cuando copias algo: hay que mirar. Seguido sólo mientras usas la Mac; sin tocarla no puedes copiar nada.
+    static func interval(idle: TimeInterval, isSaving: Bool, isScreenOff: Bool) -> TimeInterval {
+        if isScreenOff { return 10 }
+        if idle > 10 { return idle > 60 ? 5 : 2.5 }
+        return isSaving ? 1 : 0.6
+    }
+
+    private func scheduleCheck() {
+        guard isWatching else { return }
+        let interval = Self.interval(idle: AttentionReminder.idle, isSaving: EnergySaver.shared.isActive, isScreenOff: SystemIdleState.isScreenUnavailable)
+        let timer = Timer(timeInterval: interval, repeats: false) { [weak self] _ in
+            self?.check()
+            self?.scheduleCheck()
+        }
+        timer.tolerance = interval * 0.25
+        RunLoop.main.add(timer, forMode: .common)
+        self.timer = timer
     }
 
     private func stop() {
+        isWatching = false
         timer?.invalidate()
         timer = nil
         entries = []
@@ -100,6 +139,7 @@ final class ClipboardHistory: ObservableObject {
     private func check() {
         if let limit = AppState.shared.clipboardRetention.seconds, let oldest = entries.last?.date,
            Date().timeIntervalSince(oldest) > limit { tidy() }
+        if entries.contains(where: { $0.isSecret && Date().timeIntervalSince($0.date) > Self.secretLifetime }) { tidy() }
         let board = NSPasteboard.general
         guard board.changeCount != lastChange, !isReading else { return }
         refreshAccess()
@@ -119,7 +159,7 @@ final class ClipboardHistory: ObservableObject {
                 self.isReading = false
                 self.refreshAccess()
                 // Si copiaste otra cosa mientras se leía, esa entra en la siguiente vuelta
-                guard self.timer != nil, let entry, board.changeCount == change else { return }
+                guard self.isWatching, let entry, board.changeCount == change else { return }
                 self.insert(entry)
             }
         }
@@ -237,6 +277,7 @@ final class ClipboardHistory: ObservableObject {
         var imageBytes = 0
         let kept = entries.filter { entry in
             guard kinds.contains(entry.kind), lifetime.map({ now.timeIntervalSince(entry.date) <= $0 }) ?? true else { return false }
+            guard !entry.isSecret || now.timeIntervalSince(entry.date) <= secretLifetime else { return false }
             guard entry.kind == .image else { return true }
             imageBytes += entry.byteCount
             return imageBytes <= maxImageBytes

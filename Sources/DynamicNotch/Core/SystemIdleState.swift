@@ -19,6 +19,22 @@ public enum SystemIdleState {
         return screensAsleep || screenLocked || sessionInactive
     }
 
+    /// Cambió algo de lo de arriba (en el hilo principal)
+    static let didChange = Notification.Name("SystemIdleState.didChange")
+
+    /// Pantalla apagada u otro usuario en uso. Con la Mac bloqueada todavía se ve la pantalla de bloqueo
+    static var isDisplayOff: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return screensAsleep || sessionInactive
+    }
+
+    static var isScreenLocked: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return screenLocked
+    }
+
     public static func start() {
         guard observers.isEmpty else { return }
         // Estado al arrancar: si la app se abre con la Mac ya bloqueada o la pantalla dormida, no llega ningún aviso
@@ -60,6 +76,7 @@ public enum SystemIdleState {
         lock.lock()
         change()
         lock.unlock()
+        DispatchQueue.main.async { NotificationCenter.default.post(name: didChange, object: nil) }
         let unavailable = isScreenUnavailable
         if unavailable != wasUnavailable {
             DNDLogger.log("SystemIdleState: \(unavailable ? "pantalla no visible → sondeos en pausa" : "pantalla visible → sondeos reanudados")")

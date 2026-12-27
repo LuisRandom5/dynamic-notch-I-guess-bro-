@@ -552,7 +552,7 @@ public final class MessagesObserverService: ObservableObject {
                 if let err = errorInfo {
                     DNDLogger.log("MessagesObserverService: Error enviando respuesta AppleScript: \(err)")
                 } else {
-                    DNDLogger.log("MessagesObserverService: ✅ Respuesta enviada exitosamente a '\(recipient)' vía iMessage: '\(trimmed)'")
+                    DNDLogger.log("MessagesObserverService: ✅ Respuesta enviada exitosamente a '\(recipient)' vía iMessage: \(DNDLogger.redact(trimmed))")
                 }
             }
         }

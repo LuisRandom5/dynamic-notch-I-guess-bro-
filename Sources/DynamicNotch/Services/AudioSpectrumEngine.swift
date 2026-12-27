@@ -536,6 +536,9 @@ public final class AudioSpectrumEngine: ObservableObject {
             .sink { [weak self] isPlaying in
                 self?.updateCaptureForPlayback(isPlaying: isPlaying)
             }
+        LiveAudioDemand.shared.onChange = { [weak self] in
+            self?.updateCaptureForPlayback(isPlaying: MusicService.shared.currentTrack.isPlaying)
+        }
     }
     
     /// Opción de Ajustes "Barras que siguen la música".
@@ -564,6 +567,10 @@ public final class AudioSpectrumEngine: ObservableObject {
     /// Revisiones seguidas que dicen "otro aparato": una sola puede ser el arranque de la canción
     private var elsewhereStreak = 0
     private static let elsewhereCheckInterval: TimeInterval = 1.5
+    /// Preguntarle a Core Audio por cada programa cuesta: ya que se sabe dónde suena, casi nunca cambia
+    private static let settledCheckInterval: TimeInterval = 5
+    private static let checksBeforeSettling = 8
+    private var elsewhereChecks = 0
 
     /// Mientras suena algo revisa dónde. En otro aparato se suelta la captura: no gasta batería, no enciende el
     /// punto morado ni evita que la Mac se duerma. Las barras se quedan quietas (ver PlaybackLocation).
@@ -571,11 +578,18 @@ public final class AudioSpectrumEngine: ObservableObject {
         elsewhereTimer?.invalidate()
         elsewhereTimer = nil
         elsewhereStreak = 0
-        guard watch else { return }
-        let timer = Timer(timeInterval: Self.elsewhereCheckInterval, repeats: true) { [weak self] _ in
+        elsewhereChecks = 0
+        if watch { scheduleLocationCheck() }
+    }
+
+    private func scheduleLocationCheck() {
+        let interval = elsewhereChecks < Self.checksBeforeSettling || elsewhereStreak == 1 ? Self.elsewhereCheckInterval : Self.settledCheckInterval
+        elsewhereChecks += 1
+        let timer = Timer(timeInterval: interval, repeats: false) { [weak self] _ in
             self?.checkPlaybackLocation()
+            self?.scheduleLocationCheck()
         }
-        timer.tolerance = 0.4
+        timer.tolerance = interval * 0.25
         RunLoop.main.add(timer, forMode: .common)
         elsewhereTimer = timer
     }
@@ -612,11 +626,14 @@ public final class AudioSpectrumEngine: ObservableObject {
     }
 
     private func updateCaptureForPlayback(isPlaying: Bool) {
+        // Sólo se escucha si suena algo y hay barras a la vista
+        let isNeeded = isPlaying && LiveAudioDemand.shared.isNeeded
+        if isNeeded, tapIOProcID != nil, pendingCaptureRelease == nil, elsewhereTimer != nil { return }
         pendingCaptureRelease?.cancel()
         pendingCaptureRelease = nil
-        watchPlaybackLocation(isPlaying)
+        if isNeeded != (elsewhereTimer != nil) { watchPlaybackLocation(isNeeded) }
         
-        if isPlaying && Self.systemCaptureAllowed {
+        if isNeeded && Self.systemCaptureAllowed {
             // Seguía en otro aparato al pausar: checkPlaybackLocation enciende la captura si vuelve a esta Mac
             if isPlayingElsewhere && enableSystemAudioTap { return }
             isPlayingElsewhere = false
@@ -632,8 +649,11 @@ public final class AudioSpectrumEngine: ObservableObject {
         
         guard tapIOProcID != nil || aggregateDeviceID != 0 || tapID != 0 else { return }
         let release = DispatchWorkItem { [weak self] in
-            guard let self = self, !MusicService.shared.currentTrack.isPlaying else { return }
-            DNDLogger.log("AudioSpectrumEngine: ⏸ Sin reproducción → captura de audio apagada (sin indicador morado)")
+            guard let self = self else { return }
+            self.pendingCaptureRelease = nil
+            let isPlaying = MusicService.shared.currentTrack.isPlaying
+            guard !(isPlaying && LiveAudioDemand.shared.isNeeded) else { return }
+            DNDLogger.log("AudioSpectrumEngine: ⏸ \(isPlaying ? "Sin barras a la vista" : "Sin reproducción") → captura de audio apagada (sin indicador morado)")
             self.teardownProcessTap()
             self.isRealAudioActive = false
             self.isRunning = false
@@ -1297,7 +1317,7 @@ public final class AudioSpectrumEngine: ObservableObject {
                 
                 // Combinación: nivel sostenido + transitorio rítmico. En los graves pesa más el golpe (el bombo
                 // "patea" la barra); en el resto, 72/28 para que la voz y los platillos no salten de más.
-                let onsetWeight: Float = isBass ? 0.42 : 0.28
+                let onsetWeight: Float = isBass ? 0.50 : 0.28
                 let combined = sustainedRatio * (1 - onsetWeight) + onsetNormalized * onsetWeight * min(1.0, sustainedRatio * 1.3)
                 
                 // Compresión suave tipo tanh para evitar saturación en bandas altas
@@ -1364,8 +1384,9 @@ public final class AudioSpectrumEngine: ObservableObject {
         
         var smoothedLevels: [Float] = [0, 0, 0, 0, 0, 0]
         for i in 0..<6 {
-            let bandAttackScale: Float = (i <= 1) ? 0.80 : 1.0
-            let bandReleaseScale: Float = (i == 0) ? 0.90 : (i >= 4 ? 0.95 : 1.0)
+            let bandAttackScale: Float = (i <= 1) ? 0.62 : 1.0
+            // El bombo sube de golpe y se suelta pronto: así se nota cada golpe y no una barra siempre alta
+            let bandReleaseScale: Float = (i == 0) ? 0.70 : (i == 1 ? 0.82 : (i >= 4 ? 0.95 : 1.0))
             let attackCoeff = 1.0 - exp(-dt / (baseAttackSec * bandAttackScale))
             let releaseCoeff = 1.0 - exp(-dt / (baseReleaseSec * bandReleaseScale))
             

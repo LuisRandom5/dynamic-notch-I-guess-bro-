@@ -118,7 +118,8 @@ public struct NotchCompactView: View {
                     AudioVisualizer(
                         isPlaying: musicService.currentTrack.isPlaying,
                         colorMode: .fromArtwork(musicService.currentTrack.artwork),
-                        framesPerSecond: 30
+                        framesPerSecond: 30,
+                        isShown: !isGathered
                     )
                     .modifier(OptionalMatchedGeometry(id: "audioVisualizer", namespace: namespace))
                 }

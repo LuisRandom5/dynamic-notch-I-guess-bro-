@@ -1302,7 +1302,7 @@ public final class AgentIPCService {
             responseJson["reply"] = NSNull()
         }
         
-        DNDLogger.log("AgentIPCService: Respondiendo HTTP para id=\(activityId) -> action=\(actionId), reply=\(textReply ?? "nil")")
+        DNDLogger.log("AgentIPCService: Respondiendo HTTP para id=\(activityId) -> action=\(actionId), reply=\(textReply.map(DNDLogger.redact) ?? "nil")")
         sendHTTPResponse(
             connection: req.connection,
             statusCode: 200,

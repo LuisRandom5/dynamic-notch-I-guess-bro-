@@ -69,4 +69,19 @@ import Testing
         board.writeObjects([URL(fileURLWithPath: "/tmp/tarea.pdf") as NSURL])
         #expect(ClipboardHistory.read(board) == nil)
     }
+
+    @Test func possiblePasswordsAreHiddenAndShortLived() {
+        #expect(ClipboardHistory.tidied([text("Perro#2026")], kinds: [.text], limit: 5, lifetime: nil, now: Date()).first?.title == "••••••••")
+        #expect(ClipboardHistory.tidied([text("Perro#2026", age: 400)], kinds: [.text], limit: 5, lifetime: nil, now: Date()).isEmpty)
+        for normal in ["hola", "Tarea_final2.pdf", "luis2026@correo.com", "nos vemos a las 8!", "+52 81 1234 5678", "iPhone15Pro"] {
+            #expect(!text(normal).isSecret, "\(normal)")
+        }
+    }
+
+    @Test func looksLessOftenWhenNobodyIsThere() {
+        let now = ClipboardHistory.interval(idle: 0, isSaving: false, isScreenOff: false)
+        #expect(now < ClipboardHistory.interval(idle: 0, isSaving: true, isScreenOff: false))
+        #expect(ClipboardHistory.interval(idle: 30, isSaving: false, isScreenOff: false) > 2)
+        #expect(ClipboardHistory.interval(idle: 0, isSaving: false, isScreenOff: true) >= 10)
+    }
 }

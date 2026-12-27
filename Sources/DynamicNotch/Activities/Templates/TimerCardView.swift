@@ -341,6 +341,7 @@ public struct AudioMonitorMiniAppOverlayView: View {
             }
         }
         .padding(.horizontal, 4)
+        .modifier(NeedsLiveAudio(isActive: true))
     }
 }
 

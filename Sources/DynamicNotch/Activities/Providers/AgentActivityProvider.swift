@@ -451,7 +451,7 @@ public final class AgentActivityProvider: ObservableObject {
     /// Despacha la decisión tomada por el usuario (botón u opción tecleada) y descarta la actividad
     public func submitDecision(actionId: String, textReply: String? = nil) {
         guard let id = currentId else { return }
-        DNDLogger.log("AgentActivityProvider.submitDecision: id=\(id), action=\(actionId), text='\(textReply ?? "")'")
+        DNDLogger.log("AgentActivityProvider.submitDecision: id=\(id), action=\(actionId), text=\(DNDLogger.redact(textReply ?? ""))")
         onResponseSubmitted?(id, actionId, textReply)
         
         // Retroalimentación acústica y háptica minimalista tipo Apple

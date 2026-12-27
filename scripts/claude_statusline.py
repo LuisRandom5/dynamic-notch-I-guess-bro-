@@ -35,7 +35,8 @@ def main():
     }
     if usage["fiveHourUsed"] is not None or usage["sevenDayUsed"] is not None:
         try:
-            os.makedirs(STATE_DIR, exist_ok=True)
+            os.makedirs(STATE_DIR, mode=0o700, exist_ok=True)
+            os.chmod(STATE_DIR, 0o700)
             with open(os.path.join(STATE_DIR, "usage.json"), "w") as fh:
                 json.dump(usage, fh)
             req = urllib.request.Request(

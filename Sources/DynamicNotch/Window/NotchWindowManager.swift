@@ -145,6 +145,7 @@ public final class NotchWindowManager: ObservableObject {
     public func setHiddenForFullScreen(_ hidden: Bool) {
         guard let panel = panel, hidden != isHiddenForFullScreen else { return }
         isHiddenForFullScreen = hidden
+        LiveAudioDemand.shared.onChange?()
         if hidden && (AppState.shared.mode == .expanded || AppState.shared.mode == .shelf) {
             AppState.shared.collapse()
         }

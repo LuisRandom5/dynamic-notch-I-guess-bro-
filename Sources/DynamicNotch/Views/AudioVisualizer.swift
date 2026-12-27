@@ -154,11 +154,14 @@ public struct AudioVisualizer: View {
     
     /// Sigue la música (y no, por ejemplo, la voz de una llamada): si suena en otro aparato, se queda quieto
     public var followsMusic: Bool = true
+    /// Falso cuando está en su lugar pero tapado (la isla guardada en la cámara): ni se dibuja ni pide audio
+    var isShown = true
+    var place = LiveAudioDemand.Place.island
 
     @ObservedObject private var appState = AppState.shared
     @ObservedObject private var location = PlaybackLocation.shared
 
-    private var isMoving: Bool { isPlaying && !(followsMusic && location.isElsewhere) }
+    private var isMoving: Bool { isPlaying && isShown && !(followsMusic && location.isElsewhere) }
     
     @State private var gradientColors: [Color] = [
         PlayerMetrics.visualizerTopGradient,
@@ -180,8 +183,12 @@ public struct AudioVisualizer: View {
         colorMode: VisualizerColorMode = .fixedGradient,
         customGradient: LinearGradient? = nil,
         framesPerSecond: Double = 60,
-        followsMusic: Bool = true
+        followsMusic: Bool = true,
+        isOnLockScreen: Bool = false,
+        isShown: Bool = true
     ) {
+        self.place = isOnLockScreen ? .lockScreen : .island
+        self.isShown = isShown
         self.isPlaying = isPlaying
         self.colorMode = colorMode
         self.customGradient = customGradient
@@ -227,6 +234,7 @@ public struct AudioVisualizer: View {
             }
         }
         .frame(height: PlayerMetrics.visualizerMaxHeight, alignment: .center)
+        .modifier(NeedsLiveAudio(isActive: followsMusic && isPlaying && isShown, place: place))
         .onAppear {
             updateColors()
             // Al aparecer (p. ej. al expandir el reproductor) no hay fundido: entra ya en movimiento
@@ -266,10 +274,22 @@ public struct AudioVisualizer: View {
             : AudioSpectrumEngine.shared.getMagnitudes()
         
         return (0..<count).map { i in
-            let level = CGFloat(levels.indices.contains(i) ? levels[i] : 0) * CGFloat(gain)
-            return max(rest, min(maxH, rest + level * (maxH - rest)))
+            let level = CGFloat(levels.indices.contains(i) ? levels[i] : 0)
+            let shaped = followsMusic && !reduceMotion ? Self.expressive(level, bar: i) : level
+            let ceiling = maxH * (followsMusic ? Self.ceiling(bar: i) : 1)
+            return max(rest, min(ceiling, rest + shaped * CGFloat(gain) * (ceiling - rest)))
         }
     }
+
+    /// Como en la isla del iPhone: poco sonido casi no levanta la barra y un golpe la lleva hasta arriba. En los graves (las
+    /// dos primeras) la diferencia es mayor.
+    static func expressive(_ level: CGFloat, bar: Int) -> CGFloat {
+        let x = min(1, max(0, level))
+        return bar <= 1 ? min(1, pow(x, 1.55) * 1.42) : min(1, pow(x, 1.2) * 1.14)
+    }
+
+    /// Los graves pasan un poco de las demás
+    static func ceiling(bar: Int) -> CGFloat { bar == 0 ? 1.24 : (bar == 1 ? 1.14 : 1) }
     
     private func handlePlayingChange(_ playing: Bool) {
         playStateChangedAt = Date()

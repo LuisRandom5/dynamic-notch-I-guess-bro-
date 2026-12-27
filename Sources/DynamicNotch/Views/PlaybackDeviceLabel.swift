@@ -28,6 +28,8 @@ struct PlaybackDeviceLabel: View {
         .frame(maxWidth: maxWidth, alignment: alignment)
         .help(L("Sonando en otro aparato"))
         .onAppear { location.refresh() }
+        // Mientras se ve, se revisa si la música vuelve a esta Mac
+        .modifier(NeedsLiveAudio(isActive: true))
     }
 
     private var label: some View {
