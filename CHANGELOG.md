@@ -41,6 +41,7 @@
 - Sólo manda si el nombre coincide completo con un chat de una persona o con el nombre de un grupo. Antes bastaba una parte del nombre, y contaba cualquier grupo donde estuviera. Si no encuentra el chat, no manda nada: la respuesta queda copiada y te avisa.
 
 ### Barras, bolitas y batería
+- El color de las barras es el que más llama la atención de la portada (o sus dos, si tiene dos bien distintos); una portada blanca, negra o gris da barras blancas. Antes salían colores que no estaban en la portada.
 - Los graves se marcan más: cada golpe llega hasta arriba (y un poco más alto que las demás barras) y entre golpes la barra baja casi por completo.
 - Sin barras a la vista (la isla con la pura portada, guardada, en pantalla completa o con la pantalla apagada) deja de escuchar el audio de la Mac: sin punto morado y con cerca de la mitad del gasto.
 - Las bolitas salen y se guardan más rápido.
@@ -51,7 +52,8 @@
 - El registro ya no guarda el texto de las respuestas que mandas desde la isla, y los archivos temporales de Claude sólo los puede leer tu usuario.
 
 ### Movimientos sin cortes
-- Al dar paso a los menús espera a que la otra app termine de aparecer y recoge sólo el lado que estorba, en un solo movimiento; antes se metía toda y volvía a salir, y con el cambio de app parecía un brinco.
+- Al dar paso a los menús se mueve en cuanto cambias de app y recoge sólo el lado que estorba, en un solo movimiento; antes esperaba, se metía toda y volvía a salir. Recuerda cuánto ocupa el menú de cada app.
+- Una bolita que cambia de lado cruza por dentro: se guarda en la isla y sale del otro lado, detrás de la que ya estaba.
 - Al deslizar entre escritorios se cierra al ritmo de los dedos y ya cerrada desaparece; si te regresas se vuelve a abrir, y al llegar se abre directo del lado correcto.
 - Un aviso que llegaba justo al abrir la isla (o tocar una bolita con ella abierta) dejaba dos vistas a la vez y se veía aplastada. Ahora sólo hay una.
 

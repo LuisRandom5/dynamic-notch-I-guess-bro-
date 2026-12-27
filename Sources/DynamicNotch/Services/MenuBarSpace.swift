@@ -35,21 +35,35 @@ final class MenuBarSpace: ObservableObject {
     /// Lo que tarda en recogerse antes de salir por el otro lado
     static let gatherTime: TimeInterval = 0.3
     /// Lo que tarda lo de adentro en meterse; ahí cambia de lado
-    static let contentGatherTime: TimeInterval = 0.2
-    /// Lo que tarda una app en pasar al frente. macOS deja de refrescar la pantalla hasta ~0.65 s mientras aparecen sus
-    /// ventanas (medido con Safari y otro programa animando al lado): lo que se mueva ahí no se ve, sólo brinca al final.
-    /// Por eso no empieza a moverse hasta que la otra app ya llegó: si no, aparecía encogida de la nada.
-    static let appSwitchTime: TimeInterval = 0.68
+    static let contentGatherTime: TimeInterval = 0.16
     /// Lo que se asoma al cambiar de canción
     static let peekTime: TimeInterval = 3
     /// Al estorbar se quita de inmediato; para volver espera a que te quedes en una app
-    static let returnDelay: TimeInterval = 0.6
+    static let returnDelay: TimeInterval = 0.25
 
-    /// Última medida de cada app: al volver a ella la isla se acomoda junto con el cambio, no después de medir
+    /// Última medida de cada app: al volver a ella la isla se acomoda junto con el cambio, no después de medir. Se guarda para
+    /// que también valga la primera vez tras abrir Dynamic Notch.
     private var known: [String: Free] = [:]
+    private static let knownKey = "menuBarSpaceKnown"
+    /// Las medidas dependen de la pantalla y de la forma de la isla
+    private var knownPlace: String {
+        let island = ScreenService.shared.currentGeometry
+        return "\(Int(island.screenBounds.width))x\(Int(island.width))"
+    }
+
+    private func loadKnown() {
+        let saved = (UserDefaults.standard.dictionary(forKey: Self.knownKey) as? [String: [String: [Double]]])?[knownPlace] ?? [:]
+        known = saved.compactMapValues { $0.count == 2 ? Free(left: $0[0], right: $0[1]) : nil }
+    }
+
+    private func remember(_ free: Free, for id: String) {
+        guard known[id] != free else { return }
+        known[id] = free
+        // `infinity` no se puede guardar como tal en las preferencias de algunas versiones: un número enorme vale igual
+        UserDefaults.standard.set([knownPlace: known.mapValues { [Double(min($0.left, 100_000)), Double(min($0.right, 100_000))] }], forKey: Self.knownKey)
+    }
     private var waiting: (value: Free, work: DispatchWorkItem)?
     private var gatheredAt = Date.distantPast
-    private var activatedAt = Date.distantPast
 
     /// Cuánto falta para que salga por el otro lado (las bolitas la esperan)
     var timeToEmerge: TimeInterval {
@@ -68,18 +82,19 @@ final class MenuBarSpace: ObservableObject {
 
     func start() {
         guard timer == nil else { return }
+        loadKnown()
         NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didActivateApplicationNotification)
             .sink { [weak self] _ in
-                self?.activatedAt = Date()
                 self?.applyKnown()
-                // La barra tarda un instante en cambiar, y algunas apps agregan menús poco después de abrir
-                for delay in [0.12, 0.9] { DispatchQueue.main.asyncAfter(deadline: .now() + delay) { self?.refresh() } }
+                // La barra tarda un instante en cambiar, y algunas apps agregan menús poco después de abrir (o todavía no
+                // contestan mientras arrancan)
+                for delay in [0.05, 0.25, 0.9, 2.5] { DispatchQueue.main.asyncAfter(deadline: .now() + delay) { self?.refresh() } }
             }
             .store(in: &cancellables)
         ScreenService.shared.$currentGeometry.removeDuplicates().dropFirst()
             .sink { [weak self] _ in
                 DispatchQueue.main.async {
-                    self?.known.removeAll() // medidas con otra pantalla u otra forma
+                    self?.loadKnown() // las otras eran de otra pantalla u otra forma
                     self?.refresh()
                 }
             }
@@ -120,7 +135,7 @@ final class MenuBarSpace: ObservableObject {
             let free = Self.free(menus: relative, island: rest)
             DispatchQueue.main.async {
                 guard let self else { return }
-                if let id { self.known[id] = free }
+                if let id { self.remember(free, for: id) }
                 // Si mientras se medía cambiaste de app, esta medida ya no aplica
                 if NSWorkspace.shared.menuBarOwningApplication?.processIdentifier == pid { self.receive(free, for: id) }
             }
@@ -173,15 +188,13 @@ final class MenuBarSpace: ObservableObject {
         waiting?.work.cancel()
         waiting = nil
         guard value != free else { return }
-        let arrival = Self.appSwitchTime - Date().timeIntervalSince(activatedAt)
-        let delay = max(arrival, Self.mustWait(from: free, to: value) ? Self.returnDelay : 0)
-        guard delay > 0 else { return apply(value) }
+        guard Self.mustWait(from: free, to: value) else { return apply(value) }
         let work = DispatchWorkItem { [weak self] in
             self?.waiting = nil
             self?.apply(value)
         }
         waiting = (value, work)
-        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.returnDelay, execute: work)
     }
 
     private func apply(_ value: Free) {

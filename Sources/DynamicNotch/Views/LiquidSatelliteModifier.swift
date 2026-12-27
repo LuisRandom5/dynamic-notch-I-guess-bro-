@@ -479,6 +479,9 @@ public struct LiquidSatelliteHost<Content: View>: View {
     /// Cuánto espera la que entra cuando otra se reabsorbe en el mismo extremo: la que se va ya casi está dentro
     public static var handoverDelay: TimeInterval { LiquidMotionTuning.v.absorbResponse * 0.45 }
 
+    /// Cuánto espera para salir del otro lado la que está cruzando la isla
+    public static var crossingDelay: TimeInterval { LiquidMotionTuning.v.absorbResponse * 0.72 }
+
     /// Cuánto tarda en reabsorberse (ActivityCenter la quita de la lista al terminar)
     public static var departureDuration: TimeInterval { LiquidMotionTuning.v.absorbResponse * 1.05 }
 }

@@ -275,9 +275,11 @@ public struct NotchContainerView: View {
                     // El cuello nace del borde real, que del lado derecho se recoge o abulta con la física
                     // Con el retroceso de la isla incluido: si no, el extremo de la gota quedaba corrido 1.4 pt
                     // del de la isla y asomaba un arco fino al soltarse
+                    // La segunda del mismo lado sale de atrás de la primera (desde la isla le pasaba por encima)
                     notchEndX: isLeft
                         ? leftEdge + recoil + notchRadius
-                        : rightEdge + recoil + (slotIndex == 0 ? impulse : 0) - notchRadius,
+                        : (slotIndex == 0 ? rightEdge + recoil + impulse - notchRadius
+                            : restRight + gap + (bolitaDiam / 2.0) + CGFloat(slotIndex - 1) * (bolitaDiam + 8)),
                     notchRadius: notchRadius,
                     bubbleDiameter: bolitaDiam,
                     offsetY: bubbleOffsetY,
@@ -307,10 +309,13 @@ public struct NotchContainerView: View {
                 let sideIsBusy = activityCenter.departingSatellites.contains { departing in
                     departing.placement.isLeft == slot.isLeft && departing.activity.id != activity.id
                 }
+                // Pasa de un lado al otro: primero termina de guardarse allá y luego sale aquí, como si cruzara por dentro
+                let isCrossing = activityCenter.departingSatellites.contains { $0.activity.id == activity.id }
                 LiquidSatelliteHost(placement: placementFor(slot.isLeft, slot.index, isFusingThis), phase: .appearing, animated: !reduceMotion,
                                     // Si la isla se está recogiendo, brota cuando ya salió por ese lado
                                     delay: menuBarSpace.motion == .gathering ? menuBarSpace.timeToEmerge + 0.12
-                                        : (sideIsBusy ? LiquidSatelliteHost<EmptyView>.handoverDelay : 0)) {
+                                        : (isCrossing ? LiquidSatelliteHost<EmptyView>.crossingDelay
+                                            : (sideIsBusy ? LiquidSatelliteHost<EmptyView>.handoverDelay : 0))) {
                     NotchBolitaView(activity: activity, side: slot.isLeft ? .left : .right)
                         .scaleEffect(isNotchHovered && !isFusingThis ? 0.88 : 1)
                         .notchHitRegion("satellite.\(activity.id)") // dentro del .offset de LiquidSatelliteModifier: lo sigue solo

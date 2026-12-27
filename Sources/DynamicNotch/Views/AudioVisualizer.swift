@@ -18,55 +18,38 @@ public enum VisualizerColorMode: Equatable {
 }
 
 public enum ArtworkGradientCache {
-    private static var cache: [ObjectIdentifier: [Color]] = [:]
-    private static var pendingKeys = Set<ObjectIdentifier>()
+    private final class Entry { let colors: [Color]; init(_ colors: [Color]) { self.colors = colors } }
+    /// Con llave débil: se va junto con la portada. Antes la llave era su lugar en memoria, y otra portada que cayera ahí
+    /// después heredaba los colores de la anterior.
+    private static let cache = NSMapTable<NSImage, Entry>(keyOptions: [.weakMemory, .objectPointerPersonality], valueOptions: .strongMemory)
     private static let lock = NSLock()
     
-    public static func colors(for nsImage: NSImage) -> (top: Color, bottom: Color) {
-        let key = ObjectIdentifier(nsImage)
+    private static func cached(_ image: NSImage) -> [Color]? {
         lock.lock()
-        if let cached = cache[key], cached.count >= 2 {
-            lock.unlock()
-            return (cached[0], cached[1])
-        }
-        
-        let isPending = pendingKeys.contains(key)
-        if !isPending {
-            pendingKeys.insert(key)
-            lock.unlock()
-            
-            // Extraer en cola de fondo para JAMÁS bloquear el hilo principal ni competir con ImageIO de SwiftUI
-            DispatchQueue.global(qos: .utility).async {
-                let extracted = extract(from: nsImage)
-                lock.lock()
-                pendingKeys.remove(key)
-                if let extracted = extracted {
-                    if cache.count > 32 {
-                        cache.removeAll(keepingCapacity: true)
-                    }
-                    if cache.count > 64 { cache.removeAll() }
-                    cache[key] = extracted
-                }
-                lock.unlock()
-            }
-        } else {
-            lock.unlock()
-        }
-        
+        defer { lock.unlock() }
+        return cache.object(forKey: image)?.colors
+    }
+    
+    public static func colors(for nsImage: NSImage) -> (top: Color, bottom: Color) {
+        if let colors = cached(nsImage) { return (colors[0], colors[1]) }
+        load(nsImage) { _ in }
         return (PlayerMetrics.visualizerTopGradient, PlayerMetrics.visualizerBottomGradient)
     }
     
-    public static func extract(from nsImage: NSImage) -> [Color]? {
-        let key = ObjectIdentifier(nsImage)
-        lock.lock()
-        if let cached = cache[key] {
-            lock.unlock()
-            return cached
+    /// Los saca fuera del hilo principal y avisa ahí mismo cuando están (al momento, si ya se tenían)
+    static func load(_ image: NSImage, then: @escaping ([Color]) -> Void) {
+        if let colors = cached(image) { return then(colors) }
+        DispatchQueue.global(qos: .utility).async {
+            guard let colors = extract(from: image) else { return }
+            DispatchQueue.main.async { then(colors) }
         }
-        lock.unlock()
+    }
+    
+    public static func extract(from nsImage: NSImage) -> [Color]? {
+        if let colors = cached(nsImage) { return colors }
         
-        let width = 16
-        let height = 16
+        let width = 24
+        let height = 24
         let colorSpace = CGColorSpaceCreateDeviceRGB()
         var rawData = [UInt8](repeating: 0, count: width * height * 4)
         
@@ -82,7 +65,7 @@ public enum ArtworkGradientCache {
             return nil
         }
         
-        // Renderizar un thumbnail pequeño de 16x16 de forma segura y aislada
+        // Renderizar un thumbnail pequeño de 24x24 de forma segura y aislada
         var drawn = false
         if let cgImage = nsImage.cgImage(forProposedRect: nil, context: nil, hints: nil) {
             context.draw(cgImage, in: CGRect(x: 0, y: 0, width: width, height: height))
@@ -100,47 +83,15 @@ public enum ArtworkGradientCache {
         
         guard drawn else { return nil }
         
-        var totalR: CGFloat = 0
-        var totalG: CGFloat = 0
-        var totalB: CGFloat = 0
-        var count: CGFloat = 0
-        
-        for i in stride(from: 0, to: rawData.count, by: 4) {
-            let a = CGFloat(rawData[i + 3]) / 255.0
-            if a > 0.5 {
-                totalR += CGFloat(rawData[i]) / 255.0
-                totalG += CGFloat(rawData[i + 1]) / 255.0
-                totalB += CGFloat(rawData[i + 2]) / 255.0
-                count += 1
-            }
+        var pixels: [ArtworkPalette.Pixel] = []
+        for i in stride(from: 0, to: rawData.count, by: 4) where rawData[i + 3] > 127 {
+            pixels.append(.init(red: Double(rawData[i]) / 255, green: Double(rawData[i + 1]) / 255, blue: Double(rawData[i + 2]) / 255))
         }
+        guard !pixels.isEmpty else { return nil }
         
-        guard count > 0 else { return nil }
-        
-        let avgR = totalR / count
-        let avgG = totalG / count
-        let avgB = totalB / count
-        
-        let nsColor = NSColor(red: avgR, green: avgG, blue: avgB, alpha: 1.0)
-        var h: CGFloat = 0
-        var s: CGFloat = 0
-        var b: CGFloat = 0
-        var a: CGFloat = 0
-        nsColor.getHue(&h, saturation: &s, brightness: &b, alpha: &a)
-        
-        let sat = max(0.65, min(0.95, s))
-        let bri = max(0.70, min(1.0, b))
-        
-        let color1 = Color(hue: Double(h), saturation: Double(sat), brightness: Double(bri))
-        let h2 = (Double(h) + (40.0 / 360.0)).truncatingRemainder(dividingBy: 1.0)
-        let color2 = Color(hue: h2, saturation: Double(sat), brightness: Double(bri))
-        
-        let result = [color1, color2]
+        let result = ArtworkPalette.colors(pixels).map(\.color)
         lock.lock()
-        if cache.count > 32 {
-            cache.removeAll(keepingCapacity: true)
-        }
-        cache[key] = result
+        cache.setObject(Entry(result), forKey: nsImage)
         lock.unlock()
         return result
     }
@@ -171,6 +122,8 @@ public struct AudioVisualizer: View {
     @State private var playStateChangedAt: Date = .distantPast
     @State private var isAnimating: Bool = false
     @State private var stopToken: Int = 0
+    /// La portada de la que se esperan los colores: si cambias rápido de canción, no gana la anterior
+    @State private var awaitedArtwork: ObjectIdentifier?
     
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     
@@ -336,8 +289,13 @@ public struct AudioVisualizer: View {
             ]
         case .fromArtwork(let image):
             if let image = image {
-                let pair = ArtworkGradientCache.colors(for: image)
-                gradientColors = [pair.top, pair.bottom]
+                // Mientras se sacan se quedan los de antes: poner unos fijos daba barras moradas que nada tenían que ver
+                let id = ObjectIdentifier(image)
+                awaitedArtwork = id
+                ArtworkGradientCache.load(image) { colors in
+                    guard awaitedArtwork == id, appState.visualizerColorStyle == .adaptive else { return }
+                    withAnimation(.easeInOut(duration: 0.3)) { gradientColors = colors }
+                }
             } else {
                 gradientColors = [
                     PlayerMetrics.visualizerTopGradient,
