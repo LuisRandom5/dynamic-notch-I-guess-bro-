@@ -24,7 +24,7 @@ public final class HomeActivityProvider: ObservableObject {
     /// Cuánto esperar con la ropa adentro antes de recordarlo
     static let unloadReminderDelay: TimeInterval = 15 * 60
     /// Pasado esto se deja de esperar a que la saquen
-    static let unloadGiveUp: TimeInterval = 2 * 60 * 60
+    nonisolated static let unloadGiveUp: TimeInterval = 2 * 60 * 60
     /// Refri ≥ 10 °C o congelador ≥ −8 °C durante este tiempo
     static let warmAlertDelay: TimeInterval = 15 * 60
     static let fridgeWarmLimit = 10
@@ -51,6 +51,10 @@ public final class HomeActivityProvider: ObservableObject {
     /// Terminó y la ropa sigue adentro (para preguntar más seguido mientras tanto)
     private var finishedAt: Date?
     private var remindedUnload = false
+    /// Terminó ya con la puerta sin seguro: verla "abierta" después no dice nada
+    private var doorFreeAtFinish = false
+    /// Aunque la lavadora se apague sola a los 2 min, el aviso se queda este rato en la isla
+    nonisolated static let finishedMinimumTime: TimeInterval = 10 * 60
     private var fridgeWarmSince: Date?
     private var fridgeHotSince: Date?
     private var lastWarmAlertAt: Date?
@@ -158,6 +162,7 @@ public final class HomeActivityProvider: ObservableObject {
         if wasActive, current.isOnline, let previous, current.phase == .finished || previous.remainingMinutes <= 5 {
             finishedAt = Date()
             remindedUnload = false
+            doorFreeAtFinish = current.isDoorOpen
             DNDLogger.log("Casa: la lavadora terminó")
             publishFinished(current, alert: true)
             return
@@ -168,15 +173,21 @@ public final class HomeActivityProvider: ObservableObject {
             return
         }
         let waited = Date().timeIntervalSince(finishedAt)
-        if current.isDoorOpen || waited > Self.unloadGiveUp || !current.isOnline {
+        let wasOpened = current.isOnline && current.isDoorOpen && !doorFreeAtFinish
+        if Self.finishIsOver(wasOpened: wasOpened, isRunning: current.isOnline && current.machine != .off, waited: waited) {
             // Ya la sacaron (o ya pasó mucho): el resumen se va solo
             self.finishedAt = nil
-            ActivityCenter.shared.end(id: Self.washerActivityId, dismissAfter: current.isDoorOpen ? 4 : 0)
-        } else if waited >= Self.unloadReminderDelay && !remindedUnload {
+            ActivityCenter.shared.end(id: Self.washerActivityId, dismissAfter: wasOpened ? 4 : 0)
+        } else if waited >= Self.unloadReminderDelay && !remindedUnload && !current.isDoorOpen {
             remindedUnload = true
             DNDLogger.log("Casa: la ropa sigue adentro, recordando")
             publishFinished(current, alert: true, reminder: true)
         }
+    }
+
+    /// ¿Ya no hace falta el "La ropa está lista"? `wasOpened`: la puerta tenía seguro al terminar y ya no
+    nonisolated static func finishIsOver(wasOpened: Bool, isRunning: Bool, waited: TimeInterval) -> Bool {
+        wasOpened || waited > unloadGiveUp || (!isRunning && waited > finishedMinimumTime)
     }
 
     private func publishProblem(_ washer: WasherStatus, _ problem: WasherProblem, alert: Bool) {

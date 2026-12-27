@@ -257,3 +257,13 @@ import Testing
         try await client.update(puid: fridge.puid, properties: [four.name: four.value])
     }
 }
+
+@Suite struct WasherFinishTests {
+    /// Al terminar quita el seguro de la puerta y a los 2 min se apaga: antes eso contaba como "ya sacaron la ropa"
+    @Test func theNoticeStaysAWhile() {
+        #expect(!HomeActivityProvider.finishIsOver(wasOpened: false, isRunning: true, waited: 60))
+        #expect(!HomeActivityProvider.finishIsOver(wasOpened: false, isRunning: false, waited: 4 * 60))
+        #expect(HomeActivityProvider.finishIsOver(wasOpened: false, isRunning: false, waited: 11 * 60))
+        #expect(HomeActivityProvider.finishIsOver(wasOpened: true, isRunning: true, waited: 60))
+    }
+}

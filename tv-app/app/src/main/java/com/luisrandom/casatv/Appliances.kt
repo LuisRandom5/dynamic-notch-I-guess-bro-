@@ -30,7 +30,8 @@ class Washer(appliance: Appliance) {
         detergent = appliance.int("Detergent_state") == 1 && appliance.int("Detergent") != 0,
         softener = appliance.int("Softener_state") == 1 && appliance.int("Softener") != 0,
     )
-    /** Door_status: 1 abierta, 3 cerrada */
+    /** Door_status: 3 con seguro (lavando), 1 sin seguro. OJO: al terminar quita el seguro en ese mismo instante, así que 1
+     *  no quiere decir que ya la abrieron */
     val isDoorOpen = appliance.int("Door_status") == 1
     val program = appliance.int("Selected_program_ID")?.let { PROGRAMS[it] }
 
@@ -38,6 +39,8 @@ class Washer(appliance: Appliance) {
     /** En alarma sin código y con un depósito vacío, lo que pasa es el depósito */
     val problem get() = if (!hasError) null else supply.takeIf { errorCode == 0 } ?: WasherProblem.error(errorCode)
     val isFinished get() = phase == 10
+    /** Se apaga sola unos minutos después de terminar */
+    val isOff get() = machine == 0
     val isCycleActive get() = isOnline && (machine == 2 || machine == 3) && !isFinished
 
     val title: String

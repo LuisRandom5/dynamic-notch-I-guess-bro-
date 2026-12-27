@@ -223,7 +223,8 @@ public struct WasherStatus: Equatable {
         totalMinutes = int("Selected_program_total_time_in_minutes") ?? 0
         temperature = int("temperature").flatMap(Self.temperatureLabel)
         spin = int("Spin_speed_rpm").flatMap { $0 > 0 ? "\($0 * 100) rpm" : nil }
-        // Door_status: 1 abierta, 3 cerrada (2 "otro")
+        // Door_status: 3 con seguro (lavando), 1 sin seguro (2 "otro"). Al terminar quita el seguro en ese mismo instante:
+        // 1 no quiere decir que ya la abrieron (ver HomeActivityProvider.finishIsOver)
         isDoorOpen = int("Door_status") == 1
         errorCode = int("error_code") ?? 0
         // *_state: 0 normal, 1 casi vacío. Detergent / Softener: 0 es la dosis automática apagada

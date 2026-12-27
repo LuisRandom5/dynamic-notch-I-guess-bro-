@@ -212,8 +212,8 @@ public final class TVNotifier: ObservableObject {
     /// y el único que sigue siendo cierto un rato después (una puerta abierta ya se pudo cerrar).
     private func confirmShown(_ notice: Notice) async {
         guard notice.symbol == "washer.fill" else { return }
-        // Pregunta por la lavadora cada 30 s, a veces cada minuto
-        try? await Task.sleep(nanoseconds: 100_000_000_000)
+        // Con la lavadora trabajando pregunta cada 30 s
+        try? await Task.sleep(nanoseconds: 55_000_000_000)
         guard let host = tvHost, let status = await Self.tvAppStatus(host: host),
               Self.tvAppMissed("washer", within: 300, status: status) else { return }
         DNDLogger.log("Tele: Casa TV no mostró \(notice.title); lo manda la Mac")

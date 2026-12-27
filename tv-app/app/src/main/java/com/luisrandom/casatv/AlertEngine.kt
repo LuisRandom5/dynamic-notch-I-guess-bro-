@@ -41,11 +41,13 @@ data class EngineState(
     val supplyShowing: Boolean = false,
     val fridgeHotSince: Long = 0,
     val warmAlertAt: Long = 0,
+    /** Terminó ya con la puerta sin seguro: verla "abierta" después no dice nada */
+    val doorFreeAtFinish: Boolean = false,
 ) {
     fun toJson(): String = JSONObject()
         .put("lastUpdateAt", lastUpdateAt).put("washerActive", washerActive).put("washerEndsAt", washerEndsAt)
         .put("washerProgram", washerProgram ?: JSONObject.NULL).put("washerHadError", washerHadError)
-        .put("finishedAt", finishedAt).put("reminded", reminded).put("doorOpenSince", doorOpenSince)
+        .put("finishedAt", finishedAt).put("reminded", reminded).put("doorFreeAtFinish", doorFreeAtFinish).put("doorOpenSince", doorOpenSince)
         .put("doorAlerted", doorAlerted).put("fridgeWarmSince", fridgeWarmSince)
         .put("freezerWarmSince", freezerWarmSince).put("warmAlerted", warmAlerted)
         .put("problemKey", problemKey ?: JSONObject.NULL).put("problemAt", problemAt)
@@ -63,7 +65,7 @@ data class EngineState(
                 o.optBoolean("warmAlerted"),
                 if (o.isNull("problemKey")) null else o.optString("problemKey"), o.optLong("problemAt"),
                 if (o.isNull("supplyKey")) null else o.optString("supplyKey"), o.optLong("supplyAt"),
-                o.optBoolean("supplyShowing"), o.optLong("fridgeHotSince"), o.optLong("warmAlertAt"),
+                o.optBoolean("supplyShowing"), o.optLong("fridgeHotSince"), o.optLong("warmAlertAt"), o.optBoolean("doorFreeAtFinish"),
             )
         } catch (_: Exception) {
             EngineState()
@@ -128,8 +130,8 @@ class AlertEngine(var state: EngineState = EngineState()) {
                 now - state.washerEndsAt < FINISHED_WHILE_AWAY_LIMIT
             }
             state = state.copy(washerActive = false, reminded = false,
-                finishedAt = if (finished && washer.isOnline && !washer.isDoorOpen) now else 0)
-            if (finished && !washer.isDoorOpen) {
+                finishedAt = if (finished && washer.isOnline) now else 0, doorFreeAtFinish = washer.isDoorOpen)
+            if (finished) {
                 events += AlertEvent.Show(Notice(WASHER, "La ropa está lista", state.washerProgram ?: washer.name,
                     NoticeIcon.WASHER, GREEN, 30))
             }
@@ -139,12 +141,14 @@ class AlertEngine(var state: EngineState = EngineState()) {
         if (state.finishedAt == 0L) return
         val waited = now - state.finishedAt
         when {
-            washer.isOnline && washer.isDoorOpen -> {
+            // Se cerró al terminar y ahora está abierta: ésa sí la abrió alguien
+            washer.isOnline && washer.isDoorOpen && !state.doorFreeAtFinish -> {
                 state = state.copy(finishedAt = 0)
                 events += AlertEvent.Clear(WASHER)
             }
-            !washer.isOnline || waited > UNLOAD_GIVE_UP -> state = state.copy(finishedAt = 0)
-            waited >= UNLOAD_REMINDER && !state.reminded -> {
+            // Apagada: ya no se sabe nada de la puerta. El aviso que esté esperando a que prendan la tele se queda
+            !washer.isOnline || washer.isOff || waited > UNLOAD_GIVE_UP -> state = state.copy(finishedAt = 0)
+            waited >= UNLOAD_REMINDER && !state.reminded && !washer.isDoorOpen -> {
                 state = state.copy(reminded = true)
                 events += AlertEvent.Show(Notice(WASHER, "La ropa sigue en la lavadora",
                     "Sácala para que no se arrugue", NoticeIcon.WASHER, GREEN))

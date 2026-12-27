@@ -30,6 +30,7 @@
 - A veces, al salir de un video a pantalla completa, macOS la dejaba en otro escritorio: recibía los gestos pero no se veía. Ahora se da cuenta y se regresa sola.
 
 ### Avisos de la tele al momento
+- "La ropa está lista" sí sale en la tele (Casa TV 1.10): al terminar, la lavadora quita el seguro de la puerta y eso se tomaba como que ya la habían vaciado. En la isla se queda 10 minutos, no uno.
 - La conexión con la tele queda lista al abrir la app: el primer aviso fallaba siempre, tardaba unos 6 segundos y a veces salía por PiPup. PiPup ya sólo se usa si la tele no tiene Casa TV.
 - "Tu Mac pide tu contraseña" sale a los 2 o 3 segundos (antes 8) y se quita de la tele en cuanto la pones.
 - Casa TV 1.9: al irse, la cápsula se junta en un círculo y se cierra; antes desaparecía a la mitad.

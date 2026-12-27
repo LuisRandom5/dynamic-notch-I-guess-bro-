@@ -66,10 +66,19 @@ class AlertEngineTest {
         assertFalse(late.state.washerActive)
     }
 
-    @Test fun `si ya sacaron la ropa no avisa`() {
+    /** Lo que mandó la lavadora el 26 dic 2026: termina y quita el seguro de la puerta a la vez, a los 2 min se apaga y a los
+     *  4 se desconecta. Se tomaba como "ya sacaron la ropa" y el aviso no salía nunca. */
+    @Test fun `avisa aunque al terminar quite el seguro de la puerta`() {
         val e = AlertEngine()
-        e.update(washer(), null, t0)
-        assertTrue(titles(e.update(washer(true, *done, "Door_status" to "1"), null, t0 + 40 * MINUTE)).isEmpty())
+        e.update(washer(true, "Current_program_phase" to "7", "Selected_program_remaining_time_in_minutes" to "1"), null, t0)
+        val end = arrayOf("machine_status" to "2", "Current_program_phase" to "10", "Door_status" to "1",
+            "Selected_program_remaining_time_in_minutes" to "0")
+        assertEquals(listOf("La ropa está lista"), titles(e.update(washer(true, *end), null, t0 + MINUTE)))
+        // Y no se quita ni se repite después
+        assertTrue(e.update(washer(true, *end), null, t0 + 2 * MINUTE).isEmpty())
+        assertTrue(e.update(washer(true, "machine_status" to "0", "Current_program_phase" to "0", "Door_status" to "1"), null, t0 + 4 * MINUTE).isEmpty())
+        assertTrue(e.update(washer(false, "Door_status" to "1"), null, t0 + 7 * MINUTE).isEmpty())
+        assertTrue(e.update(washer(false, "Door_status" to "1"), null, t0 + 30 * MINUTE).isEmpty())
     }
 
     @Test fun `una respuesta incompleta de la nube no cambia nada`() {
