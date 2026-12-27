@@ -54,8 +54,15 @@ extension ActivityCenter {
         // 3. Fase 2: Expansión continua de la cápsula hacia abajo (anclada arriba en y=0)
         let timer = Timer(timeInterval: travelDuration, repeats: false) { [weak self] _ in
             guard let self = self, self.fusingActivityId == activity.id else { return }
+            // Abriste la isla mientras viajaba la bolita de una alerta: gana lo que abriste tú
+            if self.alertingActivityId == activity.id, AppState.shared.isIslandOpen {
+                self.alertingActivityId = nil
+                self.reverseFusion(for: activity.id)
+                return
+            }
             
             withAnimation(AnimationSpeedManager.shared.spring(response: 0.40, dampingFraction: 0.82)) {
+                self.closeIslandForCard()
                 self.expandedActivity = activity
                 // Sin medidas propias: la plantilla expandida de Apple (ancho 408, alto según su contenido)
                 self.customCardWidth = activity.customExpandedWidth ?? (activity.kind == .agentAI ? AgentLiveProgressView.hudWidth : IslandMetrics.expandedWidth.upperBound)
@@ -75,6 +82,43 @@ extension ActivityCenter {
         self.fusionExpansionTimer = timer
     }
     
+    // MARK: - Una sola vista abierta
+    // El reproductor (o la repisa) y una tarjeta abiertos a la vez se peleaban: la isla tomaba el tamaño de uno y dibujaba
+    // el otro, y se veía aplastada.
+
+    /// Se abre una tarjeta: lo que estaba abierto se cierra en el mismo movimiento
+    func closeIslandForCard() {
+        guard AppState.shared.isIslandOpen else { return }
+        AppState.shared.isPlayerDetailExpanded = false
+        AppState.shared.activeMiniAppOverlay = nil
+        AppState.shared.mode = AppState.shared.shouldShowCompact ? .compact : .idle
+    }
+
+    /// Se abre la isla: la tarjeta se quita en el mismo movimiento
+    func startObservingIslandOpening() {
+        guard islandOpeningObserver == nil else { return }
+        islandOpeningObserver = AppState.shared.$mode.removeDuplicates().filter { $0 == .expanded || $0 == .shelf }
+            .sink { [weak self] _ in self?.dropCardForIsland() }
+    }
+
+    private func dropCardForIsland() {
+        guard let open = expandedActivity else { return }
+        alertingActivityId = nil
+        fusionExpansionTimer?.invalidate()
+        fusionExpansionTimer = nil
+        if open.kind == .agentAI { AgentActivityProvider.shared.isProgressHUDExpanded = false }
+        expandedActivity = nil
+        customCardWidth = nil
+        customCardHeight = nil
+        customTopRadius = nil
+        customBottomRadius = nil
+        fusionProgress = 0
+        fusingActivityId = nil
+        isFusing = false
+        // Ya con el modo nuevo puesto (@Published avisa antes de cambiar)
+        DispatchQueue.main.async { [weak self] in self?.recalculateRoles() }
+    }
+
     /// Revierte suavemente la transición en curso hacia la posición satélite compacta sin saltos visuales
     public func reverseFusion(for id: String) {
         fusionExpansionTimer?.invalidate()
@@ -117,6 +161,7 @@ extension ActivityCenter {
         fusionSide = fromSide
         
         withAnimation(AnimationSpeedManager.shared.spring(response: 0.38, dampingFraction: 0.82)) {
+            self.closeIslandForCard()
             self.expandedActivity = newActivity
             self.customCardWidth = newActivity.customExpandedWidth ?? (newActivity.kind == .agentAI ? AgentLiveProgressView.hudWidth : IslandMetrics.expandedWidth.upperBound)
             self.customCardHeight = newActivity.customExpandedHeight ?? (newActivity.kind == .agentAI ? AgentLiveProgressView.hudHeight : IslandExpandedTemplateMetrics.initialHeight)
@@ -196,6 +241,7 @@ extension ActivityCenter {
         }
         
         withAnimation(AnimationSpeedManager.shared.spring(response: 0.38, dampingFraction: 0.82)) {
+            self.closeIslandForCard()
             self.expandedActivity = activity
             self.customCardWidth = activity.customExpandedWidth ?? (activity.kind == .agentAI ? AgentLiveProgressView.hudWidth : IslandMetrics.expandedWidth.upperBound)
             self.customCardHeight = activity.customExpandedHeight ?? (activity.kind == .agentAI ? AgentLiveProgressView.hudHeight : IslandExpandedTemplateMetrics.initialHeight)

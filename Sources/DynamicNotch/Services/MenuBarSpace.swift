@@ -141,35 +141,32 @@ final class MenuBarSpace: ObservableObject {
         id.flatMap { AppState.shared.islandStyleByApp[$0] } ?? .automatic
     }
 
-    /// Mientras cambias de escritorio (DesktopSwipe) no hay lugar para nada; lo que se mida entre tanto se aplica al llegar
-    func tuckAway(_ isTucked: Bool) {
-        guard isTucked == (beforeTucking == nil) else { return }
-        if isTucked {
-            beforeTucking = waiting?.value ?? free
-            waiting?.work.cancel()
-            waiting = nil
-            if free != Free(left: 0, right: 0) { apply(Free(left: 0, right: 0)) }
-        } else {
-            let value = beforeTucking ?? Free()
-            beforeTucking = nil
-            if value != free { apply(value) }
-        }
-    }
-    private var beforeTucking: Free?
+    /// Lo que se midió mientras cambiabas de escritorio (DesktopSwipe): se aplica al llegar, con la isla cerrada
+    private var held: Free?
 
-    func untuckMeasuring() {
-        refresh()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in
-            // Otro deslizamiento empezó mientras tanto: sigue guardada
-            guard !DesktopSwipe.shared.isSwiping else { return }
-            self?.tuckAway(false)
-        }
+    func applyHeld(animated: Bool) {
+        guard let value = held else { return }
+        held = nil
+        waiting?.work.cancel()
+        waiting = nil
+        guard value != free else { return }
+        if animated { return apply(value) }
+        free = value
+        let target = Self.wings(value, wingWidth: NotchTuning.compactWingWidth)
+        DNDLogger.log("MenuBarSpace: al llegar, libre a la izquierda \(value.left), a la derecha \(value.right) → \(target)")
+        step += 1
+        motion = .still
+        if target != .none { content = target }
+        isContentGathered = target == .none
+        wings = target
+        ActivityCenter.shared.recalculateRoles()
+        NotchWindowManager.shared.updateHitAreaForCurrentState()
     }
 
     private func receive(_ measured: Free, for id: String?) {
         let value = Self.adjusted(measured, to: style(for: id))
-        if beforeTucking != nil {
-            beforeTucking = value
+        if DesktopSwipe.shared.isSwiping {
+            held = value
             return
         }
         if value == waiting?.value { return }
@@ -260,7 +257,7 @@ final class MenuBarSpace: ObservableObject {
     /// Guardada porque no cabe: al cambiar de canción se asoma un momento y se vuelve a guardar. No si tú elegiste
     /// guardarla en esa app, ni con el cursor en la barra (irías a un menú).
     private func peek() {
-        guard beforeTucking == nil, wings == .none, motion == .still, AppState.shared.mode == .compact, MusicService.shared.currentTrack.isPlaying,
+        guard !DesktopSwipe.shared.isSwiping, wings == .none, motion == .still, AppState.shared.mode == .compact, MusicService.shared.currentTrack.isPlaying,
               ActivityCenter.shared.currentActivity == nil, ActivityCenter.shared.expandedActivity == nil,
               style(for: NSWorkspace.shared.menuBarOwningApplication?.bundleIdentifier) != .hidden,
               let top = NSScreen.screens.first(where: { $0.frame.contains(NSEvent.mouseLocation) })?.frame.maxY,

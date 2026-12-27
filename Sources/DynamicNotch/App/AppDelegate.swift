@@ -475,6 +475,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         
         // El temporizador cede el notch a la música/video (y vuelve cuando se detiene)
         ActivityCenter.shared.startObservingPlayback()
+        ActivityCenter.shared.startObservingIslandOpening()
         // La bolita de una app se oculta mientras la estás viendo (como el iPhone)
         ActivityCenter.shared.startObservingAppVisibility()
         // La repisa con archivos aparece como bolita

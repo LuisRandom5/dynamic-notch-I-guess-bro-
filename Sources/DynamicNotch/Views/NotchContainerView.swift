@@ -410,6 +410,7 @@ public struct NotchContainerView: View {
                         .modifier(SurfaceClip(shape: containerPillShape))
                         // Después del recorte: antes de él, lo que entra o sale se dibujaba completo fuera de la isla
                         .modifier(GestureContentOpacity())
+                        .modifier(FoldContent())
                     
                     // Zona táctil superior en el notch para cerrar al hacer click en el notch
                     topNotchCloseZone
@@ -425,6 +426,7 @@ public struct NotchContainerView: View {
                 height: cardExpandedHeight,
                 alignment: .top
             )
+            .modifier(FoldIntoNotch(width: cardExpandedWidth, notchWidth: geometry.width, side: attachedOffsetX))
             .offset(x: cardOffsetX + activityCenter.islandRecoil)
             .opacity(isHiddenAtRest ? 0 : 1)
             .animation(.easeInOut(duration: 0.3), value: isHiddenAtRest)
@@ -553,6 +555,7 @@ public struct NotchContainerView: View {
                     }
                 }
             }
+            .modifier(FoldBubbles(notchHeight: geometry.height))
             // En negro las bolitas viven DEBAJO del notch: la gota nace tapada por él y sale por su borde, sin
             // recortes que tengan que coincidir. En cristal van encima y se recortan (el vidrio no tapa).
             .zIndex(isGlassSurfaceVisible && activityCenter.fusingActivityId == nil ? 1 : -1)

@@ -137,6 +137,9 @@ extension AppState {
         }
     }
     
+    /// El reproductor o la repisa abiertos (una tarjeta de actividad no cuenta)
+    var isIslandOpen: Bool { mode == .expanded || mode == .shelf }
+    
     public func expand() {
         guard mode != .expanded && mode != .shelf else { return }
         overscrollOffset = 0

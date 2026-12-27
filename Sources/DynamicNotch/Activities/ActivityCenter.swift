@@ -92,6 +92,7 @@ public final class ActivityCenter: ObservableObject {
     let hysteresisDuration: TimeInterval = 3.0 // 3s de estabilidad de rol
     
     var playbackObserver: AnyCancellable?
+    var islandOpeningObserver: AnyCancellable?
     
     /// Física de las bolitas sobre el borde derecho de la cápsula (pt): se recoge al desprenderse una gota
     /// y se abulta al absorberla, con rebote elástico (ver ElasticPillShape.trailingImpulse)

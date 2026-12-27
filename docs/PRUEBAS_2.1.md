@@ -99,6 +99,7 @@ Conecta el ASUS. En **Isla Dinámica › Dónde se ve** elige su pantalla, y en 
 22ac. **Error de Claude:** banco de pruebas › Casa y tele › "Claude tuvo un problema".
 22ad. **Lo último que copiaste:** préndelo en Ajustes › Repisa de archivos, copia un texto, un enlace y una imagen; en la repisa › Copiado, un clic los vuelve a copiar. Cámbialo a "En el ícono de la barra de menús" y a "Apagado": la repisa vuelve a quedar como antes. Una contraseña copiada desde Contraseñas no sale.
 22ae. **Cambiar de escritorio:** con música y una bolita, desliza con tres o cuatro dedos: la isla se recoge y desaparece completa, y vuelve al llegar. Desliza a medias y regresa: vuelve igual. Con la isla abierta también desaparece y regresa abierta.
+22ag. **Una sola vista:** con la isla abierta mantén presionada una bolita: la isla se cierra y queda su tarjeta. Con la tarjeta puesta abre la repisa: queda sólo la repisa. Nunca se ve aplastada.
 22af. **Casa TV sola:** apaga la tele desde la corriente, préndela y espera un minuto sin abrir nada; en el banco de pruebas › Casa y tele manda un aviso.
 22f. **Teclas de brillo:** suben y bajan igual que antes, también después de que macOS cambie el brillo solo.
 

@@ -392,9 +392,10 @@ public final class AgentIPCService {
             
         case ("POST", "/debug/desktop-swipe"):
             // Diagnóstico: el gesto de cambiar de escritorio sin cambiarlo ({"step": "began" | "landed" | "cancelled"})
-            let name = ((try? JSONSerialization.jsonObject(with: bodyData)) as? [String: Any])?["step"] as? String
+            let json = (try? JSONSerialization.jsonObject(with: bodyData)) as? [String: Any]
+            let name = json?["step"] as? String, progress = json?["progress"] as? Double ?? 1
             DispatchQueue.main.async {
-                DesktopSwipe.shared.handle(name == "began" ? .began : (name == "cancelled" ? .cancelled : .landed))
+                DesktopSwipe.shared.handle(name == "began" ? .began : (name == "cancelled" ? .cancelled : .landed), progress: progress)
             }
             sendHTTPResponse(connection: connection, statusCode: 200, statusText: "OK", jsonObject: ["status": "ok"])
             

@@ -2,8 +2,8 @@ import AppKit
 import Combine
 
 /// Con el gesto de cambiar de escritorio todo se desliza menos la isla, que está fija en todos y se quedaba pintada encima.
-/// En cuanto empieza el gesto, su bolita y su música se guardan en la cámara y se borra el dibujo completo (el negro, la
-/// sombra y la orilla): sólo queda el notch de verdad. Al llegar todo vuelve como estaba.
+/// La isla se cierra al ritmo de los dedos (y se vuelve a abrir si te regresas); ya del tamaño del notch se borra el dibujo
+/// completo (el negro, la sombra y la orilla) y sólo queda el notch de verdad. Al llegar se abre como estaba.
 ///
 /// macOS avisa que cambió de escritorio hasta que termina, así que se escucha el gesto con el que el Dock lo hace (sólo
 /// lectura). Con el teclado (Control + flecha) no hay gesto: ahí la isla se queda como siempre.
@@ -12,9 +12,8 @@ final class DesktopSwipe {
 
     enum Step: Equatable { case began, landed, cancelled }
 
-    /// Lo que tarda el escritorio en acomodarse después de soltar (o en regresar, si no alcanzó)
+    /// Lo que tarda el escritorio en acomodarse después de soltar
     static let landingTime: TimeInterval = 0.8
-    static let returnTime: TimeInterval = 0.35
 
     private var tap: CFMachPort?
     private var source: CFRunLoopSource?
@@ -33,14 +32,14 @@ final class DesktopSwipe {
         spaceObserver = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
             // Ya llegó: no hace falta esperar todo el tiempo de cortesía
-            if let self, self.isSwiping, self.hasLetGo { self.show(after: 0.1) }
+            if let self, self.isSwiping, self.hasLetGo { self.finish(after: 0.05) }
         }
     }
 
     // Tipos y campos de CGEvent sin nombre público: el gesto del Dock y sus datos
     private static let dockGesture: UInt32 = 30
     private static let kindField = CGEventField(rawValue: 110)!, axisField = CGEventField(rawValue: 123)!
-    private static let phaseField = CGEventField(rawValue: 132)!
+    private static let phaseField = CGEventField(rawValue: 132)!, progressField = CGEventField(rawValue: 124)!
 
     private func listen() {
         guard tap == nil else { return }
@@ -53,7 +52,7 @@ final class DesktopSwipe {
                       let step = DesktopSwipe.step(kind: event.getIntegerValueField(DesktopSwipe.kindField),
                                                    axis: event.getIntegerValueField(DesktopSwipe.axisField),
                                                    phase: event.getIntegerValueField(DesktopSwipe.phaseField)) {
-                swipe.handle(step)
+                swipe.handle(step, progress: event.getDoubleValueField(DesktopSwipe.progressField))
             }
             return Unmanaged.passUnretained(event)
         }, userInfo: nil)
@@ -72,7 +71,7 @@ final class DesktopSwipe {
         if let tap { CFMachPortInvalidate(tap) }
         tap = nil
         source = nil
-        if isSwiping { show(after: 0) }
+        if isSwiping { finish(after: 0) }
     }
 
     /// Sólo de lado: hacia arriba o abajo es Mission Control, donde la isla no estorba
@@ -86,7 +85,12 @@ final class DesktopSwipe {
         }
     }
 
-    func handle(_ step: Step) {
+    /// Con este avance del gesto (1 = un escritorio completo) ya está cerrada
+    static let closedAt = 0.28
+
+    static func fold(progress: Double) -> CGFloat { CGFloat(min(1, abs(progress) / closedAt)) }
+
+    func handle(_ step: Step, progress: Double) {
         switch step {
         case .began:
             hasLetGo = false
@@ -94,47 +98,46 @@ final class DesktopSwipe {
                 // Llevando un archivo a otro escritorio, la isla sigue a la vista
                 guard NSEvent.pressedMouseButtons == 0, !AppState.shared.isShelfDragTargeted,
                       !AppState.shared.isDropInvitationActive else { return }
+                release?.cancel()
                 isSwiping = true
-                hide()
+                let state = AppState.shared, center = ActivityCenter.shared
+                let isClosed = (state.mode == .idle || state.mode == .compact) && center.expandedActivity == nil
+                    && center.currentActivity?.style != .card && !AgentActivityProvider.shared.isProgressHUDExpanded
+                IslandFold.shared.begin(isClosed ? .fold : .fade)
             }
+            IslandFold.shared.follow(Self.fold(progress: progress))
             // Cada movimiento lo renueva: si nunca llega el final del gesto, no se queda guardada
-            show(after: 6)
-        case .landed, .cancelled:
+            finish(after: 6)
+        case .landed:
             guard isSwiping else { return }
             hasLetGo = true
-            show(after: step == .landed ? Self.landingTime : Self.returnTime)
+            IslandFold.shared.close()
+            finish(after: Self.landingTime)
+        case .cancelled:
+            guard isSwiping else { return }
+            release?.cancel()
+            isSwiping = false
+            IslandFold.shared.open()
+            MenuBarSpace.shared.applyHeld(animated: true)
         }
     }
 
-    /// Cerrada, primero se recoge hasta quedar del tamaño del notch y ya cerrada desaparece (así no se nota); abierta o con
-    /// un aviso, se desvanece tal cual y regresa igual
-    private func hide() {
-        let state = AppState.shared, center = ActivityCenter.shared
-        isTucked = (state.mode == .idle || state.mode == .compact) && center.expandedActivity == nil
-        if isTucked { MenuBarSpace.shared.tuckAway(true) }
-        let hasSomethingToTuck = isTucked && center.currentActivity == nil
-        DispatchQueue.main.asyncAfter(deadline: .now() + (hasSomethingToTuck ? Self.tuckTime : 0)) { [weak self] in
-            guard self?.isSwiping == true else { return }
-            NotchWindowManager.shared.setVeiled(true, duration: hasSomethingToTuck ? 0.05 : 0.16)
-        }
-    }
-    private var isTucked = false
-    /// Lo que tarda en cerrarse completa
-    static let tuckTime: TimeInterval = 0.34
-
-    private func reveal() {
-        // Recogida mide lo mismo que el notch: puede aparecer de golpe sin que se note
-        NotchWindowManager.shared.setVeiled(false, duration: isTucked ? 0.05 : 0.2)
-        // Se mide la app que quedó al frente antes de abrir: así sale de una vez del lado correcto
-        if isTucked { MenuBarSpace.shared.untuckMeasuring() }
-    }
-
-    private func show(after delay: TimeInterval) {
+    /// Ya en el otro escritorio: primero se acomoda para la app que quedó al frente, sin verse, y luego se abre
+    private func finish(after delay: TimeInterval) {
         release?.cancel()
         let work = DispatchWorkItem { [weak self] in
             guard let self, self.isSwiping else { return }
-            self.isSwiping = false
-            self.reveal()
+            MenuBarSpace.shared.refresh()
+            let open = DispatchWorkItem { [weak self] in
+                guard let self, self.isSwiping else { return }
+                MenuBarSpace.shared.applyHeld(animated: false)
+                self.isSwiping = false
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.06) {
+                    if !self.isSwiping { IslandFold.shared.open() }
+                }
+            }
+            self.release = open
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1, execute: open)
         }
         release = work
         DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)

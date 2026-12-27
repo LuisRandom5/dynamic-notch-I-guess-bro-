@@ -31,7 +31,8 @@
 
 ### Movimientos sin cortes
 - Al dar paso a los menús espera a que la otra app termine de aparecer y recoge sólo el lado que estorba, en un solo movimiento; antes se metía toda y volvía a salir, y con el cambio de app parecía un brinco.
-- Al deslizar entre escritorios se cierra completa y ya cerrada desaparece; al llegar se abre directo del lado correcto.
+- Al deslizar entre escritorios se cierra al ritmo de los dedos y ya cerrada desaparece; si te regresas se vuelve a abrir, y al llegar se abre directo del lado correcto.
+- Un aviso que llegaba justo al abrir la isla (o tocar una bolita con ella abierta) dejaba dos vistas a la vez y se veía aplastada. Ahora sólo hay una.
 
 ### Al cambiar de escritorio
 - Al deslizar entre escritorios la isla se recoge y desaparece completa, y vuelve al llegar; antes se quedaba pintada encima. Se apaga en Ajustes › General.
