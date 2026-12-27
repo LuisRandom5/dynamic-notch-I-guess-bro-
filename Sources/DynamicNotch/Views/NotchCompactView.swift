@@ -161,8 +161,8 @@ private struct GatherEffect: ViewModifier {
     private var animation: Animation {
         if reduceMotion { return .easeInOut(duration: 0.18) }
         return isGathered
-            ? .easeIn(duration: 0.17)
-            : .spring(response: 0.42, dampingFraction: 0.68).delay(0.05 + Double(order) * 0.09)
+            ? .easeInOut(duration: MenuBarSpace.contentGatherTime)
+            : .spring(response: 0.42, dampingFraction: 0.74).delay(0.04 + Double(order) * 0.07)
     }
 }
 

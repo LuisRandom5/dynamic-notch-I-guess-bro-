@@ -29,6 +29,10 @@
 ### La isla ya no se pierde
 - A veces, al salir de un video a pantalla completa, macOS la dejaba en otro escritorio: recibía los gestos pero no se veía. Ahora se da cuenta y se regresa sola.
 
+### Movimientos sin cortes
+- Al dar paso a los menús espera a que la otra app termine de aparecer y recoge sólo el lado que estorba, en un solo movimiento; antes se metía toda y volvía a salir, y con el cambio de app parecía un brinco.
+- Al deslizar entre escritorios se cierra completa y ya cerrada desaparece; al llegar se abre directo del lado correcto.
+
 ### Al cambiar de escritorio
 - Al deslizar entre escritorios la isla se recoge y desaparece completa, y vuelve al llegar; antes se quedaba pintada encima. Se apaga en Ajustes › General.
 

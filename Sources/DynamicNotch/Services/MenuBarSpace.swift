@@ -21,21 +21,25 @@ final class MenuBarSpace: ObservableObject {
 
     /// Lugar libre ya aplicado (ver `receive`)
     @Published private(set) var free = Free()
-    /// Lados que la isla tiene abiertos AHORA. Para cambiar de lado pasa por `.none`: se recoge en la cámara y sale por
-    /// el otro. Cruzar de un lado al otro no se ve (queda detrás de la cámara) y parecía un brinco.
+    /// Lados que la isla tiene abiertos AHORA. Si uno se queda, sólo se recoge el otro (`Motion.sliding`). Para cruzar de un
+    /// lado al otro pasa por `.none`: cruzar no se ve (queda detrás de la cámara) y parecía un brinco.
     @Published private(set) var wings: Wings = .both
-    /// Cómo está acomodado lo de adentro: sólo cambia con la isla recogida, cuando no se ve
+    /// Cómo está acomodado lo de adentro: sólo cambia mientras no se ve (`isContentGathered`)
     @Published private(set) var content: Wings = .both
+    /// La portada y las barras están metidas en la cámara
+    @Published private(set) var isContentGathered = false
     /// Qué movimiento va en curso, para darle su resorte
     private(set) var motion: Motion = .still
-    enum Motion { case still, gathering, emerging }
+    enum Motion { case still, gathering, emerging, sliding }
 
     /// Lo que tarda en recogerse antes de salir por el otro lado
-    static let gatherTime: TimeInterval = 0.2
+    static let gatherTime: TimeInterval = 0.3
+    /// Lo que tarda lo de adentro en meterse; ahí cambia de lado
+    static let contentGatherTime: TimeInterval = 0.2
     /// Lo que tarda una app en pasar al frente. macOS deja de refrescar la pantalla hasta ~0.65 s mientras aparecen sus
     /// ventanas (medido con Safari y otro programa animando al lado): lo que se mueva ahí no se ve, sólo brinca al final.
-    /// La isla se recoge, espera escondida en la cámara y sale cuando ya se puede ver.
-    static let appSwitchTime: TimeInterval = 0.72
+    /// Por eso no empieza a moverse hasta que la otra app ya llegó: si no, aparecía encogida de la nada.
+    static let appSwitchTime: TimeInterval = 0.68
     /// Lo que se asoma al cambiar de canción
     static let peekTime: TimeInterval = 3
     /// Al estorbar se quita de inmediato; para volver espera a que te quedes en una app
@@ -49,7 +53,7 @@ final class MenuBarSpace: ObservableObject {
 
     /// Cuánto falta para que salga por el otro lado (las bolitas la esperan)
     var timeToEmerge: TimeInterval {
-        max(0, Self.gatherTime - Date().timeIntervalSince(gatheredAt), Self.appSwitchTime - Date().timeIntervalSince(activatedAt))
+        max(0, Self.gatherTime - Date().timeIntervalSince(gatheredAt))
     }
     private var step = 0
 
@@ -141,9 +145,9 @@ final class MenuBarSpace: ObservableObject {
     func tuckAway(_ isTucked: Bool) {
         guard isTucked == (beforeTucking == nil) else { return }
         if isTucked {
+            beforeTucking = waiting?.value ?? free
             waiting?.work.cancel()
             waiting = nil
-            beforeTucking = free
             if free != Free(left: 0, right: 0) { apply(Free(left: 0, right: 0)) }
         } else {
             let value = beforeTucking ?? Free()
@@ -152,6 +156,15 @@ final class MenuBarSpace: ObservableObject {
         }
     }
     private var beforeTucking: Free?
+
+    func untuckMeasuring() {
+        refresh()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in
+            // Otro deslizamiento empezó mientras tanto: sigue guardada
+            guard !DesktopSwipe.shared.isSwiping else { return }
+            self?.tuckAway(false)
+        }
+    }
 
     private func receive(_ measured: Free, for id: String?) {
         let value = Self.adjusted(measured, to: style(for: id))
@@ -163,13 +176,15 @@ final class MenuBarSpace: ObservableObject {
         waiting?.work.cancel()
         waiting = nil
         guard value != free else { return }
-        guard Self.mustWait(from: free, to: value) else { return apply(value) }
+        let arrival = Self.appSwitchTime - Date().timeIntervalSince(activatedAt)
+        let delay = max(arrival, Self.mustWait(from: free, to: value) ? Self.returnDelay : 0)
+        guard delay > 0 else { return apply(value) }
         let work = DispatchWorkItem { [weak self] in
             self?.waiting = nil
             self?.apply(value)
         }
         waiting = (value, work)
-        DispatchQueue.main.asyncAfter(deadline: .now() + Self.returnDelay, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
     }
 
     private func apply(_ value: Free) {
@@ -192,15 +207,41 @@ final class MenuBarSpace: ObservableObject {
         guard AppState.shared.mode == .compact, ActivityCenter.shared.currentActivity == nil else {
             motion = .still
             if target != .none { content = target }
+            isContentGathered = target == .none
             wings = target
+            return
+        }
+        if Self.keepsASide(from: wings, to: target) {
+            // El lado que se queda no se mueve de su lugar: la forma recoge (o abre) el otro mientras la portada cambia de
+            // lado por dentro
+            motion = .sliding
+            isContentGathered = true
+            wings = target
+            DispatchQueue.main.asyncAfter(deadline: .now() + Self.contentGatherTime) { [weak self] in
+                guard let self, self.step == current else { return }
+                self.content = target
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.02) { [weak self] in
+                    guard let self, self.step == current else { return }
+                    self.isContentGathered = false
+                    self.settle(current)
+                }
+            }
             return
         }
         if wings != .none, target != wings {
             motion = .gathering
             gatheredAt = Date()
+            isContentGathered = true
             wings = .none
         }
-        guard target != wings else { return settle(current) }
+        guard target != wings else {
+            // Un movimiento a medias que terminó donde mismo: que lo de adentro no se quede guardado
+            if target != .none {
+                content = target
+                isContentGathered = false
+            }
+            return settle(current)
+        }
         // Si todavía se está recogiendo, termina antes de salir
         DispatchQueue.main.asyncAfter(deadline: .now() + timeToEmerge) { [weak self] in
             guard let self, self.step == current else { return }
@@ -209,6 +250,7 @@ final class MenuBarSpace: ObservableObject {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.02) { [weak self] in
                 guard let self, self.step == current else { return }
                 self.motion = .emerging
+                self.isContentGathered = false
                 self.wings = target
                 self.settle(current)
             }
@@ -271,6 +313,11 @@ final class MenuBarSpace: ObservableObject {
     /// Quitarse de un menú es urgente; volver a ocupar el lugar, no
     static func mustWait(from old: Free, to new: Free) -> Bool {
         new.left >= old.left && new.right >= old.right
+    }
+
+    /// Con un lado en común basta recoger o abrir el otro
+    static func keepsASide(from old: Wings, to new: Wings) -> Bool {
+        old != new && old != .none && new != .none && (old == .both || new == .both)
     }
 
     /// Lo que elegiste para la app, dicho como lugar libre: así todo lo demás (alas, bolitas, clics) lo respeta igual

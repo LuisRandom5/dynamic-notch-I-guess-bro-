@@ -531,11 +531,14 @@ extension NotchContainerView {
         } else if isCollapsing {
             return collapseSpring
         } else if menuBarSpace.motion != .still, activityCenter.currentActivity == nil, activityCenter.dismissingActivityId == nil {
-            // Darles paso a los menús: se recoge rápido y sale por el otro lado con un rebote leve
             if reduceMotion { return .easeOut(duration: 0.2) }
-            return menuBarSpace.motion == .gathering
-                ? speedManager.spring(response: 0.27, dampingFraction: 0.86)
-                : speedManager.spring(response: 0.44, dampingFraction: 0.70)
+            switch menuBarSpace.motion {
+            // Se cierra completa, sin rebote, para que al quedar del tamaño del notch ya esté quieta
+            case .gathering: return speedManager.spring(response: 0.32, dampingFraction: 0.96)
+            // Un solo movimiento: recoge o abre un lado
+            case .sliding: return speedManager.spring(response: 0.46, dampingFraction: 0.86)
+            default: return speedManager.spring(response: 0.46, dampingFraction: 0.74)
+            }
         } else if let activity = activityCenter.currentActivity ?? activityCenter.lastDismissedActivity, activity.style == .card {
             let isDismissing = activityCenter.dismissingActivityId != nil
             return speedManager.spring(

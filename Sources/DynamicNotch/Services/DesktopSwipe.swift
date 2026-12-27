@@ -21,7 +21,7 @@ final class DesktopSwipe {
     private var release: DispatchWorkItem?
     private var cancellable: AnyCancellable?
     private var spaceObserver: NSObjectProtocol?
-    private var isSwiping = false
+    private(set) var isSwiping = false
     private var hasLetGo = false
 
     private init() {}
@@ -106,7 +106,8 @@ final class DesktopSwipe {
         }
     }
 
-    /// Cerrada, primero se recoge en la cámara; abierta o con un aviso, se desvanece tal cual y regresa igual
+    /// Cerrada, primero se recoge hasta quedar del tamaño del notch y ya cerrada desaparece (así no se nota); abierta o con
+    /// un aviso, se desvanece tal cual y regresa igual
     private func hide() {
         let state = AppState.shared, center = ActivityCenter.shared
         isTucked = (state.mode == .idle || state.mode == .compact) && center.expandedActivity == nil
@@ -114,17 +115,18 @@ final class DesktopSwipe {
         let hasSomethingToTuck = isTucked && center.currentActivity == nil
         DispatchQueue.main.asyncAfter(deadline: .now() + (hasSomethingToTuck ? Self.tuckTime : 0)) { [weak self] in
             guard self?.isSwiping == true else { return }
-            NotchWindowManager.shared.setVeiled(true, duration: 0.12)
+            NotchWindowManager.shared.setVeiled(true, duration: hasSomethingToTuck ? 0.05 : 0.16)
         }
     }
     private var isTucked = false
-    /// Lo justo para que se vea recogerse
-    static let tuckTime: TimeInterval = 0.16
+    /// Lo que tarda en cerrarse completa
+    static let tuckTime: TimeInterval = 0.34
 
     private func reveal() {
         // Recogida mide lo mismo que el notch: puede aparecer de golpe sin que se note
         NotchWindowManager.shared.setVeiled(false, duration: isTucked ? 0.05 : 0.2)
-        if isTucked { MenuBarSpace.shared.tuckAway(false) }
+        // Se mide la app que quedó al frente antes de abrir: así sale de una vez del lado correcto
+        if isTucked { MenuBarSpace.shared.untuckMeasuring() }
     }
 
     private func show(after delay: TimeInterval) {

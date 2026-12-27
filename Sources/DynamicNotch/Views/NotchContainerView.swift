@@ -222,7 +222,7 @@ public struct NotchContainerView: View {
                         .frame(width: currentWidth, height: currentHeight)
                 } else {
                     NotchCompactView(namespace: notchNamespace, minimalWingWidth: coverSide != nil ? minimalWingWidth : nil,
-                                     coverOnRight: coverSide == .right, isGathered: menuBarSpace.wings == .none)
+                                     coverOnRight: coverSide == .right, isGathered: menuBarSpace.isContentGathered)
                         .frame(width: currentWidth, height: currentHeight)
                         .blur(radius: dragBlur)
                         .opacity(isTransitioningFromActivity ? 0.0 : 1.0)

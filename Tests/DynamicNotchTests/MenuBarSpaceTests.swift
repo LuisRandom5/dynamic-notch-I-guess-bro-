@@ -57,4 +57,13 @@ import Testing
     @Test func withoutDataNothingChanges() {
         #expect(MenuBarSpace.wings(MenuBarSpace.free(menus: [], island: island), wingWidth: 42) == .both)
     }
+
+    /// Si un lado se queda, la isla no desaparece para acomodarse
+    @Test func onlyCrossingGoesThroughTheCamera() {
+        #expect(MenuBarSpace.keepsASide(from: .both, to: .rightOnly))
+        #expect(MenuBarSpace.keepsASide(from: .rightOnly, to: .both))
+        #expect(!MenuBarSpace.keepsASide(from: .leftOnly, to: .rightOnly))
+        #expect(!MenuBarSpace.keepsASide(from: .both, to: .none))
+        #expect(!MenuBarSpace.keepsASide(from: .both, to: .both))
+    }
 }
