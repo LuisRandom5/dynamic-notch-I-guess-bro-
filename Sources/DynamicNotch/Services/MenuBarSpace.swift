@@ -137,8 +137,28 @@ final class MenuBarSpace: ObservableObject {
         id.flatMap { AppState.shared.islandStyleByApp[$0] } ?? .automatic
     }
 
+    /// Mientras cambias de escritorio (DesktopSwipe) no hay lugar para nada; lo que se mida entre tanto se aplica al llegar
+    func tuckAway(_ isTucked: Bool) {
+        guard isTucked == (beforeTucking == nil) else { return }
+        if isTucked {
+            waiting?.work.cancel()
+            waiting = nil
+            beforeTucking = free
+            if free != Free(left: 0, right: 0) { apply(Free(left: 0, right: 0)) }
+        } else {
+            let value = beforeTucking ?? Free()
+            beforeTucking = nil
+            if value != free { apply(value) }
+        }
+    }
+    private var beforeTucking: Free?
+
     private func receive(_ measured: Free, for id: String?) {
         let value = Self.adjusted(measured, to: style(for: id))
+        if beforeTucking != nil {
+            beforeTucking = value
+            return
+        }
         if value == waiting?.value { return }
         waiting?.work.cancel()
         waiting = nil
@@ -198,7 +218,7 @@ final class MenuBarSpace: ObservableObject {
     /// Guardada porque no cabe: al cambiar de canción se asoma un momento y se vuelve a guardar. No si tú elegiste
     /// guardarla en esa app, ni con el cursor en la barra (irías a un menú).
     private func peek() {
-        guard wings == .none, motion == .still, AppState.shared.mode == .compact, MusicService.shared.currentTrack.isPlaying,
+        guard beforeTucking == nil, wings == .none, motion == .still, AppState.shared.mode == .compact, MusicService.shared.currentTrack.isPlaying,
               ActivityCenter.shared.currentActivity == nil, ActivityCenter.shared.expandedActivity == nil,
               style(for: NSWorkspace.shared.menuBarOwningApplication?.bundleIdentifier) != .hidden,
               let top = NSScreen.screens.first(where: { $0.frame.contains(NSEvent.mouseLocation) })?.frame.maxY,

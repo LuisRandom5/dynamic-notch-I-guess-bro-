@@ -390,6 +390,14 @@ public final class AgentIPCService {
             }
             sendHTTPResponse(connection: connection, statusCode: 200, statusText: "OK", jsonObject: ["status": "ok"])
             
+        case ("POST", "/debug/desktop-swipe"):
+            // Diagnóstico: el gesto de cambiar de escritorio sin cambiarlo ({"step": "began" | "landed" | "cancelled"})
+            let name = ((try? JSONSerialization.jsonObject(with: bodyData)) as? [String: Any])?["step"] as? String
+            DispatchQueue.main.async {
+                DesktopSwipe.shared.handle(name == "began" ? .began : (name == "cancelled" ? .cancelled : .landed))
+            }
+            sendHTTPResponse(connection: connection, statusCode: 200, statusText: "OK", jsonObject: ["status": "ok"])
+            
         case ("POST", "/debug/lose-island"):
             // Diagnóstico: amarra la isla a otro escritorio, como lo hizo macOS, para ver si regresa sola
             // ({"space": 2397}, uno que no sea el que ves)

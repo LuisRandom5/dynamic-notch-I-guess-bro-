@@ -97,11 +97,12 @@ class NoticeOverlay(private val context: Context, private val corner: () -> Int)
         root = container
         current = notice
         Log.i(TAG, "Aviso: ${notice.title}")
-        val shownAt = SystemClock.uptimeMillis()
+        shownAt[notice.key] = System.currentTimeMillis()
+        val addedAt = SystemClock.uptimeMillis()
         val enter = Runnable {
             if (current !== notice || root !== container) return@Runnable
             animate(card, entering = true) { frames ->
-                Log.i(TAG, "Entrada: lista en ${enteredAt - shownAt} ms, $frames cuadros")
+                Log.i(TAG, "Entrada: lista en ${enteredAt - addedAt} ms, $frames cuadros")
             }
             handler.postDelayed(hide, secondsFor(notice) * 1000L)
         }
@@ -209,6 +210,8 @@ class NoticeOverlay(private val context: Context, private val corner: () -> Int)
 
     companion object {
         const val TAG = "CasaTV"
+        /** Cuándo salió el último de cada clave: la Mac comprueba que sí se haya visto (StatusServer lee desde otro hilo) */
+        val shownAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
         /** Con otro aviso esperando */
         private const val MIN_SECONDS = 7
         fun withAlpha(color: Int, alpha: Float) = (color and 0x00FFFFFF) or ((alpha * 255).toInt() shl 24)

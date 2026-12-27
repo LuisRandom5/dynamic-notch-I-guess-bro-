@@ -43,3 +43,15 @@ import Testing
         #expect(keys.count == notices.count)
     }
 }
+
+@Suite struct CasaTVConfirmationTests {
+    private func missed(_ json: String) -> Bool { TVNotifier.tvAppMissed("washer", within: 300, status: Data(json.utf8)) }
+
+    @Test func onlyWhenTheTVReallyDidNotShowIt() {
+        #expect(missed(#"{"screenOn":true,"shown":{}}"#))
+        #expect(missed(#"{"screenOn":true,"shown":{"washer":9000}}"#))
+        #expect(!missed(#"{"screenOn":true,"shown":{"washer":40}}"#))
+        #expect(!missed(#"{"screenOn":false,"shown":{}}"#))
+        #expect(!missed(#"{"app":"casa-tv","version":"1.7"}"#))
+    }
+}

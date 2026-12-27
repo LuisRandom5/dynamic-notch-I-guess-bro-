@@ -490,6 +490,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         // Para no tapar los menús de la app activa
         MenuBarSpace.shared.start()
         IslandPresence.shared.start()
+        DesktopSwipe.shared.start()
         ClaudeAttentionMonitor.shared.start()
         // Casa: la lavadora y el refri de ConnectLife (sólo si hay una cuenta conectada)
         HomeStore.shared.start()

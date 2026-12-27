@@ -285,6 +285,10 @@ public final class AppState: ObservableObject {
         (UserDefaults.standard.dictionary(forKey: "islandStyleByApp") as? [String: String] ?? [:]).compactMapValues(IslandAppStyle.init(rawValue:)) {
         didSet { UserDefaults.standard.set(islandStyleByApp.mapValues(\.rawValue), forKey: "islandStyleByApp") }
     }
+    /// Se guarda en la cámara mientras deslizas entre escritorios (DesktopSwipe)
+    @Published public var hidesOnDesktopSwipe: Bool = UserDefaults.standard.object(forKey: "hidesOnDesktopSwipe") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(hidesOnDesktopSwipe, forKey: "hidesOnDesktopSwipe") }
+    }
     /// La isla se acomoda para no tapar los menús de la app activa (MenuBarSpace)
     @Published public var yieldsToMenus: Bool = UserDefaults.standard.object(forKey: "yieldsToMenus") as? Bool ?? true {
         didSet { UserDefaults.standard.set(yieldsToMenus, forKey: "yieldsToMenus") }

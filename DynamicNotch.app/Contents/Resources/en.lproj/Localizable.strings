@@ -1109,3 +1109,5 @@
 "Contraseñas" = "Passwords";
 "Lo que copias de un gestor de contraseñas no se guarda. Una copiada de un chat o una nota sí: bórrala aquí." = "What you copy from a password manager isn't kept. One copied from a chat or a note is: clear it here.";
 "Borrar todo" = "Clear All";
+"Guardarse al cambiar de escritorio" = "Tuck Away When Switching Desktops";
+"Al deslizar entre escritorios, la música y las bolitas se meten a la cámara y salen al llegar." = "When you swipe between desktops, music and bubbles tuck into the camera and come back out when you arrive.";

@@ -29,6 +29,13 @@
 ### La isla ya no se pierde
 - A veces, al salir de un video a pantalla completa, macOS la dejaba en otro escritorio: recibía los gestos pero no se veía. Ahora se da cuenta y se regresa sola.
 
+### Al cambiar de escritorio
+- Al deslizar entre escritorios, la música y las bolitas se guardan en la cámara y salen al llegar; antes se quedaban flotando. Se apaga en Ajustes › General.
+
+### Avisos en la tele más seguros
+- Los que manda la Mac (Claude, contraseña) se reintentan hasta tres veces si la tele o la red no contestan; antes se perdían.
+- Casa TV 1.8 dice qué avisos mostró: si no salió "La ropa está lista", lo manda la Mac.
+
 ### Micrófono y cámara en uso
 - La bolita lleva su propio ícono: micrófono naranja, cámara verde y onda roja en Notas de Voz. Antes salía siempre el punto rojo de "grabando".
 

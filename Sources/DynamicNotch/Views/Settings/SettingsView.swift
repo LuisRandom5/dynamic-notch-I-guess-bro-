@@ -229,6 +229,9 @@ public struct SettingsView: View {
             SettingToggle("Dar paso a los menús",
                           "Si los menús de la app que usas llegan hasta la isla, ésta se acomoda del otro lado para no taparlos.",
                           isOn: $appState.yieldsToMenus)
+            SettingToggle("Guardarse al cambiar de escritorio",
+                          "Al deslizar entre escritorios, la música y las bolitas se meten a la cámara y salen al llegar.",
+                          isOn: $appState.hidesOnDesktopSwipe)
         }
 
         SettingsGroup("Según la app") {

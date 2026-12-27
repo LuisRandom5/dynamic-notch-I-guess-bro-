@@ -171,7 +171,11 @@ class WatcherService : Service() {
         val last = store.lastSuccessAt
         return JSONObject().put("app", "casa-tv").put("version", BuildConfig.VERSION_NAME)
             .put("signedIn", store.isSignedIn).put("canDraw", Settings.canDrawOverlays(this))
-            .put("secondsSinceUpdate", if (last == 0L) -1 else (System.currentTimeMillis() - last) / 1000).toString()
+            .put("secondsSinceUpdate", if (last == 0L) -1 else (System.currentTimeMillis() - last) / 1000)
+            .put("screenOn", getSystemService(PowerManager::class.java).isInteractive)
+            // Hace cuántos segundos salió cada aviso propio (sólo la clave: "washer", "fridge"…)
+            .put("shown", JSONObject(NoticeOverlay.shownAt.filterKeys { !it.startsWith("mac:") }
+                .mapValues { (System.currentTimeMillis() - it.value) / 1000 })).toString()
     }
 
     private fun startInForeground() {

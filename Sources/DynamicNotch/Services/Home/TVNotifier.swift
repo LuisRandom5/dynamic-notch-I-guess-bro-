@@ -186,6 +186,7 @@ public final class TVNotifier: ObservableObject {
             // Con la app Casa TV funcionando, la tele avisa sola: mandarlo también desde aquí lo mostraría dos veces
             if await refreshTVApp() {
                 DNDLogger.log("Tele: \(notice.title) lo muestra la app Casa TV")
+                await confirmShown(notice)
                 return
             }
             if await TVRemote.shared.isScreenOn() == false {
@@ -194,6 +195,31 @@ public final class TVNotifier: ObservableObject {
             }
             await send(notice, retry: true)
         }
+    }
+
+    /// La app de la tele dijo que ella avisa: se comprueba que lo haya hecho. Sólo "La ropa está lista", el que más importa
+    /// y el único que sigue siendo cierto un rato después (una puerta abierta ya se pudo cerrar).
+    private func confirmShown(_ notice: Notice) async {
+        guard notice.symbol == "washer.fill" else { return }
+        // Pregunta por la lavadora cada 30 s, a veces cada minuto
+        try? await Task.sleep(nanoseconds: 100_000_000_000)
+        guard let host = tvHost, let status = await Self.tvAppStatus(host: host),
+              Self.tvAppMissed("washer", within: 300, status: status) else { return }
+        DNDLogger.log("Tele: Casa TV no mostró \(notice.title); lo manda la Mac")
+        await send(notice, retry: true)
+    }
+
+    /// Con la pantalla apagada no falta: la app lo guarda para cuando la prendan. Las versiones viejas no dicen qué mostraron.
+    nonisolated static func tvAppMissed(_ key: String, within seconds: Double, status data: Data) -> Bool {
+        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              json["screenOn"] as? Bool == true, let shown = json["shown"] as? [String: Any] else { return false }
+        guard let age = (shown[key] as? NSNumber)?.doubleValue else { return true }
+        return age > seconds
+    }
+
+    private static func tvAppStatus(host: String) async -> Data? {
+        guard let url = URL(string: "http://\(host):\(tvAppPort)/status") else { return nil }
+        return try? await URLSession.shared.data(for: URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 2)).0
     }
 
     /// Avisos que esperan a que prendan la tele (el último de cada título), hasta 2 horas
@@ -240,8 +266,7 @@ public final class TVNotifier: ObservableObject {
     @discardableResult
     public func refreshTVApp() async -> Bool {
         var handles = false
-        if let host = tvHost, let url = URL(string: "http://\(host):\(Self.tvAppPort)/status"),
-           let (data, _) = try? await URLSession.shared.data(for: URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 2)) {
+        if let host = tvHost, let data = await Self.tvAppStatus(host: host) {
             handles = Self.tvAppIsWorking(status: data)
         }
         if tvAppHandlesNotices != handles { tvAppHandlesNotices = handles }
@@ -290,8 +315,10 @@ public final class TVNotifier: ObservableObject {
         ] as [String: Any], options: [.sortedKeys])
     }
 
+    static let retryDelays: [TimeInterval] = [4, 10, 20]
+
     /// Primero Casa TV; si no está, PiPup
-    private func send(_ notice: Notice, retry: Bool, isTest: Bool = false) async {
+    private func send(_ notice: Notice, retry: Bool, isTest: Bool = false, attempt: Int = 0) async {
         if let payload = Self.casaTVPayload(notice, corner: corner) {
             switch await TVRemote.shared.showInCasaTV(payload) {
             case .shown:
@@ -325,14 +352,22 @@ public final class TVNotifier: ObservableObject {
             if retry, let name = tvName, let tv = await findTV(named: name), tv.host != host {
                 DNDLogger.log("Tele: \(name) ahora está en \(tv.host)")
                 choose(tv)
-                await send(notice, retry: false, isTest: isTest)
+                await send(notice, retry: false, isTest: isTest, attempt: attempt)
                 return
             }
             // Prendida pero con PiPup cerrada (la TCL no la deja arrancar sola): se abre su servicio y se reintenta
             if retry, await TVRemote.shared.startPiPup() {
                 DNDLogger.log("Tele: PiPup estaba cerrada; se abrió y se reintenta")
                 try? await Task.sleep(nanoseconds: 2_000_000_000)
-                await send(notice, retry: false, isTest: isTest)
+                await send(notice, retry: false, isTest: isTest, attempt: attempt)
+                return
+            }
+            // Los que sólo sabe la Mac (Claude, contraseña) se perdían aquí: recién abierta la app o despierta la Mac, la red
+            // y adb tardan unos segundos
+            if isTest, attempt < Self.retryDelays.count {
+                DNDLogger.log("Tele: \(notice.title) se reintenta en \(Int(Self.retryDelays[attempt])) s")
+                try? await Task.sleep(nanoseconds: UInt64(Self.retryDelays[attempt] * 1_000_000_000))
+                await send(notice, retry: false, isTest: true, attempt: attempt + 1)
                 return
             }
             lastResult = L("La tele no contestó: ¿está prendida y con Casa TV o PiPup?")
