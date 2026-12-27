@@ -30,7 +30,7 @@
 - A veces, al salir de un video a pantalla completa, macOS la dejaba en otro escritorio: recibía los gestos pero no se veía. Ahora se da cuenta y se regresa sola.
 
 ### Al cambiar de escritorio
-- Al deslizar entre escritorios, la música y las bolitas se guardan en la cámara y salen al llegar; antes se quedaban flotando. Se apaga en Ajustes › General.
+- Al deslizar entre escritorios la isla se recoge y desaparece completa, y vuelve al llegar; antes se quedaba pintada encima. Se apaga en Ajustes › General.
 
 ### Avisos en la tele más seguros
 - Los que manda la Mac (Claude, contraseña) se reintentan hasta tres veces si la tele o la red no contestan; antes se perdían.

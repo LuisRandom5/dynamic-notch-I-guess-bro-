@@ -1,8 +1,9 @@
 import AppKit
 import Combine
 
-/// Con el gesto de cambiar de escritorio todo se desliza menos la isla, que está fija en todos: su bolita y su música se
-/// quedaban flotando. En cuanto empieza el gesto se guardan en la cámara y al llegar vuelven a salir.
+/// Con el gesto de cambiar de escritorio todo se desliza menos la isla, que está fija en todos y se quedaba pintada encima.
+/// En cuanto empieza el gesto, su bolita y su música se guardan en la cámara y se borra el dibujo completo (el negro, la
+/// sombra y la orilla): sólo queda el notch de verdad. Al llegar todo vuelve como estaba.
 ///
 /// macOS avisa que cambió de escritorio hasta que termina, así que se escucha el gesto con el que el Dock lo hace (sólo
 /// lectura). Con el teclado (Control + flecha) no hay gesto: ahí la isla se queda como siempre.
@@ -90,10 +91,11 @@ final class DesktopSwipe {
         case .began:
             hasLetGo = false
             if !isSwiping {
-                guard AppState.shared.mode == .idle || AppState.shared.mode == .compact,
-                      ActivityCenter.shared.expandedActivity == nil else { return }
+                // Llevando un archivo a otro escritorio, la isla sigue a la vista
+                guard NSEvent.pressedMouseButtons == 0, !AppState.shared.isShelfDragTargeted,
+                      !AppState.shared.isDropInvitationActive else { return }
                 isSwiping = true
-                MenuBarSpace.shared.tuckAway(true)
+                hide()
             }
             // Cada movimiento lo renueva: si nunca llega el final del gesto, no se queda guardada
             show(after: 6)
@@ -104,12 +106,33 @@ final class DesktopSwipe {
         }
     }
 
+    /// Cerrada, primero se recoge en la cámara; abierta o con un aviso, se desvanece tal cual y regresa igual
+    private func hide() {
+        let state = AppState.shared, center = ActivityCenter.shared
+        isTucked = (state.mode == .idle || state.mode == .compact) && center.expandedActivity == nil
+        if isTucked { MenuBarSpace.shared.tuckAway(true) }
+        let hasSomethingToTuck = isTucked && center.currentActivity == nil
+        DispatchQueue.main.asyncAfter(deadline: .now() + (hasSomethingToTuck ? Self.tuckTime : 0)) { [weak self] in
+            guard self?.isSwiping == true else { return }
+            NotchWindowManager.shared.setVeiled(true, duration: 0.12)
+        }
+    }
+    private var isTucked = false
+    /// Lo justo para que se vea recogerse
+    static let tuckTime: TimeInterval = 0.16
+
+    private func reveal() {
+        // Recogida mide lo mismo que el notch: puede aparecer de golpe sin que se note
+        NotchWindowManager.shared.setVeiled(false, duration: isTucked ? 0.05 : 0.2)
+        if isTucked { MenuBarSpace.shared.tuckAway(false) }
+    }
+
     private func show(after delay: TimeInterval) {
         release?.cancel()
         let work = DispatchWorkItem { [weak self] in
             guard let self, self.isSwiping else { return }
             self.isSwiping = false
-            MenuBarSpace.shared.tuckAway(false)
+            self.reveal()
         }
         release = work
         DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)

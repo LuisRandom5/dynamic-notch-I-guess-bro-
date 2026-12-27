@@ -103,6 +103,15 @@ public final class NotchWindowManager: ObservableObject {
         previous.activate()
     }
     
+    /// Borra o repone el dibujo de la isla sin sacar la ventana (DesktopSwipe)
+    func setVeiled(_ isVeiled: Bool, duration: TimeInterval) {
+        guard let panel, !isHiddenForFullScreen else { return }
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = duration
+            panel.animator().alphaValue = isVeiled ? 0 : 1
+        }
+    }
+
     // MARK: - Si macOS pierde la ventana (IslandPresence)
 
     /// Repetirle el mismo valor no hace nada: hay que quitarlo y volverlo a poner
