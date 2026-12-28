@@ -106,6 +106,7 @@ Conecta el ASUS. En **Isla Dinámica › Dónde se ve** elige su pantalla, y en 
 22ak. **Contraseña en la tele:** cuando el Llavero pregunte, el aviso sale en la tele a los 3 segundos y se quita al ponerla.
 22al. **Color de las barras:** con una portada blanca o en blanco y negro las barras son blancas; con una de color, de ese color.
 22am. **Música y reels:** con Spotify sonando en la Mac abre reels de Instagram: la isla sigue con la canción. Pausa Spotify con un video sonando: ahora sí sale el video; al reanudar Spotify regresa la canción.
+22an. **Isla abierta tras dormir la Mac:** bloquea o duerme la Mac, desbloquéala, abre la isla y desliza a otro escritorio: llega abierta y completa, sin tardarse.
 22af. **Casa TV sola:** apaga la tele desde la corriente, préndela y espera un minuto sin abrir nada; en el banco de pruebas › Casa y tele manda un aviso.
 22f. **Teclas de brillo:** suben y bajan igual que antes, también después de que macOS cambie el brillo solo.
 

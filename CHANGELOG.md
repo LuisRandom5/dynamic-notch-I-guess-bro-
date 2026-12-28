@@ -28,6 +28,7 @@
 - Al tomar una captura aparece 10 minutos en la repisa: se arrastra, se copia como imagen o se tira a la Papelera. El archivo se queda donde macOS lo guardó. Hasta 3 a la vez; se apaga en Ajustes › Repisa de archivos.
 
 ### La isla ya no se pierde
+- Con la isla abierta, al cambiar de escritorio se quedaba atrás unos segundos si la Mac había dormido o estado bloqueada. Ahora se revisa y se arregla antes: al desbloquear, al abrirla y al empezar a deslizar.
 - A veces, al salir de un video a pantalla completa, macOS la dejaba en otro escritorio: recibía los gestos pero no se veía. Ahora se da cuenta y se regresa sola.
 
 ### Avisos de la tele al momento

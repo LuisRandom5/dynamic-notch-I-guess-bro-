@@ -134,6 +134,8 @@ public final class NotchWindowManager: ObservableObject {
         new.contentView = content
         new.setFrame(old.frame, display: true)
         new.allowsKeyInput = old.allowsKeyInput
+        new.alphaValue = old.alphaValue
+        new.appearance = old.appearance
         panel = new
         new.orderFrontRegardless()
         updateHitAreaForCurrentState()

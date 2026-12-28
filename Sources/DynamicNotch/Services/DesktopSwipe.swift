@@ -99,6 +99,7 @@ final class DesktopSwipe {
                 guard NSEvent.pressedMouseButtons == 0, !AppState.shared.isShelfDragTargeted,
                       !AppState.shared.isDropInvitationActive else { return }
                 release?.cancel()
+                IslandPresence.shared.ensureEverywhere("al empezar a deslizar")
                 isSwiping = true
                 let state = AppState.shared, center = ActivityCenter.shared
                 let isClosed = (state.mode == .idle || state.mode == .compact) && center.expandedActivity == nil
@@ -127,6 +128,7 @@ final class DesktopSwipe {
         release?.cancel()
         let work = DispatchWorkItem { [weak self] in
             guard let self, self.isSwiping else { return }
+            IslandPresence.shared.ensureHere()
             MenuBarSpace.shared.refresh()
             let open = DispatchWorkItem { [weak self] in
                 guard let self, self.isSwiping else { return }
