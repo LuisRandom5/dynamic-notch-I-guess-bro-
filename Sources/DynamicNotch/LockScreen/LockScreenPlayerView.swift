@@ -7,7 +7,7 @@ import AVKit
 /// 1. Formato dual adaptativo:
 ///    - Vertical Hero (iPhone Lockscreen): Carátula 1:1 cuadrada prominente (220 x 220 pt) con sutil ambient glow + cápsula de controles (410 pt).
 ///    - Horizontal Compacto (macOS): Carátula 1:1 cuadrada (108 x 108 pt), metadatos, barra interactiva y controles en una composición unificada.
-/// 2. Barras reactivas al sonido en tiempo real (AudioVisualizer) integradas en ambas presentaciones, respondiendo al audio real del sistema.
+/// 2. Sin barras de sonido: con la Mac bloqueada no se escucha el audio (LiveAudioDemand).
 /// 3. Modo OLED 100% Negro Puro (#000000 opaco absoluto, cero transparencias no deseadas) y Liquid Glass nativo (.hudWindow / .glassEffect).
 /// 4. Scrubber interactivo con cifras tabulares monoespaciadas ("1:24", "-2:36"), hover suave y búsqueda fluida.
 /// 5. Controles multimedia estilo Apple Control Center con respuesta de resorte y transiciones de símbolo.
@@ -223,16 +223,6 @@ public struct LockScreenPlayerView: View {
             .padding(LockScreenPlayerMetrics.compactPadding)
         }
         .frame(width: cardWidth, height: cardHeight)
-    }
-    
-    // MARK: - Mini Ecualizador Reactivo al Sonido Real
-    
-    private var heroEqualizerView: some View {
-        AudioVisualizer(
-            isPlaying: track.isPlaying,
-            colorMode: .fromArtwork(track.artwork),
-            isOnLockScreen: true
-        )
     }
     
     // MARK: - Scrubber Timeline con Cifras Tabulares
@@ -583,10 +573,6 @@ public struct LockScreenPlayerView: View {
             }
             
             Spacer(minLength: 4)
-            
-            // Barras reactivas al sonido en tiempo real en la pantalla de bloqueo
-            heroEqualizerView
-                .padding(.trailing, 2)
             
             if !isPrivacyMode {
                 appIconBadge(size: LockScreenPlayerMetrics.appIconSize, radius: LockScreenPlayerMetrics.appIconCornerRadius)

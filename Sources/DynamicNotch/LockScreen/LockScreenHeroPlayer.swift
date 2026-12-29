@@ -132,12 +132,6 @@ struct LockScreenHeroPlayer: View {
 
             Spacer(minLength: 6)
 
-            // Visualizador pequeño sólo mientras suena (aporta información: está sonando)
-            if track.isPlaying && !isPrivacyMode {
-                AudioVisualizer(isPlaying: true, colorMode: .fromArtwork(track.artwork), isOnLockScreen: true)
-                    .frame(width: 24, height: 12)
-                    .transition(.opacity)
-            }
             if !isPrivacyMode {
                 LockScreenSourceIcon(appSource: track.appSource)
             }

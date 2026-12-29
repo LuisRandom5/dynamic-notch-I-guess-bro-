@@ -109,6 +109,10 @@ public struct AmbientMusicCanvasView: View {
         .animation(.easeInOut(duration: 0.5), value: showsLivingCover)
         .environment(\.colorScheme, .dark)
         .onReceive(clockTimer) { currentDate = $0 }
+        // La letra sigue lo que se OYE: el retraso depende de la salida (los AirPods suenan un poco después)
+        .onReceive(audioService.$currentDeviceName.removeDuplicates()) { _ in
+            DispatchQueue.main.async { AudioSpectrumEngine.shared.measureOutputLatency() }
+        }
         .onAppear {
             guard namespace != nil, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
                 contentRevealed = true
@@ -124,8 +128,7 @@ public struct AmbientMusicCanvasView: View {
         VStack(alignment: .leading, spacing: 22) {
             if !showsLivingCover { artwork }
 
-            // Como el reproductor de la pantalla bloqueada de iOS: título y artista centrados, el indicador de
-            // audio pequeño arriba a la derecha
+            // Como el reproductor de la pantalla bloqueada de iOS: título y artista centrados
             VStack(spacing: 3) {
                 Text(track.title.isEmpty ? "Sin reproducción" : track.title)
                     .font(.system(size: 22, weight: .semibold))
@@ -136,13 +139,7 @@ public struct AmbientMusicCanvasView: View {
                     .foregroundStyle(.white.opacity(0.62))
                     .lineLimit(1)
             }
-            .padding(.horizontal, 44)
             .frame(maxWidth: .infinity)
-            .overlay(alignment: .topTrailing) {
-                AudioVisualizer(isPlaying: track.isPlaying, colorMode: .fromArtwork(track.artwork), isOnLockScreen: true)
-                    .frame(width: 26, height: 14)
-                    .padding(.top, 5)
-            }
 
             scrubber
             transportControls

@@ -344,7 +344,8 @@ public final class AudioSpectrumEngine: ObservableObject {
     /// ~0.15–0.25 s: sin compensarlo las barras se adelantan a lo que se oye.
     public private(set) var outputLatencySec: Double = 0
     
-    private func measureOutputLatency() {
+    /// No hace falta escuchar nada: lo dice el aparato
+    func measureOutputLatency() {
         var deviceID = AudioObjectID(0)
         var size = UInt32(MemoryLayout<AudioObjectID>.size)
         var address = AudioObjectPropertyAddress(
@@ -386,7 +387,7 @@ public final class AudioSpectrumEngine: ObservableObject {
         let isBluetooth = transport == kAudioDeviceTransportTypeBluetooth || transport == kAudioDeviceTransportTypeBluetoothLE
         if isBluetooth { latency = max(latency, 0.17) }
         outputLatencySec = min(0.40, latency)
-        DNDLogger.log("AudioSpectrumEngine: retraso de salida \(Int(outputLatencySec * 1000)) ms\(isBluetooth ? " (Bluetooth)" : "") → barras sincronizadas a lo que se oye")
+        DNDLogger.log("AudioSpectrumEngine: retraso de salida \(Int(outputLatencySec * 1000)) ms\(isBluetooth ? " (Bluetooth)" : "") → barras y letra sincronizadas a lo que se oye")
     }
     
     private func setupProcessTapCapture() {

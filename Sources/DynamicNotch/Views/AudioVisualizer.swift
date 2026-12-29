@@ -107,7 +107,6 @@ public struct AudioVisualizer: View {
     public var followsMusic: Bool = true
     /// Falso cuando está en su lugar pero tapado (la isla guardada en la cámara): ni se dibuja ni pide audio
     var isShown = true
-    var place = LiveAudioDemand.Place.island
 
     @ObservedObject private var appState = AppState.shared
     @ObservedObject private var location = PlaybackLocation.shared
@@ -137,10 +136,8 @@ public struct AudioVisualizer: View {
         customGradient: LinearGradient? = nil,
         framesPerSecond: Double = 60,
         followsMusic: Bool = true,
-        isOnLockScreen: Bool = false,
         isShown: Bool = true
     ) {
-        self.place = isOnLockScreen ? .lockScreen : .island
         self.isShown = isShown
         self.isPlaying = isPlaying
         self.colorMode = colorMode
@@ -187,7 +184,7 @@ public struct AudioVisualizer: View {
             }
         }
         .frame(height: PlayerMetrics.visualizerMaxHeight, alignment: .center)
-        .modifier(NeedsLiveAudio(isActive: followsMusic && isPlaying && isShown, place: place))
+        .modifier(NeedsLiveAudio(isActive: followsMusic && isPlaying && isShown))
         .onAppear {
             updateColors()
             // Al aparecer (p. ej. al expandir el reproductor) no hay fundido: entra ya en movimiento

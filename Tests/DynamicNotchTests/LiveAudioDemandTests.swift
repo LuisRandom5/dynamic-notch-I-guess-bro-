@@ -2,18 +2,17 @@ import Testing
 @testable import DynamicNotch
 
 @Suite struct LiveAudioDemandTests {
-    private func needed(_ places: Set<LiveAudioDemand.Place>, asleep: Bool = false, locked: Bool = false, hidden: Bool = false) -> Bool {
-        LiveAudioDemand.isNeeded(places: places, isAsleep: asleep, isLocked: locked, isIslandHidden: hidden)
+    private func needed(_ hasBars: Bool, asleep: Bool = false, locked: Bool = false, hidden: Bool = false) -> Bool {
+        LiveAudioDemand.isNeeded(hasBars: hasBars, isAsleep: asleep, isLocked: locked, isIslandHidden: hidden)
     }
 
     /// Sin barras a la vista (p. ej. en Safari, con la pura portada) no se escucha nada
     @Test func onlyListensWhenBarsAreVisible() {
-        #expect(needed([.island]))
-        #expect(!needed([]))
-        #expect(!needed([.island], asleep: true))
-        #expect(!needed([.island], hidden: true))
-        #expect(!needed([.island], locked: true))
-        #expect(needed([.lockScreen], locked: true))
+        #expect(needed(true))
+        #expect(!needed(false))
+        #expect(!needed(true, asleep: true))
+        #expect(!needed(true, hidden: true))
+        #expect(!needed(true, locked: true)) // con la Mac bloqueada, nunca
     }
 
     /// El golpe llega arriba y lo suave casi no se levanta; los graves, más que el resto
