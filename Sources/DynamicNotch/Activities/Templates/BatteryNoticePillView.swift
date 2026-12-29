@@ -2,11 +2,10 @@ import SwiftUI
 import AppKit
 
 /// Aviso de batería en la isla, como el iPhone: la isla se abre a los lados (igual que con los AirPods) y el
-/// contenido sale de la cámara hacia afuera. "Cargando" / "Carga completa" / "Batería baja" a la izquierda; a la
-/// derecha el porcentaje y la batería, que se llena con un resorte. Cargando: el rayo aparece con un rebote.
-/// Batería baja: el relleno rojo parpadea unas veces, como la alerta del iPhone.
+/// contenido sale de la cámara hacia afuera. "Cargando" / "Carga completa" a la izquierda; a la derecha el porcentaje y la
+/// batería, que se llena con un resorte. (Batería baja es una tarjeta: LowBatteryCardView.)
 public struct BatteryNoticePillView: View {
-    public enum Kind: Equatable { case charging, fullyCharged, low }
+    public enum Kind: Equatable { case charging, fullyCharged }
 
     let activityId: String
     let kind: Kind
@@ -22,8 +21,6 @@ public struct BatteryNoticePillView: View {
 
     @State private var emerged = false
     @State private var fill: CGFloat = 0
-    @State private var boltShown = false
-    @State private var pulseTrigger = 0
 
     public init(activityId: String, kind: Kind, label: String, labelColor: Color, percentage: Int, tint: Color, wingWidth: CGFloat) {
         self.activityId = activityId
@@ -46,7 +43,7 @@ public struct BatteryNoticePillView: View {
     private enum Metrics {
         static let labelSize: CGFloat = 13
         static let edgePadding: CGFloat = 16
-        static let glyphSize = CGSize(width: 25, height: 12)
+        static let glyphSize = CGSize(width: 26, height: 13)
     }
 
     private var isDismissing: Bool { center.dismissingActivityId == activityId }
@@ -71,10 +68,7 @@ public struct BatteryNoticePillView: View {
                     .font(.system(size: Metrics.labelSize, weight: .semibold))
                     .monospacedDigit()
                     .foregroundColor(tint)
-                // Batería baja: sólo el relleno rojo parpadea (el contorno se queda), como el iPhone
-                PhaseAnimator(kind == .low ? [1.0, 0.15, 1.0, 0.15, 1.0, 0.15, 1.0] : [1.0], trigger: pulseTrigger) { fillOpacity in
-                    IPhoneBatteryGlyph(level: fill, tint: tint, showsBolt: boltShown, size: Metrics.glyphSize, fillOpacity: fillOpacity)
-                } animation: { _ in .easeInOut(duration: 0.34) }
+                IPhoneBatteryGlyph(level: fill, tint: tint, size: Metrics.glyphSize)
             }
             .fixedSize()
             .modifier(EmergeFromCamera(shown: shown, towardLeading: false))
@@ -92,18 +86,11 @@ public struct BatteryNoticePillView: View {
         guard !reduceMotion else {
             emerged = true
             fill = level
-            boltShown = kind == .charging
             return
         }
         // La isla se está abriendo: el contenido sale de la cámara un instante después
         withAnimation(.spring(response: 0.46, dampingFraction: 0.74).delay(0.08)) { emerged = true }
         withAnimation(.spring(response: 0.75, dampingFraction: 0.84).delay(0.22)) { fill = level }
-        if kind == .charging {
-            withAnimation(.spring(response: 0.3, dampingFraction: 0.48).delay(0.62)) { boltShown = true }
-        }
-        if kind == .low {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.65) { pulseTrigger += 1 }
-        }
     }
 }
 
@@ -121,46 +108,29 @@ private struct EmergeFromCamera: ViewModifier {
     }
 }
 
-/// Batería como la del iPhone: contorno gris translúcido, relleno de color redondeado y el borne a la derecha
+/// Batería como la que dibuja el iPhone en la isla: sin contorno, del color del aviso en oscuro y con lo cargado encima
 public struct IPhoneBatteryGlyph: View {
     let level: CGFloat
     let tint: Color
-    let showsBolt: Bool
     let size: CGSize
-    let fillOpacity: Double
 
-    public init(level: CGFloat, tint: Color, showsBolt: Bool = false, size: CGSize = CGSize(width: 25, height: 12),
-                fillOpacity: Double = 1) {
+    public init(level: CGFloat, tint: Color, size: CGSize = CGSize(width: 25, height: 12)) {
         self.level = level
         self.tint = tint
-        self.showsBolt = showsBolt
         self.size = size
-        self.fillOpacity = fillOpacity
     }
 
     public var body: some View {
-        let corner = size.height * 0.3
-        let inset: CGFloat = 2
-        HStack(spacing: 1) {
+        HStack(spacing: 1.2) {
             ZStack(alignment: .leading) {
-                RoundedRectangle(cornerRadius: corner, style: .continuous)
-                    .stroke(Color.white.opacity(0.38), lineWidth: 1)
-                RoundedRectangle(cornerRadius: corner - 1, style: .continuous)
-                    .fill(tint)
-                    .opacity(fillOpacity)
-                    .frame(width: max(2.5, (size.width - inset * 2) * min(1, level)), height: size.height - inset * 2)
-                    .padding(.leading, inset)
-                Image(systemName: "bolt.fill")
-                    .font(.system(size: size.height * 0.72, weight: .heavy))
-                    .foregroundColor(.black.opacity(0.82))
-                    .frame(width: size.width, height: size.height)
-                    .scaleEffect(showsBolt ? 1 : 0.2)
-                    .opacity(showsBolt ? 1 : 0)
+                Rectangle().fill(tint.opacity(0.36))
+                Rectangle().fill(tint).frame(width: size.width * min(1, max(0, level)))
             }
             .frame(width: size.width, height: size.height)
-            Capsule()
-                .fill(Color.white.opacity(0.38))
-                .frame(width: 1.6, height: size.height * 0.36)
+            .clipShape(RoundedRectangle(cornerRadius: size.height * 0.34, style: .continuous))
+            UnevenRoundedRectangle(bottomTrailingRadius: 1.6, topTrailingRadius: 1.6, style: .continuous)
+                .fill(tint.opacity(level >= 0.995 ? 1 : 0.36))
+                .frame(width: 1.8, height: size.height * 0.36)
         }
     }
 }

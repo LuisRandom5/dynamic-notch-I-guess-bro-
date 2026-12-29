@@ -1122,3 +1122,10 @@
 "Mostrar la letra" = "Show lyrics";
 "Portada normal" = "Regular cover";
 "Portada en movimiento a toda la pantalla" = "Moving full-screen cover";
+
+/* Batería baja */
+"Modo de bajo consumo" = "Low Power Mode";
+"Queda %d %% de batería" = "%d%% battery remaining";
+"Activa el Modo de bajo consumo" = "Turns on Low Power Mode";
+"Activando…" = "Turning on…";
+"Activado" = "On";

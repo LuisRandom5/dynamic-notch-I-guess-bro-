@@ -1,4 +1,5 @@
 import SwiftUI
+import Combine
 import IOKit.ps
 
 public final class ChargingActivityProvider: ActivityProvider, ObservableObject {
@@ -9,6 +10,7 @@ public final class ChargingActivityProvider: ActivityProvider, ObservableObject 
     private var runLoopSource: CFRunLoopSource?
     private var previousIsPluggedIn: Bool?
     private var hasBattery: Bool = false
+    private var lowPowerWatch: AnyCancellable?
     
     public init() {
         checkBatteryAvailability()
@@ -77,6 +79,8 @@ public final class ChargingActivityProvider: ActivityProvider, ObservableObject 
         } else {
             tintColor = DesignTokens.green
         }
+        // Lo conectaste: ya no hace falta la de batería baja
+        if isPluggedIn { ActivityCenter.shared.remove(id: LowBatteryCardView.activityId) }
         // Protege contra el brillo automático de macOS al conectar el cargador
         BrightnessService.shared.suppressAutoBrightnessSlider(duration: 3.5)
         publishBatteryNotice(
@@ -90,18 +94,37 @@ public final class ChargingActivityProvider: ActivityProvider, ObservableObject 
         )
     }
 
-    /// Como en el iPhone: "Batería baja" en rojo con la batería casi vacía
+    /// Como en el iPhone: una tarjeta con lo que queda; al tocarla se activa el Modo de bajo consumo (ver LowBatteryCardView)
     public func publishLowBatteryActivity(percentage: Int) {
-        publishBatteryNotice(
-            id: "low_battery",
-            label: L("Batería baja"),
-            labelColor: DesignTokens.red,
-            percentage: percentage,
-            tint: DesignTokens.red,
-            kind: .low,
-            duration: 4.5
-        )
+        publishLowBatteryCard(percentage: percentage, duration: 7)
         AppState.shared.hapticService.triggerAlert()
+        // Al activarse (desde aquí, Ajustes o el Centro de control) se queda un momento en amarillo y se va
+        lowPowerWatch = LowPowerMode.shared.$isOn.removeDuplicates().dropFirst().filter { $0 }.receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                guard ActivityCenter.shared.activeActivities.contains(where: { $0.id == LowBatteryCardView.activityId }) else { return }
+                self?.publishLowBatteryCard(percentage: percentage, duration: 2.6)
+            }
+    }
+
+    private func publishLowBatteryCard(percentage: Int, duration: TimeInterval) {
+        var notice = LiveActivity(
+            id: LowBatteryCardView.activityId,
+            priority: ActivityRelevance.systemStatus,
+            style: .card,
+            title: L("Batería baja"),
+            customView: AnyView(LowBatteryCardView(percentage: max(0, min(100, percentage))) { [weak self] in
+                guard !LowPowerMode.shared.isOn else { return ActivityCenter.shared.dismissWithAnimation(id: LowBatteryCardView.activityId) }
+                // Que dé tiempo de activarlo aunque haya que ir a Ajustes
+                self?.publishLowBatteryCard(percentage: percentage, duration: 20)
+                LowPowerMode.shared.turnOn()
+            }),
+            bolitaVariant: .color(bgColor: DesignTokens.red.opacity(0.22), fgColor: DesignTokens.red, iconName: "battery.25"),
+            tint: DesignTokens.red,
+            duration: duration,
+            isUrgent: true
+        )
+        notice.isSystemNotice = true
+        ActivityCenter.shared.publish(notice)
     }
 
     /// Como en el iPhone: al llegar al 100 % con el cargador conectado
@@ -139,7 +162,7 @@ public final class ChargingActivityProvider: ActivityProvider, ObservableObject 
             // En la isla: la vista con la animación del iPhone (se abre a los lados como con los AirPods)
             customView: AnyView(BatteryNoticePillView(activityId: id, kind: kind, label: label, labelColor: labelColor,
                                                       percentage: percentage, tint: tint, wingWidth: wing)),
-            bolitaVariant: .color(bgColor: tint.opacity(0.22), fgColor: tint, iconName: kind == .charging ? "bolt.fill" : (kind == .low ? "battery.25" : "battery.100")),
+            bolitaVariant: .color(bgColor: tint.opacity(0.22), fgColor: tint, iconName: kind == .charging ? "bolt.fill" : "battery.100"),
             tint: tint,
             duration: duration,
             isUrgent: true

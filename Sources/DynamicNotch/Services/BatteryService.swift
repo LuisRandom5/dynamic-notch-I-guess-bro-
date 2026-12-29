@@ -63,15 +63,10 @@ public final class BatteryService: ObservableObject {
                 alertedThresholds.removeAll()
             } else if notifyOnChange {
                 // Notificación automática al cruzar umbrales críticos de batería baja (20%, 10%, 5%)
-                let thresholds = [20, 10, 5]
-                for threshold in thresholds {
-                    if percentage <= threshold && !alertedThresholds.contains(threshold) {
-                        alertedThresholds.insert(threshold)
-                        DispatchQueue.main.async { [weak self] in
-                            self?.onLowBattery?(percentage)
-                        }
-                        break
-                    }
+                let crossed = Self.crossedThresholds(percentage: percentage, alerted: alertedThresholds)
+                if !crossed.isEmpty {
+                    alertedThresholds.formUnion(crossed)
+                    DispatchQueue.main.async { [weak self] in self?.onLowBattery?(percentage) }
                 }
             }
             
@@ -99,6 +94,11 @@ public final class BatteryService: ObservableObject {
         }
     }
     
+    /// Los que acaba de cruzar. Todos juntos: si la Mac despierta en 4 %, es un solo aviso y no tres seguidos.
+    static func crossedThresholds(percentage: Int, alerted: Set<Int>) -> Set<Int> {
+        Set([20, 10, 5].filter { percentage <= $0 }).subtracting(alerted)
+    }
+
     /// Regla pura del aviso de carga completa (una vez por conexión, y sólo si se vio cargando por debajo del 100 %)
     static func fullChargeStep(pending: Bool, pluggedIn: Bool, charging: Bool, charged: Bool,
                                percentage: Int) -> (pending: Bool, notify: Bool) {

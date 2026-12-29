@@ -249,6 +249,13 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             ChargingActivityProvider.shared.publishLowBatteryActivity(percentage: 10)
         }
 
+        // Batería baja y, a los 3 s, como si se activara el Modo de bajo consumo (sin tocar la Mac)
+        notifCenter.observe("com.luisrandom.DynamicNotch.testLowPowerMode") { _ in
+            ChargingActivityProvider.shared.publishLowBatteryActivity(percentage: 20)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { LowPowerMode.shared.pretend(true) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 8) { LowPowerMode.shared.pretend(ProcessInfo.processInfo.isLowPowerModeEnabled) }
+        }
+
         notifCenter.observe("com.luisrandom.DynamicNotch.testIMessage") { _ in
             MessagesObserverService.shared.simulateTestNotification()
         }
