@@ -395,7 +395,8 @@ public final class AgentIPCService {
             let json = ((try? JSONSerialization.jsonObject(with: bodyData)) as? [String: Any]) ?? [:]
             if let title = json["title"] as? String {
                 let isPlaying = json["isPlaying"] as? Bool ?? true
-                let track = MusicTrack(title: title, artist: "", album: "", artwork: nil, isPlaying: isPlaying, playbackPosition: 0, duration: 30,
+                let track = MusicTrack(title: title, artist: json["artist"] as? String ?? "", album: json["album"] as? String ?? "", artwork: nil,
+                                       isPlaying: isPlaying, playbackPosition: json["position"] as? Double ?? 0, duration: json["duration"] as? Double ?? 30,
                                        appSource: json["source"] as? String ?? "Safari")
                 DispatchQueue.main.async { NowPlayingService.shared.onTrackChanged?(track, isPlaying) }
             }
