@@ -120,8 +120,7 @@ public final class AppState: ObservableObject {
     }
     // MARK: Isla en pantallas sin notch (Fase B)
     /// En qué pantalla vive la isla (ver SurfaceGeometry.ScreenPlacement)
-    @Published public var islandScreenPlacement: SurfaceGeometry.ScreenPlacement =
-        SurfaceGeometry.ScreenPlacement(rawValue: UserDefaults.standard.string(forKey: "islandScreenPlacement") ?? "") ?? .automatic {
+    @Published public var islandScreenPlacement: SurfaceGeometry.ScreenPlacement = ScreenService.savedPlacement {
         didSet {
             UserDefaults.standard.set(islandScreenPlacement.rawValue, forKey: "islandScreenPlacement")
             ScreenService.shared.updateScreenGeometry()

@@ -9,7 +9,7 @@
 - 🏝️ **Isla Dinámica en cualquier Mac:**
   - Con notch, la isla abraza la cámara.
   - Sin notch (MacBook Air viejas o un monitor externo), es una cápsula flotante del alto de la barra de menús, separada del borde como en el iPhone.
-  - Desde el menú eliges la pantalla y la forma (isla o notch).
+  - Al conectar un monitor la isla se pasa sola a él. También puedes tenerla en todas las pantallas, y elegir su forma (isla o notch).
 - 🫧 **Varias actividades a la vez:**
   - Una en el notch y hasta dos bolitas líquidas a los lados; el resto espera en cola.
   - Deslizar a lo ancho recorre las actividades, incluida la música.

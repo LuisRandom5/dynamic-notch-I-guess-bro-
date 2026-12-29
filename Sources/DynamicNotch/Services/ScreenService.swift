@@ -36,7 +36,7 @@ public final class ScreenService: ObservableObject {
     /// Cómo es la isla en esa pantalla
     static func surface(at index: Int, screens: [NSScreen]) -> SurfaceGeometry { resolve(screens, placement: .everywhere, main: index, cursor: index).geometry }
 
-    private static func resolve(_ screens: [NSScreen], placement: SurfaceGeometry.ScreenPlacement, main: Int?, cursor: Int?) -> (geometry: SurfaceGeometry, screenIndex: Int?) {
+    private static func resolve(_ screens: [NSScreen], placement: SurfaceGeometry.ScreenPlacement, main: Int?, cursor: Int?, monitor: Int? = nil) -> (geometry: SurfaceGeometry, screenIndex: Int?) {
         // Preferencias leídas de UserDefaults (no de AppState: ambos singletons se crean al arrancar)
         let defaults = UserDefaults.standard
         let style = SurfaceGeometry.IslandStyle(rawValue: defaults.string(forKey: "islandStyle") ?? "") ?? .floating
@@ -50,6 +50,7 @@ public final class ScreenService: ObservableObject {
             placement: placement,
             mainIndex: main,
             cursorIndex: cursor,
+            monitorIndex: monitor,
             islandStyle: style,
             islandMetrics: { index in
                 let metrics = Self.islandMetrics(index: index, screens: screens, sizeMode: sizeMode)
@@ -62,14 +63,38 @@ public final class ScreenService: ObservableObject {
     private var cursorTimer: Timer?
     private var lastCursorScreenIndex: Int?
 
+    /// Las pantallas de la última vez y el monitor al que se va la isla
+    private var displays: Set<CGDirectDisplayID> = []
+    private var monitor: CGDirectDisplayID?
+
+    private static func displayId(_ screen: NSScreen) -> CGDirectDisplayID {
+        screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID ?? 0
+    }
+
+    /// Lo elegido en Ajustes; de fábrica, el monitor que conectes. Antes lo de fábrica era el notch y quedaba guardado sin que
+    /// nadie lo eligiera: se cambia una sola vez.
+    static var savedPlacement: SurfaceGeometry.ScreenPlacement {
+        let defaults = UserDefaults.standard, migrated = "islandGoesToTheMonitor"
+        let saved = SurfaceGeometry.ScreenPlacement(rawValue: defaults.string(forKey: "islandScreenPlacement") ?? "")
+        guard !defaults.bool(forKey: migrated) else { return saved ?? .withoutNotch }
+        defaults.set(true, forKey: migrated)
+        guard saved == nil || saved == .automatic else { return saved ?? .withoutNotch }
+        defaults.set(SurfaceGeometry.ScreenPlacement.withoutNotch.rawValue, forKey: "islandScreenPlacement")
+        return .withoutNotch
+    }
+
     public func updateScreenGeometry() {
-        let placement = SurfaceGeometry.ScreenPlacement(rawValue: UserDefaults.standard.string(forKey: "islandScreenPlacement") ?? "") ?? .automatic
+        let placement = Self.savedPlacement
         let screens = NSScreen.screens
+        let ids = screens.map(Self.displayId)
+        monitor = SurfaceGeometry.newestMonitor(ids.map { ($0, CGDisplayIsBuiltin($0) != 0) }, before: displays, current: monitor)
+        displays = Set(ids)
         let main = NSScreen.main ?? screens.first
         var cursorIndex = Self.screenIndex(containing: NSEvent.mouseLocation, in: screens)
         if placement == .everywhere, isBusy(), let here = targetScreen.flatMap({ target in screens.firstIndex { $0 == target } }) { cursorIndex = here }
         lastCursorScreenIndex = cursorIndex
-        let resolved = Self.resolve(screens, placement: placement, main: main.flatMap { m in screens.firstIndex(where: { $0 == m }) }, cursor: cursorIndex)
+        let resolved = Self.resolve(screens, placement: placement, main: main.flatMap { m in screens.firstIndex(where: { $0 == m }) }, cursor: cursorIndex,
+                                    monitor: monitor.flatMap(ids.firstIndex(of:)))
         let screen = resolved.screenIndex.map { screens[$0] } ?? main
         if screen != targetScreen { self.targetScreen = screen }
         if resolved.geometry != currentGeometry { self.currentGeometry = resolved.geometry }

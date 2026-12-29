@@ -94,14 +94,23 @@ public struct SurfaceGeometry: Equatable {
     /// En qué pantalla vive la isla
     public enum ScreenPlacement: String, CaseIterable, Equatable, Identifiable {
         public var id: String { rawValue }
+        /// El monitor que conectes; sin ninguno, el notch. Es la de fábrica
+        case withoutNotch
         /// La pantalla con notch; si no hay, la principal
         case automatic
-        /// La primera pantalla sin notch (p. ej. el monitor externo); si no hay, como automática
-        case withoutNotch
         /// La pantalla donde está el cursor (la isla la sigue)
         case followCursor
         /// En todas a la vez: la isla está donde el cursor y las demás pantallas tienen una gemela (ver TwinIslands)
         case everywhere
+    }
+
+    /// El monitor al que se va la isla: el que se conectó al último. Si ése se fue, otro que siga conectado. En una Mac sin
+    /// pantalla propia (mini, Studio) ninguno es "el externo".
+    static func newestMonitor<ID: Hashable>(_ displays: [(id: ID, isBuiltIn: Bool)], before: Set<ID>, current: ID?) -> ID? {
+        guard displays.contains(where: \.isBuiltIn) else { return nil }
+        let monitors = displays.filter { !$0.isBuiltIn }.map(\.id)
+        if !before.isEmpty, let new = monitors.last(where: { !before.contains($0) }) { return new }
+        return monitors.first { $0 == current } ?? monitors.last
     }
 
     /// Cómo se ve la isla en una pantalla sin notch
@@ -125,7 +134,7 @@ public struct SurfaceGeometry: Equatable {
 
     /// Superficie según la preferencia del usuario:
     /// - automatic: notch físico si existe (en cualquier pantalla); si no, la pantalla principal
-    /// - withoutNotch: la primera pantalla sin notch; si todas tienen, como automatic
+    /// - withoutNotch: `monitorIndex` (el que se conectó); sin él, la primera pantalla sin notch; si todas tienen, como automatic
     /// - followCursor: la pantalla del cursor (con notch → notch; sin notch → isla)
     /// En una pantalla sin notch se dibuja una isla flotante o un notch virtual según `islandStyle`.
     /// Tamaño y separación de la isla flotante en la pantalla `i` (por defecto, proporción del iPhone)
@@ -143,6 +152,7 @@ public struct SurfaceGeometry: Equatable {
 
     public static func resolve(screens: [(frame: CGRect, auxiliaryTopLeft: CGRect?, auxiliaryTopRight: CGRect?)],
                                placement: ScreenPlacement, mainIndex: Int?, cursorIndex: Int?,
+                               monitorIndex: Int? = nil,
                                islandStyle: IslandStyle,
                                islandMetrics: IslandMetricsProvider? = nil) -> (geometry: SurfaceGeometry, screenIndex: Int?) {
         guard !screens.isEmpty else { return (fallback, nil) }
@@ -166,6 +176,7 @@ public struct SurfaceGeometry: Equatable {
         case .followCursor, .everywhere:
             if let cursor = cursorIndex, screens.indices.contains(cursor) { return surface(at: cursor) }
         case .withoutNotch:
+            if let monitor = monitorIndex, screens.indices.contains(monitor) { return surface(at: monitor) }
             if let plain = screens.indices.first(where: { notch(at: $0) == nil }) { return surface(at: plain) }
         case .automatic:
             break

@@ -156,4 +156,24 @@ import Testing
         let here = SurfaceGeometry.resolve(screens: screens, placement: .everywhere, mainIndex: 0, cursorIndex: 0, islandStyle: .floating)
         #expect(here.screenIndex == 0 && here.geometry.kind == .physicalNotch)
     }
+
+    /// Al conectar un monitor la isla se va a ése; al quitarlo, a otro que siga o de vuelta al notch
+    @Test func theIslandGoesToTheMonitorYouConnect() {
+        let mac = (id: 1, isBuiltIn: true), desk = (id: 2, isBuiltIn: false), tv = (id: 3, isBuiltIn: false)
+        #expect(SurfaceGeometry.newestMonitor([mac], before: [1], current: nil) == nil)
+        #expect(SurfaceGeometry.newestMonitor([mac, desk], before: [1], current: nil) == 2)
+        #expect(SurfaceGeometry.newestMonitor([mac, tv, desk], before: [1, 2], current: 2) == 3) // el nuevo, sin importar el orden
+        #expect(SurfaceGeometry.newestMonitor([mac, tv, desk], before: [1, 2, 3], current: 3) == 3) // sin cambios, se queda
+        #expect(SurfaceGeometry.newestMonitor([mac, desk], before: [1, 2, 3], current: 3) == 2)
+        #expect(SurfaceGeometry.newestMonitor([mac, desk], before: [], current: nil) == 2) // ya estaba al abrir la app
+        // Una Mac mini con dos monitores: la principal, como siempre
+        #expect(SurfaceGeometry.newestMonitor([desk, tv], before: [2, 3], current: nil) == nil)
+    }
+
+    /// También en una Mac vieja, donde ninguna pantalla tiene notch
+    @Test func theConnectedMonitorWinsOverAMacWithoutNotch() {
+        let r = SurfaceGeometry.resolve(screens: [(airFrame, nil, nil), (monitorFrame, nil, nil)], placement: .withoutNotch, mainIndex: 0,
+                                        cursorIndex: nil, monitorIndex: 1, islandStyle: .floating)
+        #expect(r.screenIndex == 1)
+    }
 }

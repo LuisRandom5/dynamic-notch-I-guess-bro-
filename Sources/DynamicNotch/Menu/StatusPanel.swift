@@ -173,8 +173,8 @@ struct StatusPanelView: View {
                     Text(L("La isla se ve en")).font(.system(size: 12))
                     Spacer()
                     Picker("", selection: $appState.islandScreenPlacement) {
-                        Text(L("El notch")).tag(SurfaceGeometry.ScreenPlacement.automatic)
                         Text(L("El monitor")).tag(SurfaceGeometry.ScreenPlacement.withoutNotch)
+                        Text(L("El notch")).tag(SurfaceGeometry.ScreenPlacement.automatic)
                         Text(L("Donde esté el puntero")).tag(SurfaceGeometry.ScreenPlacement.followCursor)
                         Text(L(NSScreen.screens.count > 2 ? "En todas" : "En las dos")).tag(SurfaceGeometry.ScreenPlacement.everywhere)
                     }

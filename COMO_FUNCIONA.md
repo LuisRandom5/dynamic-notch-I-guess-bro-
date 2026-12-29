@@ -111,7 +111,7 @@ Las rutas son dentro de `Sources/DynamicNotch/`.
 ## 4. Compilar, instalar y probar
 
 ```bash
-./scripts/test.sh                        # pruebas (205 al escribir esto)
+./scripts/test.sh                        # pruebas (207 al escribir esto)
 ./scripts/test.sh --filter "MenuBar"     # sólo algunas
 ./scripts/build_app.sh                   # compila, firma, cierra la app y la vuelve a abrir
 BETA_NUMBER=5 ./scripts/build_app.sh --beta   # .zip para probadores, sin herramientas de desarrollo
@@ -158,7 +158,7 @@ Una captura fija no sirve. Lo que funcionó: sacar imágenes **sólo de la venta
 
 `scripts/monitor_de_prueba.m` crea uno de mentiras; macOS y la app lo ven como uno de verdad. Las instrucciones están en el archivo.
 
-- Mover la isla: `POST /debug/island` con `{"placement":"withoutNotch"}` (monitor), `followCursor` (donde esté el puntero), `everywhere` (en todas) o `automatic` (notch). **Déjalo en `automatic` al terminar**, porque cambia la preferencia del usuario.
+- Mover la isla: `POST /debug/island` con `{"placement":"withoutNotch"}` (monitor), `followCursor` (donde esté el puntero), `everywhere` (en todas) o `automatic` (notch). **Déjalo en `withoutNotch` (el de fábrica) al terminar**, porque cambia la preferencia del usuario.
 - Capturas: `screencapture -x -D 2`. Para video con el puntero, `-C -v -V <segundos> -D 2`. No grabes con `-R` a la vez: oscurece la otra pantalla.
 - Prueba siempre: abrir con un clic, pasar el puntero de una pantalla a otra y **desconectarlo mientras la isla está ahí**.
 
@@ -218,7 +218,7 @@ algo pasa → Servicio → Provider arma una LiveActivity → ActivityCenter.pub
 - Si agregas algo que se pueda tocar y no responde, casi siempre falta su zona de clic.
 - `NotchPanel` responde `true` a `_hasActiveAppearance`. Sin eso, macOS apaga el vidrio (gris y sin brillos) porque la ventana nunca es la activa. `LockScreenPanel` hace lo mismo.
 - `Core/SurfaceGeometry.swift` describe dónde vive la isla: notch real (`physicalNotch`), notch dibujado (`virtualNotch`) o cápsula flotante (`floatingIsland`). `ScreenService` la calcula.
-- **Más de una pantalla:** `ScreenService` elige dónde vive (`islandScreenPlacement`: el notch, el monitor, donde esté el puntero o en todas). La isla de verdad es una sola. Al cambiar de pantalla se desvanece y aparece allá (`NotchWindowManager.repositionWindow`); mientras tanto `movingTo` guarda el destino, que puede cambiar a medio camino.
+- **Más de una pantalla:** `ScreenService` elige dónde vive (`islandScreenPlacement`: el monitor que conectes, el notch, donde esté el puntero o en todas). **De fábrica se va sola al monitor que conectes al último y regresa al notch al quitarlo** (`SurfaceGeometry.newestMonitor`). En una Mac sin pantalla propia se queda en la principal. La isla de verdad es una sola. Al cambiar de pantalla se desvanece y aparece allá (`NotchWindowManager.repositionWindow`); mientras tanto `movingTo` guarda el destino, que puede cambiar a medio camino.
 - **"En todas"** (`everywhere`, `Window/TwinIslands.swift` y `Views/TwinIslandView.swift`): la isla de verdad anda donde está el puntero, y cada una de las demás pantallas tiene una **gemela** que sólo enseña lo de la isla cerrada (música, bolitas, temporizador). Los avisos salen nada más donde estás.
   - Al pasar de pantalla se cambian de lugar sin que se note: primero aparece la gemela de aquí, la isla se va escondida, toma la forma de allá (`settleTime`) y reemplaza a esa gemela.
   - Con algo abierto la isla no se va detrás del puntero (`ScreenService.isBusy`).

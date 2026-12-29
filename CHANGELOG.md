@@ -23,6 +23,7 @@
 
 ### Isla Dinámica sin notch (Fase B)
 - Isla flotante en Macs y monitores sin notch, con su margen superior como en el iPhone; se elige pantalla y forma (isla o notch) desde el menú.
+- **Al conectar un monitor, la isla se pasa sola a él**, y al quitarlo regresa al notch. Se cambia en Ajustes › Pantallas.
 - **Una isla en cada pantalla:** elige "En las dos" y cada pantalla tiene la suya; se abre en la que toques.
 - Elegir la pantalla ya está más a la mano: en Ajustes › Pantallas y en el ícono de la barra de menús.
 - Si desconectas el monitor, la isla siempre regresa al notch.

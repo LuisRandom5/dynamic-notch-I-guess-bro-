@@ -535,7 +535,7 @@
 "Arrastra un archivo hacia el notch para guardarlo aquí." = "Drag a file to the notch to keep it here.";
 "Arriba" = "Up";
 "Auto" = "Auto";
-"Cuando conectas un monitor. En todas: cada pantalla tiene la suya, y se abre en la que toques. También lo cambias desde el ícono de la barra de menús." = "For when you connect a display. On all of them: each display has its own, and it opens on the one you click. You can also change it from the menu bar icon.";
+"Al conectar un monitor la isla se pasa sola, y al quitarlo regresa. En todas: cada pantalla tiene la suya, y se abre en la que toques." = "The island moves to a display when you connect it, and comes back when you unplug it. On all of them: each display has its own, and it opens on the one you click.";
 "Avisos" = "Alerts";
 "Avisos de WhatsApp Web (en Safari o Chrome) con quién te escribe y qué dice." = "WhatsApp Web alerts (in Safari or Chrome) showing who's writing and what they say.";
 "Avisos de iMessage y SMS en la isla." = "iMessage and SMS alerts on the island.";
@@ -578,7 +578,7 @@
 "Cuánto se queda al terminar" = "How Long It Stays When Done";
 "Cuánto se queda limpia la isla antes de que regrese la música." = "How long the island stays clear before music returns.";
 "Cómo se mueven" = "How They Move";
-"Cómo se ve la isla en monitores o Macs que no tienen notch." = "How the island looks on displays or Macs without a notch.";
+"En qué pantalla va la isla y cómo se ve donde no hay notch." = "Which display the island is on, and how it looks without a notch.";
 "De la portada" = "From Artwork";
 "Desenfocado" = "Blurred";
 "Desenfoque al cambiar de forma" = "Blur When Changing Shape";
@@ -764,6 +764,7 @@
 "La isla se ve en" = "Island shows on";
 "El notch" = "The notch";
 "El monitor" = "The display";
+"El monitor que conectes" = "The display you connect";
 "Donde esté el puntero" = "Wherever the pointer is";
 "Ajustes…" = "Settings…";
 "Herramientas de desarrollo" = "Developer Tools";

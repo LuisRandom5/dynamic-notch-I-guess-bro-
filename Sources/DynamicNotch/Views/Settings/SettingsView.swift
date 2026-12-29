@@ -99,7 +99,7 @@ public struct SettingsView: View {
             switch self {
             case .general: return "Lo básico: abrir al iniciar sesión, permisos y cómo se comporta la isla."
             case .appearance: return "El color de la isla y cómo reacciona cuando pasas el puntero."
-            case .displays: return "Cómo se ve la isla en monitores o Macs que no tienen notch."
+            case .displays: return "En qué pantalla va la isla y cómo se ve donde no hay notch."
             case .music: return "La canción que suena, sus barras animadas y cómo se mueven."
             case .lockScreen: return "Los controles de la música cuando tu Mac está bloqueado."
             case .airpods: return "La animación y la batería de tus AirPods cuando se conectan."
@@ -339,11 +339,11 @@ public struct SettingsView: View {
     private var displaysSection: some View {
         SettingsGroup {
             SettingPicker("Dónde aparece la isla",
-                          "Cuando conectas un monitor. En todas: cada pantalla tiene la suya, y se abre en la que toques. También lo cambias desde el ícono de la barra de menús.",
+                          "Al conectar un monitor la isla se pasa sola, y al quitarlo regresa. En todas: cada pantalla tiene la suya, y se abre en la que toques.",
                           selection: $appState.islandScreenPlacement) { placement in
                 switch placement {
                 case .automatic: return "El notch"
-                case .withoutNotch: return "El monitor"
+                case .withoutNotch: return "El monitor que conectes"
                 case .followCursor: return "Donde esté el puntero"
                 case .everywhere: return "En todas"
                 }
