@@ -156,7 +156,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         notifCenter.observe("com.luisrandom.DynamicNotch.testWhatsAppAna") { _ in
-            WhatsAppWebObserverService.shared.simulateTestNotification(sender: "Ana", message: "¿Ya viste lo que te mandé?")
+            WhatsAppWebObserverService.shared.simulateTestNotification(sender: "Renata Luna", message: "¿Ya viste lo que te mandé?")
         }
 
         notifCenter.observe("com.luisrandom.DynamicNotch.testCharging") { _ in

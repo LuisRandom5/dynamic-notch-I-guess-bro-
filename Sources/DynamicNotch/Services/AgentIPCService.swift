@@ -400,6 +400,7 @@ public final class AgentIPCService {
                                        appSource: json["source"] as? String ?? "Safari")
                 DispatchQueue.main.async { NowPlayingService.shared.onTrackChanged?(track, isPlaying) }
             }
+            if let lyrics = json["lyrics"] as? String { DispatchQueue.main.async { LyricsService.shared.showForDiagnostics(lyrics) } }
             var info: [String: Any] = [:]
             DispatchQueue.main.sync {
                 let track = MusicService.shared.currentTrack

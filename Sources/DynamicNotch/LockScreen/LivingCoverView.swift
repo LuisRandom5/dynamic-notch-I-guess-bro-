@@ -153,8 +153,8 @@ final class LivingCoverRenderer: NSObject, MTKViewDelegate {
     /// abajo, al moverse asomaba una segunda orilla.
     private static func filled(_ image: CIImage, without subject: CIImage, soft: CIImage, bounds: CGRect) -> CIImage {
         // Un poco más grande que la silueta, para que no quede ni su contorno
-        let hole = subject.clampedToExtent().applyingFilter("CIMorphologyMaximum", parameters: [kCIInputRadiusKey: 20])
-            .applyingGaussianBlur(sigma: 5).cropped(to: bounds)
+        let hole = subject.clampedToExtent().applyingFilter("CIMorphologyMaximum", parameters: [kCIInputRadiusKey: 9])
+            .applyingGaussianBlur(sigma: 3).cropped(to: bounds)
         let around = CIImage(color: .clear).cropped(to: bounds).applyingFilter("CIBlendWithMask", parameters: [
             kCIInputBackgroundImageKey: image, kCIInputMaskImageKey: hole])
         var fill = soft

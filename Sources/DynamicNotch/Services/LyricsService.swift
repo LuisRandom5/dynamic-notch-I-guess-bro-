@@ -159,6 +159,12 @@ public final class LyricsService: ObservableObject {
         }
     }
     
+    /// Letra de mentira para la canción que suena (demostraciones; ver /debug/now-playing)
+    func showForDiagnostics(_ lrc: String) {
+        guard BuildFlavor.hasDeveloperTools else { return }
+        publish(Self.parseLRC(lrc), synced: true, instrumental: false, key: currentTrackKey)
+    }
+    
     private func requestGet(title: String, artist: String, duration: Double) -> (synced: String?, plain: String?, instrumental: Bool)? {
         var components = URLComponents(string: "https://lrclib.net/api/get")
         var items = [URLQueryItem(name: "track_name", value: title), URLQueryItem(name: "artist_name", value: artist)]
