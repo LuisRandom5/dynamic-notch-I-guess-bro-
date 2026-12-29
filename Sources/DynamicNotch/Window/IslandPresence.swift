@@ -75,6 +75,8 @@ final class IslandPresence {
             misses = 0
             return
         }
+        // Por si se quedó en un monitor que ya no está: macOS la da por visible aunque nadie la vea
+        manager.repositionWindow()
         guard !Self.isOnScreen(panel) else {
             if misses > 0 { DNDLogger.log("IslandPresence: la isla ya está en pantalla") }
             misses = 0

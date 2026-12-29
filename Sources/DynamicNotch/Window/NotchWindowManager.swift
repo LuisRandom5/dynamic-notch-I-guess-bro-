@@ -456,6 +456,9 @@ public final class NotchWindowManager: ObservableObject {
         }
     }
     
+    /// A dónde va mientras se desvanece para cambiar de pantalla
+    private var movingTo: NSRect?
+
     public func repositionWindow() {
         repositionWindow(for: ScreenService.shared.currentGeometry)
     }
@@ -468,21 +471,31 @@ public final class NotchWindowManager: ObservableObject {
         let windowX = geometry.centerX - maxWindowWidth / 2
         let windowY = screenFrame.maxY - geometry.topInset - maxWindowHeight
         let windowRect = NSRect(x: windowX, y: windowY, width: maxWindowWidth, height: maxWindowHeight)
+        // Ya se está desvaneciendo para mudarse: que aparezca donde toca AHORA. Si no, al desconectar un monitor justo en ese
+        // momento se quedaba en una pantalla que ya no existe
+        if movingTo != nil {
+            movingTo = windowRect
+            return
+        }
         guard panel.frame != windowRect else { return }
         
         // Cambio de pantalla (p. ej. la isla sigue al cursor): se desvanece aquí y aparece allá
         let changesScreen = !screenFrame.intersects(panel.frame) && panel.isVisible && !isHiddenForFullScreen
         if changesScreen {
+            movingTo = windowRect
             NSAnimationContext.runAnimationGroup({ context in
                 context.duration = 0.18
                 panel.animator().alphaValue = 0
             }, completionHandler: { [weak self] in
-                panel.setFrame(windowRect, display: true, animate: false)
+                // Pudo cambiar de ventana mientras tanto (`replacePanel`)
+                guard let self, let panel = self.panel else { return }
+                panel.setFrame(self.movingTo ?? windowRect, display: true, animate: false)
+                self.movingTo = nil
                 // Ya con la geometría nueva guardada
-                DispatchQueue.main.async { self?.updateHitAreaForCurrentState() }
+                DispatchQueue.main.async { self.updateHitAreaForCurrentState() }
                 NSAnimationContext.runAnimationGroup { context in
                     context.duration = 0.28
-                    panel.animator().alphaValue = 1
+                    panel.animator().alphaValue = self.isHiddenForFullScreen ? 0 : 1
                 }
             })
             return

@@ -12,7 +12,7 @@ final class MenuBarIcons {
     func forgetOwners() { owners = nil }
 
     /// Orilla izquierda del primer ícono a la derecha de `middle`. nil = ninguno, o no se pudo leer
-    func leftmost(after middle: CGFloat, apps: [pid_t]) -> CGFloat? {
+    func leftmost(after middle: CGFloat, apps: [pid_t], screens: [CGRect], rightEdge: CGFloat) -> CGFloat? {
         let asked = owners.map { known in apps.filter(known.contains) } ?? apps
         var found: Set<pid_t> = [], frames: [CGRect] = []
         for pid in asked {
@@ -24,12 +24,32 @@ final class MenuBarIcons {
             frames += icons.compactMap(AXReader.frame)
         }
         if owners == nil { owners = found }
-        return Self.leftmost(frames, after: middle)
+        return Self.leftmost(frames.map { Self.placed($0, screens: screens, rightEdge: rightEdge) }, after: middle)
+    }
+
+    /// macOS sólo dice dónde están en una pantalla, pero se repiten en todas, pegados a la derecha: dónde quedan en la de la isla
+    static func placed(_ icon: CGRect, screens: [CGRect], rightEdge: CGFloat) -> CGRect {
+        guard let home = MenuBarScreens.home(of: icon, in: screens) else { return icon }
+        return icon.offsetBy(dx: rightEdge - home.maxX, dy: -home.minY)
     }
 
     /// Los que no caben, macOS los deja fuera de la pantalla: ésos no cuentan
     static func leftmost(_ icons: [CGRect], after middle: CGFloat) -> CGFloat? {
         icons.filter { $0.width > 1 && $0.minX > middle && $0.minY > -8 && $0.minY < 30 }.map(\.minX).min()
+    }
+}
+
+/// Las pantallas como las cuenta la accesibilidad: desde arriba a la izquierda de la principal
+enum MenuBarScreens {
+    static var current: [CGRect] {
+        let frames = NSScreen.screens.map(\.frame), top = frames.first?.maxY ?? 0
+        return frames.map { CGRect(x: $0.minX, y: top - $0.maxY, width: $0.width, height: $0.height) }
+    }
+
+    /// En cuál está. Con un monitor arriba de la Mac no basta la posición a lo ancho; pero con la barra escondida los menús
+    /// quedan fuera de toda pantalla, y ahí es lo único que hay
+    static func home(of item: CGRect, in screens: [CGRect]) -> CGRect? {
+        screens.first { $0.contains(CGPoint(x: item.midX, y: item.midY)) } ?? screens.first { $0.minX <= item.midX && item.midX < $0.maxX }
     }
 }
 

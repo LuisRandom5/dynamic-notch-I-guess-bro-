@@ -100,6 +100,25 @@ import Testing
         #expect(MenuBarIcons.leftmost([], after: 735) == nil)
     }
 
+    /// macOS da los íconos de una sola pantalla: en el monitor están a la misma distancia de la orilla derecha
+    @Test func iconsAreMeasuredOnTheIslandsScreen() {
+        let mac = CGRect(x: 0, y: 0, width: 1470, height: 956), monitor = CGRect(x: 1470, y: -124, width: 1920, height: 1080)
+        let icon = CGRect(x: 962, y: 4, width: 36, height: 24)
+        let there = MenuBarIcons.placed(icon, screens: [mac, monitor], rightEdge: monitor.maxX)
+        #expect(there.minX == monitor.maxX - (mac.maxX - 962))
+        #expect(MenuBarIcons.leftmost([there], after: monitor.midX) == there.minX)
+        #expect(MenuBarIcons.placed(icon, screens: [mac, monitor], rightEdge: mac.maxX) == icon)
+    }
+
+    /// Un monitor arriba de la Mac ocupa el mismo ancho: hay que ver también la altura
+    @Test func aMonitorAboveIsNotConfusedWithTheMac() {
+        let mac = CGRect(x: 0, y: 0, width: 1470, height: 956), above = CGRect(x: -225, y: -1080, width: 1920, height: 1080)
+        #expect(MenuBarScreens.home(of: CGRect(x: 100, y: -1078, width: 60, height: 24), in: [mac, above]) == above)
+        #expect(MenuBarScreens.home(of: CGRect(x: 100, y: 4, width: 60, height: 24), in: [mac, above]) == mac)
+        // Con la barra escondida quedan fuera de toda pantalla
+        #expect(MenuBarScreens.home(of: CGRect(x: 100, y: -40, width: 60, height: 24), in: [mac]) == mac)
+    }
+
     /// En pantalla completa la barra baja al llevar el cursor arriba, y se queda mientras sigas en ella
     @Test func theBarComesDownWithTheCursor() {
         var bar = MenuBarVisibility().updated(hidesItself: true, distance: 500)

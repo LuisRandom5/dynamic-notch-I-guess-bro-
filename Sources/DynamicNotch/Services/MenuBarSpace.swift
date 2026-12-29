@@ -170,14 +170,14 @@ final class MenuBarSpace: ObservableObject {
         readIcons()
         guard !SystemIdleState.isScreenUnavailable, let app = NSWorkspace.shared.menuBarOwningApplication else { return }
         let geometry = ScreenService.shared.currentGeometry
-        let screens = NSScreen.screens.map(\.frame)
+        let screens = MenuBarScreens.current
         let pid = app.processIdentifier
         let id = app.bundleIdentifier
         queue.async { [weak self] in
             guard let items = Self.menuFrames(pid: pid) else { return }
             // La barra se repite en cada pantalla: cuenta la posición dentro de la suya
             let relative = items.map { item -> CGRect in
-                let screen = screens.first { $0.minX <= item.midX && item.midX < $0.maxX }
+                let screen = MenuBarScreens.home(of: item, in: screens)
                 return item.offsetBy(dx: -(screen?.minX ?? 0), dy: 0)
             }
             let rest = geometry.notchBoundsInScreen.offsetBy(dx: -geometry.screenBounds.minX, dy: 0)
@@ -207,12 +207,14 @@ final class MenuBarSpace: ObservableObject {
         // Casi nunca cambian: al ir y venir entre apps no se vuelven a leer
         guard Date().timeIntervalSince(iconsReadAt) > 5, !SystemIdleState.isScreenUnavailable else { return }
         iconsReadAt = Date()
-        let island = ScreenService.shared.currentGeometry.notchBoundsInScreen
+        let geometry = ScreenService.shared.currentGeometry
+        let island = geometry.notchBoundsInScreen
+        let screens = MenuBarScreens.current
         // Los procesos sin interfaz (cada pestaña de Safari es uno) no tienen íconos y tardan en contestar
         let apps = NSWorkspace.shared.runningApplications.filter { $0.activationPolicy != .prohibited }.map(\.processIdentifier)
         queue.async { [weak self] in
             guard let self else { return }
-            let free = self.icons.leftmost(after: island.midX, apps: apps).map { max(0, $0 + MenuBarIcons.padding - island.maxX) } ?? .infinity
+            let free = self.icons.leftmost(after: island.midX, apps: apps, screens: screens, rightEdge: geometry.screenBounds.maxX).map { max(0, $0 + MenuBarIcons.padding - island.maxX) } ?? .infinity
             DispatchQueue.main.async {
                 guard free != self.iconsFree else { return }
                 self.iconsFree = free
