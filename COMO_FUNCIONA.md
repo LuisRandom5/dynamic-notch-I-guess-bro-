@@ -564,7 +564,7 @@ Son promesas de la app. No las rompas:
 - Estilo: minimalista, blanco y morado, mucho aire.
 - Los videos se grabaron con la app de verdad sobre un fondo morado. La canción, la portada, la letra y los nombres son inventados. Mantenlo así.
 - "También en tu monitor" es **un solo video** (`monitor.mp4`) con las dos pantallas juntas, para que no se desfasen. El SVG dibuja los aparatos encima y `#pantallas` recorta el video; si cambias el tamaño de uno, cambia el otro. El monitor es el de prueba (sección 4).
-- **Antes de publicarla:** el fondo es de Apple; hay que ver si se puede usar o cambiarlo.
+- **No está en GitHub.** El fondo es de Apple y el repositorio es público: hasta tener uno propio, `web/` está en `.gitignore` y sus versiones viven en la rama `pagina-local`, que **no se sube**.
 
 ---
 

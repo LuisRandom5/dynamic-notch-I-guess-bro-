@@ -15,3 +15,6 @@ coverage/
 
 # Copias que hace iCloud dentro de Documentos
 DynamicNotch [0-9]*.app/
+
+# La página usa un fondo de Apple: no va al repositorio público hasta tener uno propio (copia en la rama local pagina-local)
+/web/
