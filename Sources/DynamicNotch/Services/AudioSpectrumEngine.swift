@@ -124,8 +124,8 @@ public final class AudioSpectrumEngine: ObservableObject {
     // para combinar respuesta de transitorios instantánea con resolución interpolada de 11.7 Hz/bin
     private let fftSize: Int = 4096
     private let halfFFT: Int = 2048
-    private let activeWindowSize: Int = 2048
-    private let activeHalfFFT: Float = 1024.0
+    private let activeWindowSize: Int = 4096
+    private let activeHalfFFT: Float = 2048.0
     private var log2n: vDSP_Length = 12
     private var fftSetup: FFTSetup?
     private var hannWindow: [Float] = []
@@ -1126,7 +1126,7 @@ public final class AudioSpectrumEngine: ObservableObject {
         }
     }
     
-    // MARK: - Acumulación sin atraso y Análisis Espectral (FFT 4096 con ventana rápida de 2048 muestras)
+    // MARK: - Acumulación sin atraso y Análisis Espectral (FFT de 4096 muestras)
     private func accumulateAndAnalyze(samples: [Float], sampleRate: Float) {
         sampleBuffer.append(contentsOf: samples)
         // Mantener exactamente las muestras más recientes sin acumular cola de latencia
@@ -1136,8 +1136,8 @@ public final class AudioSpectrumEngine: ObservableObject {
         
         guard sampleBuffer.count >= activeWindowSize, let setup = fftSetup else { return }
         
-        // 1. Aplicar ventana Hann desnormalizada sobre las 2048 muestras más recientes (42.6 ms)
-        // y colocar en un bloque FFT de 4096 puntos (zero-padded) para resolución fina de 11.7 Hz/bin sin latencia
+        // 1. Ventana Hann sobre las 4096 muestras más recientes. Con la mitad, el bombo caía en 2 o 3 puntos del espectro y la
+        // misma nota se leía distinta de un cuadro a otro
         var windowed = [Float](repeating: 0, count: fftSize)
         sampleBuffer.withUnsafeBufferPointer { sPtr in
             hannWindow.withUnsafeBufferPointer { hPtr in
@@ -1177,6 +1177,13 @@ public final class AudioSpectrumEngine: ObservableObject {
         }
     }
     
+    private var islandSpectrum = IslandSpectrum()
+    /// Las medidas del iPhone suponen un espectro dividido entre su tamaño y con la ventana a energía 1; vDSP lo da al doble y
+    /// con la ventana sin compensar
+    private static let islandScale = 20 * log10(0.5 * (8.0 / 3).squareRoot() / 4096)
+    /// Lo que tarda en verse un sonido (media ventana de análisis más el resorte): en Bluetooth se adelanta eso
+    private static let islandLag = 0.07
+
     // MARK: - Pipeline DSP en 4 Etapas (Calibrado Psicoacústicamente y Reactivo a Transitorios Reales)
     private func processMultiStageDSP(_ magnitudes: [Float], sampleRate: Float) {
         let binWidth = sampleRate / Float(fftSize) // ~11.7 Hz por bin a 48 kHz
@@ -1447,6 +1454,12 @@ public final class AudioSpectrumEngine: ObservableObject {
         currentPeakDB = maxRawDB
         os_unfair_lock_unlock(&lock)
         
+        // "Isla" es el movimiento del iPhone, tal cual (IslandSpectrum); los otros estilos siguen con lo de arriba
+        if SpectrumMetrics.activePreset == .island {
+            let scale = Self.islandScale
+            let decibels = IslandSpectrum.decibels(magnitudes: magnitudes, sampleRate: Double(sampleRate)).map { $0 + scale }
+            finalOutputLevels = islandSpectrum.next(decibels, step: Double(dt))
+        }
         publishProcessedMagnitudes(finalOutputLevels, timestamp: now, isSilent: !gateIsOpen)
     }
     
@@ -1580,7 +1593,8 @@ public final class AudioSpectrumEngine: ObservableObject {
     // MARK: - Manejo de Retardo Bluetooth y Publicación Thread-Safe
     private func publishProcessedMagnitudes(_ levels: [Float], timestamp: Double, isSilent: Bool) {
         // Retrasar lo que se ve hasta el momento en que realmente se oye (latencia de la salida + ajuste manual)
-        let delaySec = outputLatencySec + SpectrumMetrics.bluetoothDelayMs / 1000.0
+        let lag = SpectrumMetrics.activePreset == .island ? Self.islandLag : 0
+        let delaySec = max(0, outputLatencySec - lag) + SpectrumMetrics.bluetoothDelayMs / 1000.0
         
         var outputLevels = levels
         if delaySec > 0.005 {

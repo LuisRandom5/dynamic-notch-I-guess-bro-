@@ -84,23 +84,25 @@ public final class ProceduralMotionEngine {
         let beats = max(0, position) * tempo.bpm / 60
         let beatIndex = beats.rounded(.down)
         let phase = beats - beatIndex
-        let kick = exp(-phase * 7)
-        let backbeat = Int(beatIndex) % 2 == 1 ? exp(-phase * 9) : 0
+        // El golpe se sostiene un momento y se suelta de una vez, como en el iPhone
+        let hit = 1 / (1 + pow(phase / 0.3, 6))
+        let backbeat = Int(beatIndex) % 2 == 1 ? hit : 0
+        let kick = hit - backbeat * 0.6
         let eighths = beats * 2
         let hat = exp(-(eighths - eighths.rounded(.down)) * 14)
         let pattern: [Double] = [
-            0.22 + 0.78 * kick,
-            0.24 + 0.64 * kick + 0.12 * backbeat,
-            0.28 + 0.22 * kick + 0.48 * backbeat,
-            0.28 + 0.52 * backbeat + 0.18 * hat,
-            0.24 + 0.16 * backbeat + 0.58 * hat,
-            0.20 + 0.70 * hat,
+            0.22 + 0.76 * kick,
+            0.15 + 0.22 * kick,
+            0.44 + 0.10 * kick + 0.16 * backbeat,
+            0.40 + 0.28 * backbeat + 0.08 * hat,
+            0.38 + 0.58 * backbeat + 0.10 * hat,
+            0.12 + 0.30 * backbeat + 0.28 * hat,
         ]
-        let mix = (0.45 + 0.30 * tempo.beatStrength) * fade
+        let mix = (0.62 + 0.28 * tempo.beatStrength) * fade
         return (0..<organic.count).map { i in
-            let beat = Float(pattern[min(i, pattern.count - 1)] * VisualizerMotionMetrics.profile[min(i, 5)])
+            let beat = Float(pattern[min(i, pattern.count - 1)])
             let value = organic[i] * Float(1 - mix) + beat * Float(mix)
-            return min(Float(VisualizerMotionMetrics.ceiling), max(0, value))
+            return min(1, max(0, value))
         }
     }
     

@@ -121,9 +121,6 @@ public struct AudioVisualizer: View {
     @State private var playStateChangedAt: Date = .distantPast
     @State private var isAnimating: Bool = false
     @State private var stopToken: Int = 0
-    /// Lo que las barras han aprendido de la canción (en una clase: cambia en cada cuadro sin volver a dibujar)
-    private final class Motion { var bars = BarMotion() }
-    @State private var motion = Motion()
     /// La portada de la que se esperan los colores: si cambias rápido de canción, no gana la anterior
     @State private var awaitedArtwork: ObjectIdentifier?
     
@@ -165,7 +162,7 @@ public struct AudioVisualizer: View {
         TimelineView(.animation(minimumInterval: 1.0 / max(15, framesPerSecond), paused: !isAnimating)) { context in
             let heights = barHeights(at: context.date)
             // HStack centrado verticalmente: las barras crecen simétricamente hacia arriba y hacia abajo
-            HStack(alignment: .center, spacing: PlayerMetrics.visualizerBarSpacing) {
+            HStack(alignment: .center, spacing: 0) {
                 ForEach(0..<PlayerMetrics.visualizerBarCount, id: \.self) { index in
                     let h = heights[index]
                     let normH = Double((h - PlayerMetrics.visualizerMinHeight) / (PlayerMetrics.visualizerMaxHeight - PlayerMetrics.visualizerMinHeight))
@@ -174,9 +171,11 @@ public struct AudioVisualizer: View {
                     Capsule(style: .continuous)
                         .fill(resolvedGradient)
                         .frame(
-                            width: PlayerMetrics.visualizerBarWidth,
+                            width: IslandBarShape.width(height: h, dot: PlayerMetrics.visualizerBarWidth, tallest: PlayerMetrics.visualizerMaxHeight),
                             height: h
                         )
+                        // Siempre a la misma distancia, aunque engorden
+                        .frame(width: PlayerMetrics.visualizerBarWidth * IslandBarShape.pitch)
                         .shadow(
                             color: (gradientColors.first ?? Color.white).opacity(glowAlpha),
                             radius: 1.6,
@@ -226,12 +225,9 @@ public struct AudioVisualizer: View {
             ? [0.45, 0.70, 0.55, 0.80, 0.60, 0.50]
             : AudioSpectrumEngine.shared.getMagnitudes()
         
-        let shaped = followsMusic && !reduceMotion
-            ? motion.bars.next(levels, at: date.timeIntervalSinceReferenceDate) : levels.map { CGFloat($0) }
         return (0..<count).map { i in
-            let shaped = shaped.indices.contains(i) ? shaped[i] : 0
-            let ceiling = maxH * (followsMusic ? BarMotion.ceiling(bar: i) : 1)
-            return max(rest, min(ceiling, rest + shaped * CGFloat(gain) * (ceiling - rest)))
+            let level = CGFloat(levels.indices.contains(i) ? min(1, max(0, levels[i])) : 0)
+            return rest + level * CGFloat(gain) * (maxH - rest)
         }
     }
 
