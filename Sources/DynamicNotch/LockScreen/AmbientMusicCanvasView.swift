@@ -110,9 +110,7 @@ public struct AmbientMusicCanvasView: View {
         .environment(\.colorScheme, .dark)
         .onReceive(clockTimer) { currentDate = $0 }
         // La letra sigue lo que se OYE: el retraso depende de la salida (los AirPods suenan un poco después)
-        .onReceive(audioService.$currentDeviceName.removeDuplicates()) { _ in
-            DispatchQueue.main.async { AudioSpectrumEngine.shared.measureOutputLatency() }
-        }
+        .onChange(of: audioService.currentDeviceName, initial: true) { _, _ in AudioSpectrumEngine.shared.measureOutputLatency() }
         .onAppear {
             guard namespace != nil, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
                 contentRevealed = true

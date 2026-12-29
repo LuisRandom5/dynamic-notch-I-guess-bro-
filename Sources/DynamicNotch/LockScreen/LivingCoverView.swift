@@ -153,12 +153,12 @@ final class LivingCoverRenderer: NSObject, MTKViewDelegate {
     /// abajo, al moverse asomaba una segunda orilla.
     private static func filled(_ image: CIImage, without subject: CIImage, soft: CIImage, bounds: CGRect) -> CIImage {
         // Un poco más grande que la silueta, para que no quede ni su contorno
-        let hole = subject.clampedToExtent().applyingFilter("CIMorphologyMaximum", parameters: [kCIInputRadiusKey: 9])
-            .applyingGaussianBlur(sigma: 3).cropped(to: bounds)
+        let hole = subject.clampedToExtent().applyingFilter("CIMorphologyMaximum", parameters: [kCIInputRadiusKey: 4])
+            .applyingGaussianBlur(sigma: 2).cropped(to: bounds)
         let around = CIImage(color: .clear).cropped(to: bounds).applyingFilter("CIBlendWithMask", parameters: [
             kCIInputBackgroundImageKey: image, kCIInputMaskImageKey: hole])
         var fill = soft
-        for sigma in [130.0, 55, 22] {
+        for sigma in [130.0, 55, 22, 7] {
             // Encimada varias veces: cerca de la orilla manda el color de al lado y no el de la portada completa
             let spread = around.applyingGaussianBlur(sigma: sigma).cropped(to: bounds)
             for _ in 0..<3 { fill = spread.composited(over: fill) }
@@ -230,9 +230,11 @@ final class LivingCoverRenderer: NSObject, MTKViewDelegate {
         float2 drift = float2(sin(t * 0.13), cos(t * 0.17)) * 0.012;
         float2 wave = float2(sin(at.y * 7.0 + t * 0.55) + sin(at.y * 3.1 - t * 0.31),
                              cos(at.x * 6.0 - t * 0.47) + sin(at.x * 2.7 + t * 0.23)) * 0.0022;
-        float2 back = 0.5 + fromMiddle / (1.09 + 0.035 * sin(t * 0.19)) + drift + wave;
-        // Lo de enfrente: al revés que el fondo y un poco más grande
-        float2 front = 0.5 + fromMiddle / (1.115 + 0.022 * sin(t * 0.19 + 0.9)) - drift * 0.7 + wave * 0.35
+        float zoom = 1.09 + 0.032 * sin(t * 0.19);
+        float2 back = 0.5 + fromMiddle / zoom + drift + wave;
+        // Lo de enfrente se mueve menos y crece un poco más, como si estuviera cerca. La diferencia es chica a propósito: con
+        // más, junto a la silueta asomaba el relleno borroso del fondo
+        float2 front = 0.5 + fromMiddle / (zoom * (1.014 + 0.007 * sin(t * 0.23 + 0.9))) + drift * 0.4 + wave * 0.35
                      + float2(0, 0.0035 * sin(t * 0.8) * (1.0 - at.y));
 
         float3 color = mix(behind.sample(s, back).rgb, art.sample(s, front).rgb, smoothstep(0.12, 0.88, subject.sample(s, front).r));
