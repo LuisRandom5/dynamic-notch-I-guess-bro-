@@ -37,6 +37,8 @@
   - ~2 % de CPU en reposo y ~13 % con música y las barras activas, medido en una MacBook Pro M-series.
   - Nunca usa el micrófono.
 
+¿Vas a cambiar algo, tú o una IA? Empieza por [COMO_FUNCIONA.md](COMO_FUNCIONA.md).
+
 ---
 
 ## 🚀 Compilación y Ejecución

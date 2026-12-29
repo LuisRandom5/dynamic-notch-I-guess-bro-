@@ -2,6 +2,24 @@
 
 ## 2.1 — en preparación
 
+### Pantalla bloqueada
+- La portada llena la pantalla y se mueve: la persona se separa del fondo y cada uno va a su ritmo.
+- La letra se llena mientras cantan y las líneas suben una tras otra. Se quita y se pone con un botón.
+- La hora se ve como la de macOS, de vidrio, con transparencia y grosor a elegir. La letra también puede ser de vidrio.
+- Con la Mac bloqueada ya no se escucha el sonido.
+
+### Barras como las del iPhone
+- Se mueven con medidas tomadas de una isla de verdad: una sola escala para todas, el bajo contenido, suben y bajan igual de rápido y engordan al crecer. "Qué tanto se mueven" las exagera a tu gusto.
+
+### Batería como en el iPhone
+- Batería baja es una tarjeta con la batería en rojo y un anillo tipo radar; al tocarla se activa el Modo de bajo consumo. La de carga ya no tiene contorno ni rayo.
+- Si la Mac despierta con muy poca batería, sale un aviso y no tres.
+
+### La isla sabe cuánto espacio tiene
+- También cuenta los íconos de la derecha de la barra, y en pantalla completa usa todo el lugar.
+- Al pasar a otra app ya no se corta la animación.
+- La bolita de Claude ya no se asoma si estás viendo Claude, ni se pasea al volver de otra app.
+
 ### Isla Dinámica sin notch (Fase B)
 - Isla flotante en Macs y monitores sin notch, con su margen superior como en el iPhone; se elige pantalla y forma (isla o notch) desde el menú.
 - La bolita de una app se oculta mientras ves esa app (p. ej. la ventana de Claude en el otro monitor).
@@ -45,7 +63,6 @@
 
 ### Barras, bolitas y batería
 - El color de las barras es el que más llama la atención de la portada (o sus dos, si tiene dos bien distintos); una portada blanca, negra o gris da barras blancas. Antes salían colores que no estaban en la portada.
-- Los graves se marcan más: cada golpe llega hasta arriba (y un poco más alto que las demás barras) y entre golpes la barra baja casi por completo.
 - Sin barras a la vista (la isla con la pura portada, guardada, en pantalla completa o con la pantalla apagada) deja de escuchar el audio de la Mac: sin punto morado y con cerca de la mitad del gasto.
 - Las bolitas salen y se guardan más rápido.
 - "Lo último que copiaste" mira menos seguido cuando no usas la Mac, y revisar en qué aparato suena la música cuesta menos.

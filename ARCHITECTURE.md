@@ -1,5 +1,7 @@
 # Dynamic Notch — Architecture, Engines & AI Handover Guide
 
+> ⚠️ **Lee primero [COMO_FUNCIONA.md](COMO_FUNCIONA.md).** Este documento es de octubre de 2026 y no cubre lo que se hizo después (menús de cada app, barritas como las del iPhone, pantalla bloqueada nueva, batería baja, lo copiado, Casa TV). Si no coinciden, manda aquél, y sobre los dos, el código.
+
 > **Documento de Contexto y Arquitectura Técnica para Modelos de Inteligencia Artificial (Claude, ChatGPT, Gemini, Cursor, Codex).**  
 > Si eres un modelo de lenguaje analizando este repositorio por primera vez, lee atentamente este documento para entender la arquitectura completa, el árbol de componentes, los motores de bajo nivel de macOS y las reglas de diseño antes de modificar cualquier línea de código.
 

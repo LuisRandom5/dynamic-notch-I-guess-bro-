@@ -1,12 +1,5 @@
-# Dynamic Notch — Agent Guidelines & System Architecture
+# Dynamic Notch — guía para agentes de IA
 
-Please refer to [ARCHITECTURE.md](file:///Users/luisangelceroncastro/Documents/Dynamic%20Notch/ARCHITECTURE.md) for the complete technical guide, window hierarchy, engines, event pipelines, and design principles of Dynamic Notch.
-
-## Quick Reference
-- **Build**: `./scripts/build_app.sh`
-- **Binary**: `DynamicNotch.app/Contents/MacOS/DynamicNotch`
-- **Main Views**: `Sources/DynamicNotch/Views/` (`NotchContainerView.swift`, `NotchPlayerView.swift`, `NotchShelfView.swift`, `NotchCompactView.swift`)
-- **Core State**: `Sources/DynamicNotch/Core/` (`AppState.swift`, `AnimationSpeedManager.swift`)
-- **Window Management**: `Sources/DynamicNotch/Window/` (`NotchPanel.swift`, `NotchWindowManager.swift`)
-- **Live Activities**: `Sources/DynamicNotch/Activities/` (`ActivityCenter.swift`, `LiveActivity.swift`, `Templates/QuickReplyNotificationView.swift`)
-- **Services**: `Sources/DynamicNotch/Services/` (`MusicService.swift`, `NowPlayingService.swift`, `VolumeInterceptorService.swift`, `WhatsAppWebObserverService.swift`, `ShelfStorageService.swift`)
+1. Lee primero [CLAUDE.md](CLAUDE.md): reglas cortas que siempre aplican.
+2. Luego [COMO_FUNCIONA.md](COMO_FUNCIONA.md): cómo funciona cada parte y dónde está.
+3. [ARCHITECTURE.md](ARCHITECTURE.md) tiene más detalle técnico, pero es de octubre de 2026 y algunas partes ya cambiaron.
