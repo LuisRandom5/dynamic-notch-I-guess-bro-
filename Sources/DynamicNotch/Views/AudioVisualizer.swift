@@ -121,6 +121,9 @@ public struct AudioVisualizer: View {
     @State private var playStateChangedAt: Date = .distantPast
     @State private var isAnimating: Bool = false
     @State private var stopToken: Int = 0
+    /// Lo que las barras han aprendido de la canción (en una clase: cambia en cada cuadro sin volver a dibujar)
+    private final class Motion { var bars = BarMotion() }
+    @State private var motion = Motion()
     /// La portada de la que se esperan los colores: si cambias rápido de canción, no gana la anterior
     @State private var awaitedArtwork: ObjectIdentifier?
     
@@ -223,24 +226,15 @@ public struct AudioVisualizer: View {
             ? [0.45, 0.70, 0.55, 0.80, 0.60, 0.50]
             : AudioSpectrumEngine.shared.getMagnitudes()
         
+        let shaped = followsMusic && !reduceMotion
+            ? motion.bars.next(levels, at: date.timeIntervalSinceReferenceDate) : levels.map { CGFloat($0) }
         return (0..<count).map { i in
-            let level = CGFloat(levels.indices.contains(i) ? levels[i] : 0)
-            let shaped = followsMusic && !reduceMotion ? Self.expressive(level, bar: i) : level
-            let ceiling = maxH * (followsMusic ? Self.ceiling(bar: i) : 1)
+            let shaped = shaped.indices.contains(i) ? shaped[i] : 0
+            let ceiling = maxH * (followsMusic ? BarMotion.ceiling(bar: i) : 1)
             return max(rest, min(ceiling, rest + shaped * CGFloat(gain) * (ceiling - rest)))
         }
     }
 
-    /// Como en la isla del iPhone: poco sonido casi no levanta la barra y un golpe la lleva hasta arriba. En los graves (las
-    /// dos primeras) la diferencia es mayor.
-    static func expressive(_ level: CGFloat, bar: Int) -> CGFloat {
-        let x = min(1, max(0, level))
-        return bar <= 1 ? min(1, pow(x, 1.55) * 1.42) : min(1, pow(x, 1.2) * 1.14)
-    }
-
-    /// Los graves pasan un poco de las demás
-    static func ceiling(bar: Int) -> CGFloat { bar == 0 ? 1.24 : (bar == 1 ? 1.14 : 1) }
-    
     private func handlePlayingChange(_ playing: Bool) {
         playStateChangedAt = Date()
         isAnimating = true

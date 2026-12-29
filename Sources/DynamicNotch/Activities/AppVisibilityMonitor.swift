@@ -59,6 +59,7 @@ public final class AppVisibilityMonitor: ObservableObject {
             for name in [NSWorkspace.didActivateApplicationNotification,
                          NSWorkspace.didHideApplicationNotification, NSWorkspace.didUnhideApplicationNotification] {
                 observers.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                    self?.checkFront()
                     // El cambio de ventanas tarda un instante en reflejarse
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { self?.refresh() }
                 })
@@ -67,10 +68,30 @@ public final class AppVisibilityMonitor: ObservableObject {
             // escritorios (la app podía "verse" un instante y la bolita se escondía y volvía a salir). Se revisa
             // cuando la transición ya terminó.
             observers.append(center.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
+                self?.checkFront()
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { self?.refresh() }
             })
         }
         refresh()
+    }
+
+    /// La app que acaba de pasar al frente se está viendo: no hay nada que confirmar. Esperando, su bolita alcanzaba a
+    /// pasarse al otro lado de la isla (que se acomoda a los 0.25 s) y luego se escondía.
+    private func checkFront() {
+        guard let front = NSWorkspace.shared.frontmostApplication, let id = front.bundleIdentifier, watched.contains(id),
+              !reading.visible.contains(id) else { return }
+        let pid = front.processIdentifier
+        queue.async { [weak self] in
+            // Sin ventanas en este escritorio (cerradas, o todavía va en camino) no se está viendo
+            guard Self.windows().contains(where: { $0.pid == pid && $0.bounds.width > 120 && $0.bounds.height > 120 }) else { return }
+            DispatchQueue.main.async {
+                guard let self, self.watched.contains(id), !self.reading.visible.contains(id),
+                      NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { return }
+                self.pendingVisible = nil
+                self.reading.visible.insert(id)
+                self.reading.checked.insert(id)
+            }
+        }
     }
 
     private func refresh() {
@@ -84,8 +105,9 @@ public final class AppVisibilityMonitor: ObservableObject {
         let pidsByBundle: [String: Set<pid_t>] = Dictionary(uniqueKeysWithValues: targets.map { id in
             (id, Set(NSRunningApplication.runningApplications(withBundleIdentifier: id).map(\.processIdentifier)))
         })
+        let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
         queue.async { [weak self] in
-            let visible = Self.visibleBundles(pidsByBundle: pidsByBundle)
+            let visible = Self.visibleBundles(pidsByBundle: pidsByBundle, front: front, windows: Self.windows())
             DispatchQueue.main.async {
                 guard let self = self, targets == self.watched else { return }
                 if self.reading.checked != targets { self.reading = self.reading.next(seen: visible, targets: targets, confirms: false) }
@@ -106,23 +128,31 @@ public final class AppVisibilityMonitor: ObservableObject {
         }
     }
 
-    /// Lista de ventanas de adelante hacia atrás: una ventana se ve si suficientes puntos de su área no caen
-    /// dentro de alguna ventana normal que esté delante
-    private static func visibleBundles(pidsByBundle: [String: Set<pid_t>]) -> Set<String> {
+    /// Las ventanas normales en pantalla, de adelante hacia atrás
+    private static func windows() -> [(pid: pid_t, bounds: CGRect)] {
         let ownPID = ProcessInfo.processInfo.processIdentifier
-        let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
-        var occluders: [CGRect] = []
-        var visible: Set<String> = []
-        for info in windows {
+        let all = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+        return all.compactMap { info in
             guard (info[kCGWindowLayer as String] as? Int) == 0,
                   let pid = info[kCGWindowOwnerPID as String] as? Int32, pid != ownPID,
                   (info[kCGWindowAlpha as String] as? Double ?? 1) > 0.1,
                   let dict = info[kCGWindowBounds as String] as? NSDictionary,
                   let bounds = CGRect(dictionaryRepresentation: dict),
-                  bounds.width > 40, bounds.height > 40 else { continue }
+                  bounds.width > 40, bounds.height > 40 else { return nil }
+            return (pid, bounds)
+        }
+    }
+
+    /// Una ventana se ve si suficientes puntos de su área no caen
+    /// dentro de alguna ventana normal que esté delante
+    /// La app del frente cuenta aunque la lista diga que la tapan: al cambiar de app, la anterior sigue encima cerca de un segundo
+    static func visibleBundles(pidsByBundle: [String: Set<pid_t>], front: pid_t?, windows: [(pid: pid_t, bounds: CGRect)]) -> Set<String> {
+        var occluders: [CGRect] = []
+        var visible: Set<String> = []
+        for (pid, bounds) in windows {
             if let bundle = pidsByBundle.first(where: { $0.value.contains(pid) })?.key,
                !visible.contains(bundle), bounds.width > 120, bounds.height > 120,
-               visibleFraction(of: bounds, under: occluders) >= 0.25 {
+               pid == front || visibleFraction(of: bounds, under: occluders) >= 0.25 {
                 visible.insert(bundle)
             }
             occluders.append(bounds)

@@ -126,4 +126,15 @@ struct AppVisibilityReadingTests {
         reading = reading.next(seen: [], targets: ["claude", "teams"], confirms: true)
         #expect(reading.visible.isEmpty)
     }
+
+    /// Al volver a Claude, Safari sigue encima un instante en la lista de macOS
+    @Test func theFrontAppIsAlwaysSeen() {
+        let full = CGRect(x: 0, y: 33, width: 1470, height: 900)
+        let windows: [(pid: pid_t, bounds: CGRect)] = [(pid: 2, bounds: full), (pid: 1, bounds: full)]
+        func seen(front: pid_t) -> Set<String> {
+            AppVisibilityMonitor.visibleBundles(pidsByBundle: ["claude": [1]], front: front, windows: windows)
+        }
+        #expect(seen(front: 1) == ["claude"])
+        #expect(seen(front: 2).isEmpty)
+    }
 }

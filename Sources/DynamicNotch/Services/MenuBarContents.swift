@@ -5,6 +5,8 @@ import ApplicationServices
 /// distinta, así que primero se busca quién tiene y luego sólo se les pregunta a ésas.
 final class MenuBarIcons {
     private var owners: Set<pid_t>?
+    /// Aire que cada ícono trae a los lados: ahí todavía no hay nada que tapar
+    static let padding: CGFloat = 6
 
     /// Volver a buscar quién tiene íconos (se abrió o cerró una app)
     func forgetOwners() { owners = nil }

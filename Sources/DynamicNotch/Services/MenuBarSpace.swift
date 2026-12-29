@@ -212,7 +212,7 @@ final class MenuBarSpace: ObservableObject {
         let apps = NSWorkspace.shared.runningApplications.filter { $0.activationPolicy != .prohibited }.map(\.processIdentifier)
         queue.async { [weak self] in
             guard let self else { return }
-            let free = self.icons.leftmost(after: island.midX, apps: apps).map { max(0, $0 - island.maxX) } ?? .infinity
+            let free = self.icons.leftmost(after: island.midX, apps: apps).map { max(0, $0 + MenuBarIcons.padding - island.maxX) } ?? .infinity
             DispatchQueue.main.async {
                 guard free != self.iconsFree else { return }
                 self.iconsFree = free

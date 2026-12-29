@@ -611,8 +611,8 @@ public final class AppState: ObservableObject {
     @Published var usesGlassClock: Bool = UserDefaults.standard.object(forKey: "usesGlassClock") as? Bool ?? true {
         didSet { UserDefaults.standard.set(usesGlassClock, forKey: "usesGlassClock") }
     }
-    /// Vista grande: la línea que suena, de vidrio
-    @Published var usesGlassLyrics: Bool = UserDefaults.standard.object(forKey: "usesGlassLyrics") as? Bool ?? true {
+    /// Vista grande: la línea que suena, de vidrio. Apagada de fábrica: lo que se pidió fue la hora
+    @Published var usesGlassLyrics: Bool = UserDefaults.standard.object(forKey: "usesGlassLyrics") as? Bool ?? false {
         didSet { UserDefaults.standard.set(usesGlassLyrics, forKey: "usesGlassLyrics") }
     }
     /// 0 = se ve lo de atrás, 1 = casi blanco

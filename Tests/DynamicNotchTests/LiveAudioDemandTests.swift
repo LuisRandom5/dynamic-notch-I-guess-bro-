@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import DynamicNotch
 
@@ -15,13 +16,28 @@ import Testing
         #expect(!needed(true, locked: true)) // con la Mac bloqueada, nunca
     }
 
-    /// El golpe llega arriba y lo suave casi no se levanta; los graves, más que el resto
-    @Test func bassHitsStandOut() {
-        #expect(AudioVisualizer.expressive(0.85, bar: 0) == 1)
-        #expect(AudioVisualizer.expressive(0.25, bar: 0) < 0.2)
-        let bass = AudioVisualizer.expressive(0.8, bar: 0) - AudioVisualizer.expressive(0.3, bar: 0)
-        let voice = AudioVisualizer.expressive(0.8, bar: 3) - AudioVisualizer.expressive(0.3, bar: 3)
-        #expect(bass > voice && voice > 0.5)
-        #expect(AudioVisualizer.ceiling(bar: 0) > AudioVisualizer.ceiling(bar: 3))
+    /// Una canción que suena bajito (o que casi no trae agudos) mueve las barras igual de arriba a abajo
+    @Test func everyBarUsesItsWholeRange() {
+        var motion = BarMotion(), seen: [[CGFloat]] = []
+        for frame in 0..<240 {
+            let hit: Float = frame % 15 < 4 ? 1 : 0.25
+            seen.append(motion.next([0.4, 0.35, 0.3, 0.25, 0.2, 0.2].map { $0 * hit }, at: Double(frame) / 30))
+        }
+        for bar in 0..<6 {
+            let heights = seen.suffix(120).map { $0[bar] }
+            #expect(heights.max()! > 0.85 && heights.min()! < 0.35)
+        }
+    }
+
+    /// Con los puros graves, las demás acompañan un poco en vez de quedarse muertas
+    @Test func noBarStaysDead() {
+        var motion = BarMotion(), treble: [CGFloat] = []
+        for frame in 0..<120 { treble.append(motion.next([frame % 12 < 5 ? 0.8 : 0.1, 0.5, 0, 0, 0, 0], at: Double(frame) / 30)[5]) }
+        #expect(treble.max()! > 0.1)
+    }
+
+    @Test func silenceStaysStill() {
+        var motion = BarMotion()
+        for frame in 0..<60 { #expect(motion.next([0, 0, 0, 0, 0, 0], at: Double(frame) / 30).allSatisfy { $0 == 0 }) }
     }
 }
