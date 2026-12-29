@@ -44,7 +44,10 @@ public final class FullScreenDetectorService: ObservableObject {
     public func checkFullScreenState() {
         guard !isChecking, !SystemIdleState.isScreenUnavailable, let screen = ScreenService.shared.targetScreen ?? NSScreen.main else { return }
         isChecking = true
-        let screenFrame = screen.frame
+        // Las ventanas se cuentan desde arriba de la pantalla principal; las pantallas, desde abajo
+        let top = NSScreen.screens.first?.frame.maxY ?? screen.frame.maxY
+        let frame = screen.frame
+        let screenFrame = CGRect(x: frame.minX, y: top - frame.maxY, width: frame.width, height: frame.height)
         let myPID = ProcessInfo.processInfo.processIdentifier
         queue.async { [weak self] in
             let isFS = Self.anotherAppCoversScreen(screenFrame: screenFrame, myPID: myPID)
@@ -66,12 +69,16 @@ public final class FullScreenDetectorService: ObservableObject {
                   let rect = CGRect(dictionaryRepresentation: boundsDict as CFDictionary) else {
                 continue
             }
-            // Si la ventana de otra aplicación ocupa esencialmente toda la pantalla (con tolerancia de 4pt)
-            if rect.width >= (screenFrame.width - 4) && rect.height >= (screenFrame.height - 4) {
-                return true
-            }
+            if covers(rect, screen: screenFrame) { return true }
         }
         return false
+    }
+
+    /// La ventana ocupa esencialmente toda ESTA pantalla (con tolerancia de 4 pt). Antes sólo se comparaba el tamaño, y con dos
+    /// pantallas una ventana grande en la otra cerraba la isla recién abierta.
+    static func covers(_ window: CGRect, screen: CGRect) -> Bool {
+        let shared = window.intersection(screen)
+        return !shared.isNull && shared.width >= screen.width - 4 && shared.height >= screen.height - 4
     }
 
     private func apply(isFS: Bool) {

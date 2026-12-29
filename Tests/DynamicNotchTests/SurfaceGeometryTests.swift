@@ -131,4 +131,13 @@ import Testing
         #expect(r.geometry.notchBoundsInScreen.size == CGSize(width: 90, height: 22))
         #expect(r.geometry.topInset == 1)
     }
+
+    /// Una ventana grande en la Mac no tapa un monitor más chico que está al lado
+    @Test func onlyAWindowOnThatScreenCoversIt() {
+        let monitor = CGRect(x: 1470, y: 0, width: 1280, height: 720)
+        #expect(!FullScreenDetectorService.covers(CGRect(x: 0, y: 33, width: 1470, height: 923), screen: monitor))
+        #expect(!FullScreenDetectorService.covers(CGRect(x: 400, y: 33, width: 1470, height: 923), screen: monitor)) // se asoma
+        #expect(FullScreenDetectorService.covers(CGRect(x: 1470, y: 0, width: 1280, height: 720), screen: monitor))
+        #expect(!FullScreenDetectorService.covers(CGRect(x: 1470, y: 24, width: 1280, height: 696), screen: monitor)) // maximizada
+    }
 }
