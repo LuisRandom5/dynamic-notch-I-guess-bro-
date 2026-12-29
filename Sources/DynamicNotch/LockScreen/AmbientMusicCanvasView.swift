@@ -46,12 +46,6 @@ public struct AmbientMusicCanvasView: View {
 
     private var track: MusicTrack { musicService.currentTrack }
     
-    private static let clockFormatter: DateFormatter = {
-        let f = DateFormatter()
-        f.dateFormat = "HH:mm"
-        return f
-    }()
-
     private var primaryColor: Color {
         track.artwork.map { ArtworkGradientCache.colors(for: $0).top } ?? Color(red: 0.20, green: 0.30, blue: 0.62)
     }
@@ -84,8 +78,8 @@ public struct AmbientMusicCanvasView: View {
             }
 
             VStack(spacing: 0) {
-                clockHeader
-                    .padding(.top, 58)
+                LockClockView(date: currentDate)
+                    .padding(.top, 54)
                     .opacity(contentRevealed ? 1 : 0)
 
                 HStack(alignment: .center, spacing: 0) {
@@ -122,21 +116,6 @@ public struct AmbientMusicCanvasView: View {
             }
             withAnimation(.easeOut(duration: 0.38).delay(0.18)) { contentRevealed = true }
         }
-    }
-
-    // MARK: - Reloj
-
-    private var clockHeader: some View {
-        VStack(spacing: 2) {
-            Text(Self.clockFormatter.string(from: currentDate))
-                .font(.system(size: 76, weight: .semibold))
-                .monospacedDigit()
-                .foregroundStyle(.white)
-            Text(currentDate, format: .dateTime.weekday(.wide).day().month(.wide))
-                .font(.system(size: 18, weight: .medium))
-                .foregroundStyle(.white.opacity(0.72))
-        }
-        .shadow(color: .black.opacity(0.25), radius: 12, y: 3)
     }
 
     // MARK: - Columna del reproductor
