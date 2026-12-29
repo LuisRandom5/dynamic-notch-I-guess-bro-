@@ -1111,3 +1111,14 @@
 "Borrar todo" = "Clear All";
 "Guardarse al cambiar de escritorio" = "Tuck Away When Switching Desktops";
 "Al deslizar entre escritorios, la isla desaparece y vuelve al llegar: sólo queda el notch de tu Mac." = "When you swipe between desktops, the island disappears and comes back when you arrive: only your Mac's notch remains.";
+
+/* Vista grande de la música */
+"Letra en la vista grande" = "Lyrics in the large view";
+"La letra sigue la canción junto a los controles. También se quita y se pone desde ahí." = "Lyrics follow the song next to the controls. You can also turn them on and off from there.";
+"Portada en movimiento" = "Moving cover";
+"En la vista grande, la portada llena la pantalla y se mueve suavemente." = "In the large view, the cover fills the screen and moves gently.";
+"Esta canción no tiene letra" = "This song has no lyrics";
+"Quitar la letra" = "Hide lyrics";
+"Mostrar la letra" = "Show lyrics";
+"Portada normal" = "Regular cover";
+"Portada en movimiento a toda la pantalla" = "Moving full-screen cover";

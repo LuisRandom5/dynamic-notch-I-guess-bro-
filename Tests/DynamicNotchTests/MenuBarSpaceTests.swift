@@ -54,6 +54,22 @@ import Testing
         #expect(MenuBarSpace.mustWait(from: xcode, to: claude))
     }
 
+    /// Con la app apenas pasando al frente, macOS congelaba la isla y el movimiento se veía como un corte
+    @Test func waitsForTheAppToArrive() {
+        let claude = MenuBarSpace.Free(left: 210), safari = MenuBarSpace.Free(left: 25)
+        #expect(MenuBarSpace.delay(from: claude, to: safari, sinceActivation: 0) == MenuBarSpace.activationTime)
+        #expect(MenuBarSpace.delay(from: claude, to: safari, sinceActivation: 5) == 0)
+        #expect(MenuBarSpace.delay(from: safari, to: claude, sinceActivation: 5) == MenuBarSpace.returnDelay)
+        #expect(MenuBarSpace.delay(from: claude, to: safari, sinceActivation: -3) == MenuBarSpace.activationTime) // reloj cambiado
+    }
+
+    /// Lo guardado vuelve igual: "sin límite" regresaba como 100000 y la isla se acomodaba dos veces
+    @Test func savedMeasuresComeBackTheSame() {
+        let safari = MenuBarSpace.Free(left: 25)
+        #expect(MenuBarSpace.free(saved: MenuBarSpace.saved(safari)) == safari)
+        #expect(MenuBarSpace.free(saved: [1]) == nil)
+    }
+
     @Test func withoutDataNothingChanges() {
         #expect(MenuBarSpace.wings(MenuBarSpace.free(menus: [], island: island), wingWidth: 42) == .both)
     }

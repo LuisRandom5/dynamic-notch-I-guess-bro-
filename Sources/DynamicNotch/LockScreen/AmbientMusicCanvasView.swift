@@ -60,33 +60,59 @@ public struct AmbientMusicCanvasView: View {
         track.artwork.map { ArtworkGradientCache.colors(for: $0).bottom } ?? Color(red: 0.42, green: 0.20, blue: 0.58)
     }
 
+    /// Con letra a la vista: la que tiene la canción y si la quieres ver
+    private var showsLyrics: Bool { appState.showsBigLyrics && hasLyrics }
+    /// Mientras se busca, se conserva el lugar: si no, los controles brincarían en cada canción
+    private var hasLyrics: Bool { lyricsService.isLoading || !lyricsService.lines.isEmpty }
+    /// La portada llena la pantalla (LivingCoverView)
+    private var showsLivingCover: Bool { appState.usesLivingCover && track.artwork != nil && LivingCoverView.isAvailable }
+
     public var body: some View {
         ZStack {
             AmbientArtworkBackground(primary: primaryColor, secondary: secondaryColor, isOLED: isOLED)
                 // La superficie del reproductor compacto crece hasta ser este fondo
                 .lockMatched("lock.surface", namespace)
 
+            if showsLivingCover, let artwork = track.artwork {
+                GeometryReader { geo in
+                    // Junto a la letra se recorre para que lo importante de la portada quede de su lado
+                    LivingCoverView(image: artwork, isPlaying: track.isPlaying, center: showsLyrics ? min(0.5, 0.46 * geo.size.height / geo.size.width) : 0.5)
+                }
+                .overlay { livingCoverShade }
+                .ignoresSafeArea()
+                .transition(.opacity)
+            }
+
             VStack(spacing: 0) {
                 clockHeader
                     .padding(.top, 58)
                     .opacity(contentRevealed ? 1 : 0)
 
-                HStack(alignment: .center, spacing: 72) {
+                HStack(alignment: .center, spacing: 0) {
                     playerColumn
                         .frame(width: 380)
-                    lyricsColumn
-                        .frame(width: 560)
-                        .opacity(contentRevealed ? 1 : 0)
-                        .offset(y: contentRevealed ? 0 : 18)
+                        .frame(maxHeight: .infinity, alignment: showsLivingCover ? .bottom : .center)
+                    if showsLyrics {
+                        // Con la portada llenando la pantalla, la letra se va a la orilla para no taparla
+                        if showsLivingCover { Spacer(minLength: 72) } else { Color.clear.frame(width: 72, height: 1) }
+                        lyricsColumn
+                            .frame(width: 560)
+                            .opacity(contentRevealed ? 1 : 0)
+                            .offset(y: contentRevealed ? 0 : 18)
+                            .transition(.asymmetric(insertion: .opacity.combined(with: .offset(x: 40)).animation(.spring(response: 0.55, dampingFraction: 0.86).delay(0.08)),
+                                                    removal: .opacity.animation(.easeOut(duration: 0.2))))
+                    }
                 }
                 .frame(maxHeight: .infinity)
-                .padding(.horizontal, 48)
+                .padding(.horizontal, showsLivingCover ? 84 : 48)
                 .padding(.bottom, 40)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-            closeButton
+            cornerButtons
         }
+        .animation(.spring(response: 0.6, dampingFraction: 0.86), value: showsLyrics)
+        .animation(.easeInOut(duration: 0.5), value: showsLivingCover)
         .environment(\.colorScheme, .dark)
         .onReceive(clockTimer) { currentDate = $0 }
         .onAppear {
@@ -117,7 +143,7 @@ public struct AmbientMusicCanvasView: View {
 
     private var playerColumn: some View {
         VStack(alignment: .leading, spacing: 22) {
-            artwork
+            if !showsLivingCover { artwork }
 
             // Como el reproductor de la pantalla bloqueada de iOS: título y artista centrados, el indicador de
             // audio pequeño arriba a la derecha
@@ -143,6 +169,19 @@ public struct AmbientMusicCanvasView: View {
             transportControls
                 .frame(maxWidth: .infinity)
         }
+    }
+
+    /// Oscurece sólo donde hay texto, para que se lea sobre cualquier portada
+    private var livingCoverShade: some View {
+        ZStack {
+            LinearGradient(stops: [.init(color: .black.opacity(0.42), location: 0), .init(color: .clear, location: 0.3),
+                                   .init(color: .clear, location: 0.52), .init(color: .black.opacity(0.72), location: 1)],
+                           startPoint: .top, endPoint: .bottom)
+            LinearGradient(stops: [.init(color: .clear, location: 0.36), .init(color: .black.opacity(0.5), location: 0.72)],
+                           startPoint: .leading, endPoint: .trailing)
+                .opacity(showsLyrics ? 1 : 0)
+        }
+        .allowsHitTesting(false)
     }
 
     private var artwork: some View {
@@ -177,7 +216,7 @@ public struct AmbientMusicCanvasView: View {
     }
 
     private var scrubber: some View {
-        TimelineView(.animation(paused: !track.isPlaying || isSeeking)) { _ in
+        TimelineView(.animation(minimumInterval: 1 / 10, paused: !track.isPlaying || isSeeking)) { _ in
             let duration = max(track.duration, 0.001)
             let position = isSeeking ? seekProgress * duration : min(duration, lyricsService.estimatedPosition)
             let fraction = min(1, max(0, position / duration))
@@ -287,15 +326,8 @@ public struct AmbientMusicCanvasView: View {
             ProgressView()
                 .controlSize(.regular)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-        } else if lyricsService.lines.isEmpty {
-            VStack(alignment: .leading, spacing: 10) {
-                Text(lyricsService.isInstrumental ? "Instrumental" : "Letra no disponible")
-                    .font(.system(size: 30, weight: .bold))
-                    .foregroundStyle(.white.opacity(0.55))
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         } else if lyricsService.hasSyncedLyrics {
-            SyncedLyricsView(lyrics: lyricsService)
+            SyncedLyricsView(lyrics: lyricsService, isPlaying: track.isPlaying)
         } else {
             unsyncedLyrics
         }
@@ -322,150 +354,60 @@ public struct AmbientMusicCanvasView: View {
         .mask(LyricsFadeMask())
     }
 
-    // MARK: - Cerrar
+    // MARK: - Botones de la esquina
 
-    private var closeButton: some View {
-        VStack {
-            HStack {
-                Spacer()
-                Button {
-                    SoundFeedbackService.shared.playActionDismissed()
-                    if let dismiss = onDismiss {
-                        dismiss()
-                    } else {
-                        withAnimation(.spring(response: 0.42, dampingFraction: 0.85)) {
-                            appState.lockScreenStyle = .heroWidget
-                            appState.isAmbientCanvasOpen = false
-                        }
-                    }
-                } label: {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 13, weight: .bold))
-                        .foregroundStyle(.white.opacity(0.7))
-                        .frame(width: 30, height: 30)
-                        .background(Circle().fill(Color.white.opacity(0.12)))
-                }
-                .buttonStyle(.plain)
-                .padding(22)
+    private var cornerButtons: some View {
+        HStack(spacing: 10) {
+            cornerButton("quote.bubble", isOn: showsLyrics,
+                         help: !hasLyrics ? L("Esta canción no tiene letra") : (appState.showsBigLyrics ? L("Quitar la letra") : L("Mostrar la letra"))) {
+                appState.showsBigLyrics.toggle()
             }
-            Spacer()
+            .disabled(!hasLyrics)
+            .opacity(hasLyrics ? 1 : 0.4)
+            if LivingCoverView.isAvailable {
+                cornerButton("photo", isOn: appState.usesLivingCover,
+                             help: appState.usesLivingCover ? L("Portada normal") : L("Portada en movimiento a toda la pantalla")) {
+                    appState.usesLivingCover.toggle()
+                }
+            }
+            cornerButton("xmark", isOn: false, help: L("Cerrar")) {
+                SoundFeedbackService.shared.playActionDismissed()
+                if let dismiss = onDismiss {
+                    dismiss()
+                } else {
+                    withAnimation(.spring(response: 0.42, dampingFraction: 0.85)) {
+                        appState.lockScreenStyle = .heroWidget
+                        appState.isAmbientCanvasOpen = false
+                    }
+                }
+            }
         }
+        .padding(22)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+    }
+
+    /// Prendido: relleno, como los botones de letra y de salida de audio de Apple Music
+    private func cornerButton(_ symbol: String, isOn: Bool, help: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: isOn ? "\(symbol).fill" : symbol)
+                .font(.system(size: 13, weight: .bold))
+                .contentTransition(.symbolEffect(.replace))
+                .foregroundStyle(isOn ? Color.black.opacity(0.8) : .white.opacity(0.75))
+                .frame(width: 32, height: 32)
+                .background(Circle().fill(Color.white.opacity(isOn ? 0.85 : 0.14)))
+                .frame(width: 40, height: 40)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .help(help)
+        .accessibilityLabel(help)
+        .animation(.easeOut(duration: 0.2), value: isOn)
     }
 
     private func formatTime(_ seconds: Double) -> String {
         guard seconds.isFinite, seconds >= 0 else { return "0:00" }
         let s = Int(seconds)
         return String(format: "%d:%02d", s / 60, s % 60)
-    }
-}
-
-// MARK: - Letras sincronizadas
-
-private struct SyncedLyricsView: View {
-    @ObservedObject var lyrics: LyricsService
-
-    var body: some View {
-        ScrollViewReader { proxy in
-            ScrollView(.vertical, showsIndicators: false) {
-                // Lazy: sólo se dibujan las líneas visibles (antes se componían todas, con desenfoque, en cada cuadro)
-                LazyVStack(alignment: .leading, spacing: 26) {
-                    Spacer(minLength: 150)
-
-                    // Antes de la primera línea: puntos de introducción
-                    if lyrics.currentLineIndex < 0, let first = lyrics.lines.first, first.timestamp > 3 {
-                        InstrumentalDots(start: 0, end: first.timestamp, lyrics: lyrics)
-                            .id("intro-dots")
-                    }
-
-                    ForEach(Array(lyrics.lines.enumerated()), id: \.element.id) { index, line in
-                        let current = lyrics.currentLineIndex
-                        let distance = abs(index - current)
-                        let isCurrent = index == current
-
-                        Button {
-                            lyrics.seekToLine(line)
-                        } label: {
-                            Text(line.text)
-                                .font(.system(size: 30, weight: .bold))
-                                .multilineTextAlignment(.leading)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .foregroundStyle(.white.opacity(isCurrent ? 1.0 : (index < current ? 0.30 : 0.36)))
-                                // Desenfoque sólo en las líneas vecinas (las lejanas ya están atenuadas)
-                                .blur(radius: (isCurrent || distance > 3) ? 0 : Double(distance) * 0.55)
-                                .animation(.easeOut(duration: 0.35), value: isCurrent)
-                        }
-                        .buttonStyle(.plain)
-                        .id(line.id)
-
-                        // Parte instrumental larga después de esta línea: "•••" que se van llenando
-                        if isCurrent, index + 1 < lyrics.lines.count,
-                           lyrics.lines[index + 1].timestamp - line.timestamp > 9 {
-                            InstrumentalDots(start: line.timestamp + 3.5, end: lyrics.lines[index + 1].timestamp, lyrics: lyrics)
-                        }
-                    }
-
-                    Spacer(minLength: 220)
-                }
-            }
-            .mask(LyricsFadeMask())
-            .onChange(of: lyrics.currentLineIndex) { _, newIndex in
-                guard newIndex >= 0, newIndex < lyrics.lines.count else { return }
-                withAnimation(.spring(response: 0.6, dampingFraction: 0.9)) {
-                    proxy.scrollTo(lyrics.lines[newIndex].id, anchor: UnitPoint(x: 0, y: 0.32))
-                }
-            }
-            .onAppear {
-                let index = lyrics.currentLineIndex
-                if index >= 0, index < lyrics.lines.count {
-                    proxy.scrollTo(lyrics.lines[index].id, anchor: UnitPoint(x: 0, y: 0.32))
-                }
-            }
-        }
-    }
-}
-
-/// Tres puntos que se van llenando durante una parte instrumental (como Apple Music).
-private struct InstrumentalDots: View {
-    let start: Double
-    let end: Double
-    @ObservedObject var lyrics: LyricsService
-    @State private var breathe = false
-
-    var body: some View {
-        TimelineView(.animation) { _ in
-            let span = max(0.1, end - start)
-            let progress = min(1, max(0, (lyrics.estimatedPosition - start) / span))
-            HStack(spacing: 10) {
-                ForEach(0..<3, id: \.self) { i in
-                    let fill = min(1, max(0, progress * 3 - Double(i)))
-                    Circle()
-                        .fill(Color.white.opacity(0.25 + 0.75 * fill))
-                        .frame(width: 12, height: 12)
-                }
-            }
-            .scaleEffect(breathe ? 1.06 : 0.94, anchor: .leading)
-            .opacity(progress > 0 ? 1 : 0.6)
-        }
-        .frame(height: 30)
-        .onAppear {
-            withAnimation(.easeInOut(duration: 1.4).repeatForever(autoreverses: true)) { breathe = true }
-        }
-    }
-}
-
-private struct LyricsFadeMask: View {
-    var body: some View {
-        LinearGradient(
-            stops: [
-                .init(color: .clear, location: 0.0),
-                .init(color: .black, location: 0.14),
-                .init(color: .black, location: 0.82),
-                .init(color: .clear, location: 1.0)
-            ],
-            startPoint: .top,
-            endPoint: .bottom
-        )
     }
 }
 

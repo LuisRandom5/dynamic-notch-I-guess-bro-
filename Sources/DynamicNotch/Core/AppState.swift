@@ -598,6 +598,15 @@ public final class AppState: ObservableObject {
         didSet { UserDefaults.standard.set(lockScreenStyle.rawValue, forKey: "lockScreenStyle") }
     }
     
+    /// Vista grande de la música: con la letra a un lado, o sólo la portada y los controles
+    @Published var showsBigLyrics: Bool = UserDefaults.standard.object(forKey: "showsBigLyrics") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(showsBigLyrics, forKey: "showsBigLyrics") }
+    }
+    /// Vista grande: la portada ocupa la pantalla y se mueve (LivingCoverView)
+    @Published var usesLivingCover: Bool = UserDefaults.standard.object(forKey: "usesLivingCover") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(usesLivingCover, forKey: "usesLivingCover") }
+    }
+
     @Published public var isLockScreenTestArmed: Bool = false
     @Published public var enableLockScreenPlayer: Bool = UserDefaults.standard.object(forKey: "enableLockScreenPlayer") != nil
         ? UserDefaults.standard.bool(forKey: "enableLockScreenPlayer")

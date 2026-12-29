@@ -7,6 +7,10 @@ public struct LyricLine: Identifiable, Equatable {
     public let id = UUID()
     public let timestamp: TimeInterval
     public let text: String
+    /// Cuándo deja de cantarse, si la letra lo dice (con una marca vacía)
+    var end: TimeInterval?
+    /// Tiempo de cada palabra; casi ninguna letra gratuita lo trae
+    var words: [LyricWord] = []
     
     public init(timestamp: TimeInterval, text: String) {
         self.timestamp = timestamp
@@ -14,12 +18,24 @@ public struct LyricLine: Identifiable, Equatable {
     }
 }
 
+struct LyricWord: Equatable {
+    let timestamp: TimeInterval
+    /// Con su espacio
+    let text: String
+}
+
 /// Servicio singleton para la obtención y sincronización de letras en tiempo real (Karaoke Synced Lyrics)
 /// Consulta LRCLIB (API pública y gratuita sin keys) y AppleScript (Apple Music) con caché en memoria.
 public final class LyricsService: ObservableObject {
     public static let shared = LyricsService()
     
-    @Published public private(set) var lines: [LyricLine] = []
+    @Published public private(set) var lines: [LyricLine] = [] {
+        didSet { items = LyricsTiming.items(lines) }
+    }
+    /// Líneas y partes sin voz, en orden (ver LyricsTiming)
+    @Published private(set) var items: [LyricsTiming.Item] = []
+    /// El que va sonando; -1 antes de empezar
+    @Published private(set) var currentItem = -1
     @Published public private(set) var currentLineIndex: Int = -1
     @Published public private(set) var isLoading: Bool = false
     @Published public private(set) var hasSyncedLyrics: Bool = false
@@ -240,6 +256,7 @@ public final class LyricsService: ObservableObject {
     
     public static func parseLRC(_ lrc: String) -> [LyricLine] {
         var result: [LyricLine] = []
+        var silences: [TimeInterval] = []
         let rawLines = lrc.components(separatedBy: "\n")
         
         let pattern = #"^\[(\d{2}):(\d{2})\.(\d{2,3})\]\s*(.*)$"#
@@ -262,16 +279,39 @@ public final class LyricsService: ObservableObject {
                     let ms = (Double(msStr) ?? 0) / (msStr.count == 2 ? 100.0 : 1000.0)
                     
                     let time = min * 60.0 + sec + ms
-                    let text = String(trimmed[textRange]).trimmingCharacters(in: .whitespaces)
+                    let words = Self.words(in: String(trimmed[textRange]))
+                    let text = (words.isEmpty ? String(trimmed[textRange]) : words.map(\.text).joined()).trimmingCharacters(in: .whitespaces)
                     
                     if !text.isEmpty {
-                        result.append(LyricLine(timestamp: time, text: text))
+                        var line = LyricLine(timestamp: time, text: text)
+                        line.words = words
+                        result.append(line)
+                    } else {
+                        silences.append(time)
                     }
                 }
             }
         }
         
-        return result.sorted { $0.timestamp < $1.timestamp }
+        result.sort { $0.timestamp < $1.timestamp }
+        // Una marca sin texto dice cuándo se calla la línea de antes
+        for silence in silences {
+            guard let index = result.lastIndex(where: { $0.timestamp < silence }), result[index].end == nil else { continue }
+            if index + 1 == result.count || result[index + 1].timestamp > silence { result[index].end = silence }
+        }
+        return result
+    }
+    
+    /// "<00:12.30> Hola <00:12.80> mundo": el tiempo de cada palabra, cuando viene. Vacío si no.
+    static func words(in text: String) -> [LyricWord] {
+        guard text.contains("<"), let regex = try? NSRegularExpression(pattern: #"<(\d{1,2}):(\d{2}(?:\.\d{1,3})?)>([^<]*)"#) else { return [] }
+        return regex.matches(in: text, range: NSRange(text.startIndex..., in: text)).compactMap { match in
+            guard let minutes = Range(match.range(at: 1), in: text), let seconds = Range(match.range(at: 2), in: text),
+                  let word = Range(match.range(at: 3), in: text) else { return nil }
+            let clean = text[word].trimmingCharacters(in: .whitespaces)
+            guard !clean.isEmpty else { return nil }
+            return LyricWord(timestamp: (Double(text[minutes]) ?? 0) * 60 + (Double(text[seconds]) ?? 0), text: clean + " ")
+        }
     }
     
     public static func parsePlainLyrics(_ plain: String) -> [LyricLine] {
@@ -342,12 +382,18 @@ public final class LyricsService: ObservableObject {
         }
     }
     
+    /// Lo que se OYE va atrasado respecto a la reproducción por la latencia de la salida (AirPods ~170 ms):
+    /// la letra se sincroniza con lo que se oye
+    var lyricPosition: Double {
+        estimatedPosition - AudioSpectrumEngine.shared.outputLatencySec + Self.lineLead
+    }
+
     private func updateCurrentLine() {
         updateClock()
         guard hasSyncedLyrics, !lines.isEmpty else { return }
-        // Lo que se OYE va atrasado respecto a la reproducción por la latencia de la salida (AirPods ~170 ms):
-        // la letra se sincroniza con lo que se oye
-        let position = estimatedPosition - AudioSpectrumEngine.shared.outputLatencySec + Self.lineLead
+        let position = lyricPosition
+        let item = LyricsTiming.current(items, at: position) ?? -1
+        if item != currentItem { currentItem = item }
         
         var activeIndex = -1
         for (i, line) in lines.enumerated() {

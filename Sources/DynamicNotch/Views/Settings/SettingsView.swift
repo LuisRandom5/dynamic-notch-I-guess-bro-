@@ -453,6 +453,14 @@ public struct SettingsView: View {
                     case .ambientCanvas: return "Con letra"
                     }
                 }
+                SettingToggle("Letra en la vista grande",
+                              "La letra sigue la canción junto a los controles. También se quita y se pone desde ahí.",
+                              isOn: $appState.showsBigLyrics)
+                if LivingCoverView.isAvailable {
+                    SettingToggle("Portada en movimiento",
+                                  "En la vista grande, la portada llena la pantalla y se mueve suavemente.",
+                                  isOn: $appState.usesLivingCover)
+                }
                 SettingToggle("Ocultar la canción",
                               "No muestra la portada ni el nombre de la canción mientras está bloqueado.",
                               isOn: $appState.lockScreenHideMediaDetails)

@@ -40,6 +40,9 @@ final class MenuBarSpace: ObservableObject {
     static let peekTime: TimeInterval = 3
     /// Al estorbar se quita de inmediato; para volver espera a que te quedes en una app
     static let returnDelay: TimeInterval = 0.25
+    /// Mientras otra app pasa al frente, macOS puede dejar de pintar la isla unos 0.6 s (medido con Safari) y el movimiento
+    /// se veía como un corte. Empezando cuando ya llegó, se ve completo.
+    static let activationTime: TimeInterval = 0.25
 
     /// Última medida de cada app: al volver a ella la isla se acomoda junto con el cambio, no después de medir. Se guarda para
     /// que también valga la primera vez tras abrir Dynamic Notch.
@@ -53,14 +56,27 @@ final class MenuBarSpace: ObservableObject {
 
     private func loadKnown() {
         let saved = (UserDefaults.standard.dictionary(forKey: Self.knownKey) as? [String: [String: [Double]]])?[knownPlace] ?? [:]
-        known = saved.compactMapValues { $0.count == 2 ? Free(left: $0[0], right: $0[1]) : nil }
+        known = saved.compactMapValues(Self.free(saved:))
+    }
+
+    /// Sin límite se guarda como un número enorme (`infinity` no cabe en las preferencias de algunas versiones)
+    private static let unlimited = 100_000.0
+
+    static func free(saved: [Double]) -> Free? {
+        guard saved.count == 2 else { return nil }
+        // De regreso a `infinity`: si no, la primera medida de verdad parecía otra y movía la isla dos veces
+        let sides = saved.map { $0 >= unlimited ? CGFloat.infinity : CGFloat($0) }
+        return Free(left: sides[0], right: sides[1])
+    }
+
+    static func saved(_ free: Free) -> [Double] {
+        [min(Double(free.left), unlimited), min(Double(free.right), unlimited)]
     }
 
     private func remember(_ free: Free, for id: String) {
         guard known[id] != free else { return }
         known[id] = free
-        // `infinity` no se puede guardar como tal en las preferencias de algunas versiones: un número enorme vale igual
-        UserDefaults.standard.set([knownPlace: known.mapValues { [Double(min($0.left, 100_000)), Double(min($0.right, 100_000))] }], forKey: Self.knownKey)
+        UserDefaults.standard.set([knownPlace: known.mapValues(Self.saved)], forKey: Self.knownKey)
     }
     private var waiting: (value: Free, work: DispatchWorkItem)?
     private var gatheredAt = Date.distantPast
@@ -70,6 +86,9 @@ final class MenuBarSpace: ObservableObject {
         max(0, Self.gatherTime - Date().timeIntervalSince(gatheredAt))
     }
     private var step = 0
+    /// A dónde va (o dónde se quedó): otra medida que da lo mismo no interrumpe el movimiento
+    private var destination: Wings = .both
+    private var activatedAt = Date.distantPast
 
     /// Aire entre el último menú y la isla
     static let margin: CGFloat = 4
@@ -85,6 +104,7 @@ final class MenuBarSpace: ObservableObject {
         loadKnown()
         NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didActivateApplicationNotification)
             .sink { [weak self] _ in
+                self?.activatedAt = Date()
                 self?.applyKnown()
                 // La barra tarda un instante en cambiar, y algunas apps agregan menús poco después de abrir (o todavía no
                 // contestan mientras arrancan)
@@ -170,6 +190,7 @@ final class MenuBarSpace: ObservableObject {
         let target = Self.wings(value, wingWidth: NotchTuning.compactWingWidth)
         DNDLogger.log("MenuBarSpace: al llegar, libre a la izquierda \(value.left), a la derecha \(value.right) → \(target)")
         step += 1
+        destination = target
         motion = .still
         if target != .none { content = target }
         isContentGathered = target == .none
@@ -188,20 +209,21 @@ final class MenuBarSpace: ObservableObject {
         waiting?.work.cancel()
         waiting = nil
         guard value != free else { return }
-        guard Self.mustWait(from: free, to: value) else { return apply(value) }
+        let delay = Self.delay(from: free, to: value, sinceActivation: Date().timeIntervalSince(activatedAt))
+        guard delay > 0 else { return apply(value) }
         let work = DispatchWorkItem { [weak self] in
             self?.waiting = nil
             self?.apply(value)
         }
         waiting = (value, work)
-        DispatchQueue.main.asyncAfter(deadline: .now() + Self.returnDelay, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
     }
 
     private func apply(_ value: Free) {
         free = value
         let target = Self.wings(value, wingWidth: NotchTuning.compactWingWidth)
         DNDLogger.log("MenuBarSpace: libre a la izquierda \(value.left), a la derecha \(value.right) → \(target)")
-        move(to: target)
+        if target != destination { move(to: target) }
         DispatchQueue.main.async {
             ActivityCenter.shared.recalculateRoles()
             NotchWindowManager.shared.updateHitAreaForCurrentState()
@@ -212,6 +234,7 @@ final class MenuBarSpace: ObservableObject {
 
     private func move(to target: Wings) {
         step += 1
+        destination = target
         let current = step
         // Sin música a la vista no hay nada que recoger
         guard AppState.shared.mode == .compact, ActivityCenter.shared.currentActivity == nil else {
@@ -323,6 +346,10 @@ final class MenuBarSpace: ObservableObject {
     /// Quitarse de un menú es urgente; volver a ocupar el lugar, no
     static func mustWait(from old: Free, to new: Free) -> Bool {
         new.left >= old.left && new.right >= old.right
+    }
+
+    static func delay(from old: Free, to new: Free, sinceActivation: TimeInterval) -> TimeInterval {
+        max(mustWait(from: old, to: new) ? returnDelay : 0, activationTime - max(0, sinceActivation), 0)
     }
 
     /// Con un lado en común basta recoger o abrir el otro
