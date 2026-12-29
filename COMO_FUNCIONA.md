@@ -110,7 +110,7 @@ Las rutas son dentro de `Sources/DynamicNotch/`.
 ## 4. Compilar, instalar y probar
 
 ```bash
-./scripts/test.sh                        # pruebas (200 al escribir esto)
+./scripts/test.sh                        # pruebas (203 al escribir esto)
 ./scripts/test.sh --filter "MenuBar"     # sólo algunas
 ./scripts/build_app.sh                   # compila, firma, cierra la app y la vuelve a abrir
 BETA_NUMBER=5 ./scripts/build_app.sh --beta   # .zip para probadores, sin herramientas de desarrollo
@@ -152,6 +152,14 @@ osascript -l JavaScript -e 'ObjC.import("Foundation"); $.NSDistributedNotificati
 ### Revisar una animación de verdad
 
 Una captura fija no sirve. Lo que funcionó: sacar imágenes **sólo de la ventana de la isla** muchas veces por segundo con `CGWindowListCreateImage` (se carga con `dlsym`, porque el SDK ya no la expone) y armar una tira de cuadros. No graba la pantalla del usuario y no falla como `screencapture -v`, que a veces se congela.
+
+### Probar con un monitor externo sin tenerlo
+
+`scripts/monitor_de_prueba.m` crea uno de mentiras; macOS y la app lo ven como uno de verdad. Las instrucciones están en el archivo.
+
+- Mover la isla: `POST /debug/island` con `{"placement":"withoutNotch"}` (monitor), `followCursor` (donde esté el puntero) o `automatic` (notch). **Déjalo en `automatic` al terminar**, porque cambia la preferencia del usuario.
+- Capturas: `screencapture -x -D 2`. Para video con el puntero, `-C -v -V <segundos> -D 2`. No grabes con `-R` a la vez: oscurece la otra pantalla.
+- Prueba siempre: abrir con un clic, pasar el puntero de una pantalla a otra y **desconectarlo mientras la isla está ahí**.
 
 Para que la prueba no engañe:
 
@@ -209,6 +217,8 @@ algo pasa → Servicio → Provider arma una LiveActivity → ActivityCenter.pub
 - Si agregas algo que se pueda tocar y no responde, casi siempre falta su zona de clic.
 - `NotchPanel` responde `true` a `_hasActiveAppearance`. Sin eso, macOS apaga el vidrio (gris y sin brillos) porque la ventana nunca es la activa. `LockScreenPanel` hace lo mismo.
 - `Core/SurfaceGeometry.swift` describe dónde vive la isla: notch real (`physicalNotch`), notch dibujado (`virtualNotch`) o cápsula flotante (`floatingIsland`). `ScreenService` la calcula.
+- **Más de una pantalla:** `ScreenService` elige dónde vive (`islandScreenPlacement`: el notch, el monitor o donde esté el puntero). Hay una sola isla. Al cambiar de pantalla se desvanece y aparece allá (`NotchWindowManager.repositionWindow`); mientras tanto `movingTo` guarda el destino, que puede cambiar a medio camino.
+- Las pantallas se cuentan desde abajo y las ventanas y los menús desde arriba. Al comparar, pasa todo al mismo lado (`MenuBarScreens`) y mira **en qué pantalla** está algo, no sólo su tamaño.
 - `Window/IslandPresence.swift`: macOS a veces deja la ventana amarrada a un solo escritorio, sobre todo tras dormir o bloquear. Esto lo detecta y crea otra ventana con el mismo contenido.
 
 ---
@@ -546,6 +556,7 @@ Son promesas de la app. No las rompas:
 
 - Estilo: minimalista, blanco y morado, mucho aire.
 - Los videos se grabaron con la app de verdad sobre un fondo morado. La canción, la portada, la letra y los nombres son inventados. Mantenlo así.
+- "También en tu monitor" es **un solo video** (`monitor.mp4`) con las dos pantallas juntas, para que no se desfasen. El SVG dibuja los aparatos encima y `#pantallas` recorta el video; si cambias el tamaño de uno, cambia el otro. El monitor es el de prueba (sección 4).
 - **Antes de publicarla:** el fondo es de Apple; hay que ver si se puede usar o cambiarlo.
 
 ---
@@ -565,6 +576,8 @@ Son promesas de la app. No las rompas:
 | No llegaba "La ropa está lista" a la tele | La lavadora quita el seguro al terminar y parecía que ya la vaciaron | Ver sección 17 |
 | Una respuesta podía irse a otra persona | Bastaba una parte del nombre | El nombre debe coincidir completo |
 | El swipe se trababa | Cada movimiento publicaba en `AppState` | `GestureFeedback` aparte |
+| La isla desaparecía al desconectar un monitor | Terminaba de mudarse al lugar viejo | `movingTo`, y `IslandPresence` la regresa por si acaso |
+| La isla se cerraba sola recién abierta, con un monitor | Una ventana grande en la otra pantalla parecía pantalla completa: sólo se veía el tamaño | `FullScreenDetectorService.covers` |
 | Una prueba se quedaba colgada | Usaba un objeto único que pedía un permiso | Sólo funciones puras |
 | Un ritmo de prueba sonó encima de la música del usuario | No se revisó si estaba oyendo algo | Ver sección 4 |
 
@@ -600,9 +613,11 @@ Son promesas de la app. No las rompas:
 - Que la letra y las barras vayan a tiempo con AirPods.
 - Bajar la barra de menús con el cursor en pantalla completa.
 - Responder un iMessage real.
+- Un monitor externo físico. Con uno simulado funciona; falta la pantalla bloqueada con dos pantallas.
 
 **Ideas anotadas:**
 
+- **Contar cuánta gente la usa, sin espiar** (al usuario le gustó, para más adelante). La app revisaría una vez al día si hay versión nueva descargando un archivito de las versiones de GitHub; GitHub ya cuenta las descargas. Otros dos archivitos, uno al instalar y otro una vez al mes, darían instalaciones nuevas y gente activa por mes. Sin identificadores, avisando la primera vez y con un interruptor en Ajustes. Antes hay que subir la app lista a las versiones de GitHub (hoy sólo traen código) y comprobar qué tan exacto cuenta. Plan B: un contador propio muy pequeño.
 - Si lo de la derecha no cabe pero a la izquierda hay lugar, pasar ahí la primera bolita. Hoy se guarda.
 - "Ocultar la canción" no aplica a la vista grande de la pantalla bloqueada; sólo a los otros dos estilos.
 - Más pendientes en `PLAN_ISLA_DINAMICA.md`.

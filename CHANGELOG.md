@@ -22,6 +22,9 @@
 
 ### Isla Dinámica sin notch (Fase B)
 - Isla flotante en Macs y monitores sin notch, con su margen superior como en el iPhone; se elige pantalla y forma (isla o notch) desde el menú.
+- Si desconectas el monitor, la isla siempre regresa al notch.
+- Una ventana grande en la otra pantalla ya no cierra la isla.
+- En el monitor también deja libres los íconos de la barra.
 - La bolita de una app se oculta mientras ves esa app (p. ej. la ventana de Claude en el otro monitor).
 
 ### Reproductor como Apple Music
