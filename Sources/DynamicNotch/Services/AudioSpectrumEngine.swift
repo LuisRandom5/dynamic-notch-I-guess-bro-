@@ -1458,7 +1458,7 @@ public final class AudioSpectrumEngine: ObservableObject {
         if SpectrumMetrics.activePreset == .island {
             let scale = Self.islandScale
             let decibels = IslandSpectrum.decibels(magnitudes: magnitudes, sampleRate: Double(sampleRate)).map { $0 + scale }
-            finalOutputLevels = islandSpectrum.next(decibels, step: Double(dt))
+            finalOutputLevels = islandSpectrum.next(decibels, step: Double(dt), punch: SpectrumMetrics.islandPunch)
         }
         publishProcessedMagnitudes(finalOutputLevels, timestamp: now, isSilent: !gateIsOpen)
     }

@@ -68,6 +68,24 @@ import Testing
         #expect(settle([Double](repeating: -.infinity, count: 6), spectrum: &spectrum).allSatisfy { $0 < 0.01 })
     }
 
+    /// Exageradas se mueven más, pero la que casi no suena no crece y lo sostenido se queda en su lugar
+    @Test func punchExaggeratesHitsOnly() {
+        func swing(_ punch: Double) -> (loud: Float, faint: Float, steady: Float) {
+            var spectrum = IslandSpectrum(), bars: [[Float]] = []
+            for frame in 0..<540 {
+                let hit = frame % 45 < 12
+                bars.append(spectrum.next([-20, -60, hit ? -28 : -38, -34, -60, hit ? -56 : -60], step: 1.0 / 90, punch: punch))
+            }
+            let last = bars.suffix(180)
+            func range(_ bar: Int) -> Float { last.map { $0[bar] }.max()! - last.map { $0[bar] }.min()! }
+            return (range(2), last.map { $0[5] }.max()!, last.last![3])
+        }
+        let plain = swing(0), strong = swing(1.1)
+        #expect(strong.loud > plain.loud * 1.4)
+        #expect(strong.faint < 0.25)
+        #expect(abs(strong.steady - plain.steady) < 0.03)
+    }
+
     @Test func barsWidenAsTheyGrow() {
         #expect(IslandBarShape.width(height: 2, dot: 2, tallest: 18) == 2)
         #expect(abs(IslandBarShape.width(height: 18, dot: 2, tallest: 18) - 2.88) < 0.001)

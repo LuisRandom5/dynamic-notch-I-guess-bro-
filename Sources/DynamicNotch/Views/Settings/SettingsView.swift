@@ -27,6 +27,8 @@ public struct SettingsView: View {
 
     @ObservedObject private var navigation = SettingsNavigation.shared
     @State private var noiseGateDB: Double = Double(SpectrumMetrics.noiseGateDB)
+    @State private var islandPunch: Double = SpectrumMetrics.islandPunch
+    @State private var barPreset = SpectrumMetrics.activePreset
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
     @State private var launchAtLoginError: String?
     @State private var homeEmail = ""
@@ -397,11 +399,18 @@ public struct SettingsView: View {
                     ForEach(SpectrumResponsePreset.allCases) { preset in
                         Button(L(friendlyPresetName(preset))) {
                             SpectrumMetrics.applyPreset(preset)
+                            barPreset = preset
                             noiseGateDB = Double(SpectrumMetrics.noiseGateDB)
                             appState.hapticService.triggerSnap()
                         }
                     }
                 }
+            }
+            if barPreset == .island {
+                SettingSlider("Qué tanto se mueven", "Pon música y muévelo: el cambio se ve al momento.",
+                              value: Binding(get: { islandPunch }, set: { islandPunch = $0; SpectrumMetrics.islandPunch = $0 }),
+                              range: 0...2, step: 0.1, minLabel: "Como el iPhone", maxLabel: "Muy exageradas",
+                              display: { "\(Int(($0 * 50).rounded())) %" })
             }
         }
 

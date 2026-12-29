@@ -41,7 +41,7 @@ public struct PlayerMetrics {
     public static let visualizerBarWidth: CGFloat = 1.9
     public static let visualizerBarSpacing: CGFloat = 2.1
     public static let visualizerMinHeight: CGFloat = 1.9
-    public static let visualizerMaxHeight: CGFloat = 18.0
+    public static let visualizerMaxHeight: CGFloat = 20.0
     public static let visualizerPausedDotSize: CGFloat = 1.9
     public static let visualizerTopGradient = Color(red: 0x8B / 255.0, green: 0x5C / 255.0, blue: 0xF6 / 255.0) // #8B5CF6 Violeta
     public static let visualizerBottomGradient = Color(red: 0xD9 / 255.0, green: 0x46 / 255.0, blue: 0xEF / 255.0) // #D946EF Magenta/Rosa

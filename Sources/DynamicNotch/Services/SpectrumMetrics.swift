@@ -100,6 +100,11 @@ public struct SpectrumMetrics {
         didSet { UserDefaults.standard.set(gainMultiplier, forKey: "spectrumGainMultiplierV2") }
     }
     
+    /// Estilo "Isla": 0 = como el iPhone, 2 = lo más exagerado (IslandSpectrum)
+    static var islandPunch: Double = UserDefaults.standard.object(forKey: "spectrumIslandPunch") as? Double ?? 1.1 {
+        didSet { UserDefaults.standard.set(islandPunch, forKey: "spectrumIslandPunch") }
+    }
+    
     public static var bluetoothDelayMs: Double = UserDefaults.standard.object(forKey: "spectrumBluetoothDelayMs") != nil
         ? UserDefaults.standard.double(forKey: "spectrumBluetoothDelayMs")
         : 0.0 {

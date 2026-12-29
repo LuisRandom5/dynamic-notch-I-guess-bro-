@@ -29,6 +29,8 @@ struct IslandSpectrum {
     private var held = [Double](repeating: 0, count: 6)
     private var positions = [Double](repeating: 0, count: 6)
     private var speeds = [Double](repeating: 0, count: 6)
+    /// Dónde ha andado cada barra en el último instante
+    private var usual: [Double]?
 
     /// Energía de cada banda en dB (respecto al máximo digital). `magnitudes`: la mitad útil del espectro
     static func decibels(magnitudes: [Float], sampleRate: Double) -> [Double] {
@@ -43,9 +45,9 @@ struct IslandSpectrum {
         }
     }
 
-    /// Alturas de 0 a 1 después de `step` segundos
-    mutating func next(_ decibels: [Double], step: Double) -> [Float] {
-        let targets = targets(decibels, step: step)
+    /// Alturas de 0 a 1 después de `step` segundos. `punch`: cuánto exagerar (0 = tal cual el iPhone)
+    mutating func next(_ decibels: [Double], step: Double, punch: Double = 0) -> [Float] {
+        let targets = punched(targets(decibels, step: step), step: step, by: punch)
         let omega = 2 * Double.pi * Self.springHz, pieces = max(4, Int(step / 0.004)), dt = step / Double(pieces)
         for bar in 0..<6 {
             // Un cambio menor a un pixel no la mueve: una nota sostenida se queda quieta
@@ -57,6 +59,20 @@ struct IslandSpectrum {
             }
         }
         return positions.map { Float(min(1, max(0, $0))) }
+    }
+
+    /// Exagera los golpes y las caídas: aleja cada barra de donde venía andando. No la estira (la que suena bajito sigue
+    /// chiquita), y al bajo se le exagera menos porque en el iPhone casi no se luce.
+    private mutating func punched(_ targets: [Double], step: Double, by punch: Double) -> [Double] {
+        var usual = usual ?? targets
+        let follow = 1 - exp(-step / 0.7)
+        let result = (0..<6).map { bar -> Double in
+            usual[bar] += (targets[bar] - usual[bar]) * follow
+            guard targets[bar] > 0 else { return 0 }
+            return min(1, max(0, targets[bar] + punch * (bar == 1 ? 0.6 : 1) * (targets[bar] - usual[bar])))
+        }
+        self.usual = usual
+        return result
     }
 
     /// Dónde queda cada banda en la escala de la canción
