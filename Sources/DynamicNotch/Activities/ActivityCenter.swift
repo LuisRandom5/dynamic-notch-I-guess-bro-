@@ -694,7 +694,7 @@ public final class ActivityCenter: ObservableObject {
             }
         case .absorb:
             let k = LiquidMotionTuning.v.absorbResponse / 1.12
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.52 * k) { [weak self] in
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.42 * k) { [weak self] in
                 guard let self = self, self.impulseToken == token else { return }
                 // Si mientras tanto el notch se desplegó (p. ej. la repisa), no abultar la tarjeta
                 let mode = AppState.shared.mode

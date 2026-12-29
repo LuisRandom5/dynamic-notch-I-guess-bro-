@@ -112,6 +112,17 @@ public final class NotchWindowManager: ObservableObject {
         }
     }
 
+    /// Centrada en la superficie; la isla flotante se separa del borde superior (`topInset`)
+    func restingFrame(for geometry: SurfaceGeometry) -> NSRect {
+        NSRect(x: geometry.centerX - maxWindowWidth / 2, y: geometry.screenBounds.maxY - geometry.topInset - maxWindowHeight,
+               width: maxWindowWidth, height: maxWindowHeight)
+    }
+
+    /// Ya acomodada en otra pantalla (TwinIslands)
+    func reveal() {
+        panel?.alphaValue = isHiddenForFullScreen ? 0 : 1
+    }
+
     // MARK: - Si macOS pierde la ventana (IslandPresence)
 
     /// Repetirle el mismo valor no hace nada: hay que quitarlo y volverlo a poner
@@ -466,11 +477,12 @@ public final class NotchWindowManager: ObservableObject {
     public func repositionWindow(for geometry: SurfaceGeometry) {
         guard let panel = panel else { return }
         let screenFrame = geometry.screenBounds
-        
-        // Centrada en la superficie; la isla flotante se separa del borde superior (`topInset`)
-        let windowX = geometry.centerX - maxWindowWidth / 2
-        let windowY = screenFrame.maxY - geometry.topInset - maxWindowHeight
-        let windowRect = NSRect(x: windowX, y: windowY, width: maxWindowWidth, height: maxWindowHeight)
+        let windowRect = restingFrame(for: geometry)
+        // Con una isla en cada pantalla no hay viaje: se cambia de lugar con la gemela
+        if TwinIslands.shared.isActive, TwinIslands.shared.isTrading || !screenFrame.intersects(panel.frame) {
+            TwinIslands.shared.trade()
+            return
+        }
         // Ya se está desvaneciendo para mudarse: que aparezca donde toca AHORA. Si no, al desconectar un monitor justo en ese
         // momento se quedaba en una pantalla que ya no existe
         if movingTo != nil {

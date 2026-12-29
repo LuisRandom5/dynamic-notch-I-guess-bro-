@@ -140,4 +140,20 @@ import Testing
         #expect(FullScreenDetectorService.covers(CGRect(x: 1470, y: 0, width: 1280, height: 720), screen: monitor))
         #expect(!FullScreenDetectorService.covers(CGRect(x: 1470, y: 24, width: 1280, height: 696), screen: monitor)) // maximizada
     }
+
+    /// "En todas": la isla va con el cursor, y su lugar lo cubre la gemela hasta que llega
+    @Test func theTwinCoversForTheIsland() {
+        #expect(TwinIslands.isShown(isHere: false, islandIsSettled: true, isFullScreen: false))
+        #expect(!TwinIslands.isShown(isHere: true, islandIsSettled: true, isFullScreen: false)) // ahí está la de verdad
+        #expect(TwinIslands.isShown(isHere: true, islandIsSettled: false, isFullScreen: false)) // va en camino
+        #expect(!TwinIslands.isShown(isHere: false, islandIsSettled: true, isFullScreen: true)) // no estorba una película
+    }
+
+    @Test func everywhereFollowsTheCursor() {
+        let screens: [(frame: CGRect, auxiliaryTopLeft: CGRect?, auxiliaryTopRight: CGRect?)] = [(airFrame, airLeft, airRight), (monitorFrame, nil, nil)]
+        let there = SurfaceGeometry.resolve(screens: screens, placement: .everywhere, mainIndex: 0, cursorIndex: 1, islandStyle: .floating)
+        #expect(there.screenIndex == 1 && there.geometry.kind == .floatingIsland)
+        let here = SurfaceGeometry.resolve(screens: screens, placement: .everywhere, mainIndex: 0, cursorIndex: 0, islandStyle: .floating)
+        #expect(here.screenIndex == 0 && here.geometry.kind == .physicalNotch)
+    }
 }

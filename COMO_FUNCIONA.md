@@ -85,6 +85,7 @@ Las rutas son dentro de `Sources/DynamicNotch/`.
 | Mensajes de WhatsApp o iMessage | `Services/WhatsAppWebObserverService.swift`, `Services/MessagesObserverService.swift` |
 | La repisa y lo copiado | `Views/NotchShelfView.swift`, `Views/ClipboardViews.swift` |
 | La lavadora y el refri | `Activities/Providers/HomeActivityProvider.swift` **y** `AlertEngine.kt` de `tv-app` |
+| En qué pantalla vive la isla | `Services/ScreenService.swift`, `Core/SurfaceGeometry.swift`; una en cada pantalla: `Window/TwinIslands.swift` |
 | Una opción de Ajustes | `Views/Settings/SettingsView.swift` y su propiedad en `Core/AppState.swift` |
 | El menú de la barra | `Menu/StatusPanel.swift`, `Menu/StatusItemManager.swift` |
 | Traducir un texto | `Resources/en.lproj/Localizable.strings` |
@@ -110,7 +111,7 @@ Las rutas son dentro de `Sources/DynamicNotch/`.
 ## 4. Compilar, instalar y probar
 
 ```bash
-./scripts/test.sh                        # pruebas (203 al escribir esto)
+./scripts/test.sh                        # pruebas (205 al escribir esto)
 ./scripts/test.sh --filter "MenuBar"     # sólo algunas
 ./scripts/build_app.sh                   # compila, firma, cierra la app y la vuelve a abrir
 BETA_NUMBER=5 ./scripts/build_app.sh --beta   # .zip para probadores, sin herramientas de desarrollo
@@ -157,7 +158,7 @@ Una captura fija no sirve. Lo que funcionó: sacar imágenes **sólo de la venta
 
 `scripts/monitor_de_prueba.m` crea uno de mentiras; macOS y la app lo ven como uno de verdad. Las instrucciones están en el archivo.
 
-- Mover la isla: `POST /debug/island` con `{"placement":"withoutNotch"}` (monitor), `followCursor` (donde esté el puntero) o `automatic` (notch). **Déjalo en `automatic` al terminar**, porque cambia la preferencia del usuario.
+- Mover la isla: `POST /debug/island` con `{"placement":"withoutNotch"}` (monitor), `followCursor` (donde esté el puntero), `everywhere` (en todas) o `automatic` (notch). **Déjalo en `automatic` al terminar**, porque cambia la preferencia del usuario.
 - Capturas: `screencapture -x -D 2`. Para video con el puntero, `-C -v -V <segundos> -D 2`. No grabes con `-R` a la vez: oscurece la otra pantalla.
 - Prueba siempre: abrir con un clic, pasar el puntero de una pantalla a otra y **desconectarlo mientras la isla está ahí**.
 
@@ -217,7 +218,11 @@ algo pasa → Servicio → Provider arma una LiveActivity → ActivityCenter.pub
 - Si agregas algo que se pueda tocar y no responde, casi siempre falta su zona de clic.
 - `NotchPanel` responde `true` a `_hasActiveAppearance`. Sin eso, macOS apaga el vidrio (gris y sin brillos) porque la ventana nunca es la activa. `LockScreenPanel` hace lo mismo.
 - `Core/SurfaceGeometry.swift` describe dónde vive la isla: notch real (`physicalNotch`), notch dibujado (`virtualNotch`) o cápsula flotante (`floatingIsland`). `ScreenService` la calcula.
-- **Más de una pantalla:** `ScreenService` elige dónde vive (`islandScreenPlacement`: el notch, el monitor o donde esté el puntero). Hay una sola isla. Al cambiar de pantalla se desvanece y aparece allá (`NotchWindowManager.repositionWindow`); mientras tanto `movingTo` guarda el destino, que puede cambiar a medio camino.
+- **Más de una pantalla:** `ScreenService` elige dónde vive (`islandScreenPlacement`: el notch, el monitor, donde esté el puntero o en todas). La isla de verdad es una sola. Al cambiar de pantalla se desvanece y aparece allá (`NotchWindowManager.repositionWindow`); mientras tanto `movingTo` guarda el destino, que puede cambiar a medio camino.
+- **"En todas"** (`everywhere`, `Window/TwinIslands.swift` y `Views/TwinIslandView.swift`): la isla de verdad anda donde está el puntero, y cada una de las demás pantallas tiene una **gemela** que sólo enseña lo de la isla cerrada (música, bolitas, temporizador). Los avisos salen nada más donde estás.
+  - Al pasar de pantalla se cambian de lugar sin que se note: primero aparece la gemela de aquí, la isla se va escondida, toma la forma de allá (`settleTime`) y reemplaza a esa gemela.
+  - Con algo abierto la isla no se va detrás del puntero (`ScreenService.isBusy`).
+  - Si cambias cómo se ve la isla cerrada en `NotchContainerView`, cámbialo también en `TwinIslandView`.
 - Las pantallas se cuentan desde abajo y las ventanas y los menús desde arriba. Al comparar, pasa todo al mismo lado (`MenuBarScreens`) y mira **en qué pantalla** está algo, no sólo su tamaño.
 - `Window/IslandPresence.swift`: macOS a veces deja la ventana amarrada a un solo escritorio, sobre todo tras dormir o bloquear. Esto lo detecta y crea otra ventana con el mismo contenido.
 
@@ -264,6 +269,7 @@ Una `LiveActivity` tiene un `id`, una relevancia, un estilo y sus vistas. Estilo
 ### Las bolitas
 
 - Cada una conserva su lado mientras viva (`PresentationEngine.assignSides`). La primera va a la derecha.
+- El anillo y el ícono se apagan antes de tocar la isla (`LiquidSatelliteModifier.drawingOpacity`); si no, la orilla los rebana.
 - Salen y entran como gotas con `LiquidSatelliteHost`. No uses transiciones de SwiftUI para esto: en macOS 27 no les llega su valor.
 - Las que se van se siguen dibujando un momento en `departingSatellites`.
 - Clic: lo que diga `bubbleTapAction` (abrir su app, traerla al notch o expandirla). Mantener presionado siempre la expande (`Activities/ActivityCenter+Fusion.swift`).
@@ -384,7 +390,8 @@ Sirve para **cualquier app**, no sólo Safari.
 
 Detalles que cuestan caro si se pierden:
 
-- **Espera 0.25 s después de que una app pasa al frente** (`activationTime`). En ese momento macOS a veces deja de pintar la isla unos 0.6 s, y el movimiento se veía como un corte.
+- **Al cambiar de app, lo que se mueve sin parar se queda quieto 0.5 s** (`Services/AppSwitch.swift`: las barritas y el logo de Claude). Con el Organizador Visual encendido, macOS congela unas décimas las ventanas que se están actualizando justo ahí, y lo demás de la isla se veía como un corte. Si agregas algo que se mueva de corrido con la isla cerrada, respeta `AppSwitch.shared.isHappening`.
+- Además **espera 0.25 s** (`activationTime`) antes de moverse. La bolita de la app que llega se guarda justo antes (`AppVisibilityMonitor.frontTime`), para que no cambie de lado primero.
 - Una segunda medida que da lo mismo **no interrumpe** el movimiento en curso (`destination`).
 - Si un lado se queda, no se mueve; sólo se recoge el otro (`Motion.sliding`). Para cruzar de lado pasa por dentro de la cámara.
 - Si no cabe y está guardada, se asoma 3 s al cambiar de canción.
@@ -565,7 +572,7 @@ Son promesas de la app. No las rompas:
 
 | Pasó | Por qué | Regla |
 |---|---|---|
-| La isla "se congelaba" al cambiar a Safari y se culpó a la grabadora | Sí era real: macOS deja de pintar una ventana que se mueve justo cuando otra app pasa al frente | Si el usuario ve algo, créele. Mídelo con dos métodos |
+| La isla se cortaba al cambiar de app; primero se culpó a la grabadora y luego sólo se esperó un poco | Las barritas y el logo de Claude se movían sin parar, y macOS congela esas ventanas al cambiar de app | Si el usuario ve algo, créele. Una ventanita de prueba con una cosa distinta en cada una encontró la causa en minutos |
 | Los bajos se veían exagerados | Cada barra se estiraba por su lado | Una sola escala |
 | La bolita de Claude salía y se escondía | Se mostraba antes de saber si estabas viendo Claude | Primero preguntar, luego mostrar |
 | La bolita se iba a la izquierda y luego se escondía | Se enteraba tarde de que Claude estaba al frente | La app del frente cuenta como vista de inmediato |

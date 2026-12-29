@@ -150,10 +150,11 @@ enum Spaces {
     }
 
     /// El escritorio que se ve en la pantalla de la isla es de una app a pantalla completa (tipo 4)
-    static var isFullScreen: Bool {
+    static var isFullScreen: Bool { isFullScreen(ScreenService.shared.targetScreen ?? NSScreen.main) }
+
+    static func isFullScreen(_ screen: NSScreen?) -> Bool {
         guard let connection, let copyDisplays,
               let displays = copyDisplays(connection)?.takeRetainedValue() as? [[String: Any]] else { return false }
-        let screen = ScreenService.shared.targetScreen ?? NSScreen.main
         let number = screen?.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID
         let id = number.flatMap { CGDisplayCreateUUIDFromDisplayID($0)?.takeRetainedValue() }.map { CFUUIDCreateString(nil, $0) as String }
         // Con un solo grupo de escritorios para todas las pantallas, macOS lo llama "Main"

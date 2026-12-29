@@ -100,6 +100,8 @@ public struct SurfaceGeometry: Equatable {
         case withoutNotch
         /// La pantalla donde está el cursor (la isla la sigue)
         case followCursor
+        /// En todas a la vez: la isla está donde el cursor y las demás pantallas tienen una gemela (ver TwinIslands)
+        case everywhere
     }
 
     /// Cómo se ve la isla en una pantalla sin notch
@@ -161,7 +163,7 @@ public struct SurfaceGeometry: Equatable {
         let main = mainIndex.flatMap { screens.indices.contains($0) ? $0 : nil } ?? 0
 
         switch placement {
-        case .followCursor:
+        case .followCursor, .everywhere:
             if let cursor = cursorIndex, screens.indices.contains(cursor) { return surface(at: cursor) }
         case .withoutNotch:
             if let plain = screens.indices.first(where: { notch(at: $0) == nil }) { return surface(at: plain) }

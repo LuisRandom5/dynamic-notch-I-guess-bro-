@@ -642,7 +642,7 @@ public struct NotchContainerView: View {
 /// Recorta con la silueta que la isla tiene en ESTE cuadro. Un `.clipShape` normal no sirve para lo que acaba de entrar:
 /// con lo recién insertado toma de una vez el tamaño final, y el contenido se veía fuera de la isla mientras crecía.
 /// Aquí SwiftUI entrega la forma ya interpolada en cada cuadro, igual que al fondo.
-private struct SurfaceClip: ViewModifier, Animatable {
+struct SurfaceClip: ViewModifier, Animatable {
     var shape: ElasticPillShape
 
     var animatableData: ElasticPillShape.AnimatableData {

@@ -23,7 +23,7 @@ public final class LiquidMotionTuning: ObservableObject {
         public var emergeResponse: Double = 0.66
         public var emergeDamping: Double = 0.72
         /// Resorte al regresar
-        public var absorbResponse: Double = 0.42
+        public var absorbResponse: Double = 0.58
         public var absorbDamping: Double = 0.94
         /// La isla se ensancha al dejar salir la gota y se abulta al recibirla (pt)
         public var widenImpulse: Double = 6

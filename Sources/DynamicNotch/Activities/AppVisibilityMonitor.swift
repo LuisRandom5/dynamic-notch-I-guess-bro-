@@ -59,7 +59,7 @@ public final class AppVisibilityMonitor: ObservableObject {
             for name in [NSWorkspace.didActivateApplicationNotification,
                          NSWorkspace.didHideApplicationNotification, NSWorkspace.didUnhideApplicationNotification] {
                 observers.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                    self?.checkFront()
+                    self?.checkFront(waiting: true)
                     // El cambio de ventanas tarda un instante en reflejarse
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { self?.refresh() }
                 })
@@ -77,14 +77,21 @@ public final class AppVisibilityMonitor: ObservableObject {
 
     /// La app que acaba de pasar al frente se está viendo: no hay nada que confirmar. Esperando, su bolita alcanzaba a
     /// pasarse al otro lado de la isla (que se acomoda a los 0.25 s) y luego se escondía.
-    private func checkFront() {
+    ///
+    /// Se busca de inmediato pero se dice hasta `frontTime`: mientras otra app pasa al frente macOS puede dejar de pintar la
+    /// isla, y la bolita desaparecía de un corte. Va justo antes de que la isla se acomode, para que la bolita no cambie de lado.
+    private static let frontTime = MenuBarSpace.activationTime - 0.03
+
+    private func checkFront(waiting: Bool = false) {
+        let asked = Date()
         guard let front = NSWorkspace.shared.frontmostApplication, let id = front.bundleIdentifier, watched.contains(id),
               !reading.visible.contains(id) else { return }
         let pid = front.processIdentifier
         queue.async { [weak self] in
             // Sin ventanas en este escritorio (cerradas, o todavía va en camino) no se está viendo
             guard Self.windows().contains(where: { $0.pid == pid && $0.bounds.width > 120 && $0.bounds.height > 120 }) else { return }
-            DispatchQueue.main.async {
+            let left = waiting ? max(0, Self.frontTime - Date().timeIntervalSince(asked)) : 0
+            DispatchQueue.main.asyncAfter(deadline: .now() + left) {
                 guard let self, self.watched.contains(id), !self.reading.visible.contains(id),
                       NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { return }
                 self.pendingVisible = nil

@@ -55,6 +55,7 @@ public struct ClaudeMarkView: View {
     public let isAnimating: Bool
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ObservedObject private var appSwitch = AppSwitch.shared
 
     public init(size: CGFloat, isAnimating: Bool = false) {
         self.size = size
@@ -62,7 +63,7 @@ public struct ClaudeMarkView: View {
     }
 
     public var body: some View {
-        ClaudeMarkLayerView(size: size, breathing: isAnimating && !reduceMotion)
+        ClaudeMarkLayerView(size: size, breathing: isAnimating && !reduceMotion, isHeld: appSwitch.isHappening)
             .frame(width: size, height: size)
     }
 }
@@ -71,6 +72,8 @@ public struct ClaudeMarkView: View {
 private struct ClaudeMarkLayerView: NSViewRepresentable {
     let size: CGFloat
     let breathing: Bool
+    /// Detenida a medio respiro (AppSwitch)
+    let isHeld: Bool
 
     private static let breatheKey = "claude.breathe"
 
@@ -108,6 +111,23 @@ private struct ClaudeMarkLayerView: NSViewRepresentable {
             shape.add(pulse, forKey: Self.breatheKey)
         } else if !breathing && running {
             shape.removeAnimation(forKey: Self.breatheKey)
+        }
+        hold(shape, isHeld)
+    }
+
+    /// Se detiene donde va y sigue desde ahí, sin brincos
+    private func hold(_ layer: CALayer, _ isHeld: Bool) {
+        guard isHeld != (layer.speed == 0) else { return }
+        if isHeld {
+            let now = layer.convertTime(CACurrentMediaTime(), from: nil)
+            layer.speed = 0
+            layer.timeOffset = now
+        } else {
+            let stopped = layer.timeOffset
+            layer.speed = 1
+            layer.timeOffset = 0
+            layer.beginTime = 0
+            layer.beginTime = layer.convertTime(CACurrentMediaTime(), from: nil) - stopped
         }
     }
 }

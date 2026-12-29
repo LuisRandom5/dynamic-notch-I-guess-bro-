@@ -658,7 +658,8 @@ public final class AgentIPCService {
             }
             let g = DispatchQueue.main.sync { ScreenService.shared.currentGeometry }
             sendHTTPResponse(connection: connection, statusCode: 200, statusText: "OK", jsonObject: [
-                "kind": g.kind.rawValue, "bounds": "\(g.notchBoundsInScreen)", "topInset": g.topInset
+                "kind": g.kind.rawValue, "bounds": "\(g.notchBoundsInScreen)", "topInset": g.topInset,
+                "twins": DispatchQueue.main.sync { TwinIslands.shared.diagnostics }
             ])
             
         case ("POST", "/debug/airpods-model"):

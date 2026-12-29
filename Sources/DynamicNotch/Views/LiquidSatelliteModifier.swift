@@ -124,6 +124,9 @@ public struct LiquidSatelliteModifier: ViewModifier, Animatable {
         let attached = showsBridge ? Self.smoothstep((maxDistance - distance) / (maxDistance * 0.30)) : 0
         let notchCenterOffset = CGPoint(x: notchEndX - x, y: notchRadius - (offsetY + bubbleRadius))
         
+        // El dibujo se apaga antes de tocar la isla y sale cuando ya la libró. Si no, la orilla lo rebanaba con una línea recta
+        let drawing = Self.drawingOpacity(centerToEdge: distance - notchRadius, bubbleRadius: bubbleRadius, scaleX: scaleX, m: m)
+        
         // Cristal: mientras la gota está en movimiento (desprendiéndose, fundiéndose o rebotando), la bolita y su
         // cuello se dibujan como UNA sola forma de vidrio (círculo ∪ cuello) que se estira, adelgaza y se corta.
         // En reposo vuelve la bolita normal; el relevo es invisible porque ahí ambas son el mismo círculo.
@@ -144,15 +147,14 @@ public struct LiquidSatelliteModifier: ViewModifier, Animatable {
                     .opacity(isGlass ? 0 : Double(max(attached, Self.smoothstep((m - 0.02) / 0.12))))
                     .allowsHitTesting(false)
             )
-            // Primero sólo se ve la protuberancia del propio notch; el anillo y el icono aparecen cuando la gota
-            // ya es un círculo (fase de cuello), no antes
+            // Primero sólo se ve la protuberancia del propio notch; el anillo y el icono aparecen cuando ya caben afuera
             .overlay(
                 Circle()
                     .fill(Color.black)
-                    .opacity(isGlass ? 0 : Double(Self.smoothstep((m - 0.62) / 0.14)))
+                    .opacity(isGlass ? 0 : 1 - drawing)
                     .allowsHitTesting(false)
             )
-            .opacity(glassFade)
+            .opacity(drawsGlassDroplet ? glassFade * drawing : glassFade)
             .scaleEffect(x: scaleX, y: scaleY, anchor: .center)
             // La gota sale de DEBAJO de la isla: lo que cae dentro del notch no se dibuja (si no, al nacer en el
             // extremo tapaba el contenido del notch, p. ej. la carátula de la mínima pegada)
@@ -202,8 +204,12 @@ public struct LiquidSatelliteModifier: ViewModifier, Animatable {
         }
     }
     
-    private static func easeInOut(_ t: CGFloat) -> CGFloat {
-        t * t * (3 - 2 * t)
+    /// Cuánto se ve el anillo con su ícono. `centerToEdge`: del centro de la bolita a la orilla de la isla
+    static func drawingOpacity(centerToEdge: CGFloat, bubbleRadius: CGFloat, scaleX: CGFloat, m: CGFloat) -> Double {
+        let halfDrawing = bubbleRadius * 0.68 * scaleX
+        let clear = smoothstep((centerToEdge - halfDrawing) / (bubbleRadius * 0.4))
+        // En su lugar siempre completo, aunque quede muy pegada
+        return Double(max(clear, 1 - smoothstep(m / 0.12)))
     }
 
     private static func smoothstep(_ x: CGFloat) -> CGFloat {

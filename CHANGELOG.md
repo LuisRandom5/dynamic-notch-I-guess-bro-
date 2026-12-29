@@ -17,11 +17,14 @@
 
 ### La isla sabe cuánto espacio tiene
 - También cuenta los íconos de la derecha de la barra, y en pantalla completa usa todo el lugar.
-- Al pasar a otra app ya no se corta la animación.
+- Al pasar a otra app ya casi no se corta la animación: lo que se mueve sin parar se queda quieto un instante.
+- La bolita se guarda más despacio y su dibujo se apaga antes de entrar, sin rebanarse.
 - La bolita de Claude ya no se asoma si estás viendo Claude, ni se pasea al volver de otra app.
 
 ### Isla Dinámica sin notch (Fase B)
 - Isla flotante en Macs y monitores sin notch, con su margen superior como en el iPhone; se elige pantalla y forma (isla o notch) desde el menú.
+- **Una isla en cada pantalla:** elige "En las dos" y cada pantalla tiene la suya; se abre en la que toques.
+- Elegir la pantalla ya está más a la mano: en Ajustes › Pantallas y en el ícono de la barra de menús.
 - Si desconectas el monitor, la isla siempre regresa al notch.
 - Una ventana grande en la otra pantalla ya no cierra la isla.
 - En el monitor también deja libres los íconos de la barra.

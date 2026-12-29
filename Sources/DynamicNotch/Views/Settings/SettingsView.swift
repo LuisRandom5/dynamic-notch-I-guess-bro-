@@ -39,7 +39,7 @@ public struct SettingsView: View {
     public enum SettingsTab: String, CaseIterable, Identifiable {
         case general = "General"
         case appearance = "Apariencia"
-        case displays = "Pantallas sin notch"
+        case displays = "Pantallas"
         case music = "Música"
         case lockScreen = "Pantalla bloqueada"
         case airpods = "AirPods"
@@ -333,20 +333,24 @@ public struct SettingsView: View {
         }
     }
 
-    // MARK: - Pantallas sin notch
+    // MARK: - Pantallas
 
     @ViewBuilder
     private var displaysSection: some View {
         SettingsGroup {
             SettingPicker("Dónde aparece la isla",
-                          "Automática: en el notch de la MacBook (o en la pantalla principal si no tiene). Sin notch: en tu monitor externo. Sigue al puntero: en la pantalla donde estés.",
+                          "Cuando conectas un monitor. En todas: cada pantalla tiene la suya, y se abre en la que toques. También lo cambias desde el ícono de la barra de menús.",
                           selection: $appState.islandScreenPlacement) { placement in
                 switch placement {
-                case .automatic: return "Automática"
-                case .withoutNotch: return "Sin notch"
-                case .followCursor: return "Sigue al puntero"
+                case .automatic: return "El notch"
+                case .withoutNotch: return "El monitor"
+                case .followCursor: return "Donde esté el puntero"
+                case .everywhere: return "En todas"
                 }
             }
+        }
+
+        SettingsGroup("En pantallas sin notch") {
             SettingPicker("Forma", "Flotante: una cápsula separada del borde, como en el iPhone. Pegada: con la forma del notch.",
                           selection: $appState.islandStyle) { $0 == .floating ? "Flotante" : "Pegada al borde" }
             SettingToggle("Siempre visible",

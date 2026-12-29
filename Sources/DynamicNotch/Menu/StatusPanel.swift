@@ -176,6 +176,7 @@ struct StatusPanelView: View {
                         Text(L("El notch")).tag(SurfaceGeometry.ScreenPlacement.automatic)
                         Text(L("El monitor")).tag(SurfaceGeometry.ScreenPlacement.withoutNotch)
                         Text(L("Donde esté el puntero")).tag(SurfaceGeometry.ScreenPlacement.followCursor)
+                        Text(L(NSScreen.screens.count > 2 ? "En todas" : "En las dos")).tag(SurfaceGeometry.ScreenPlacement.everywhere)
                     }
                     .labelsHidden()
                     .pickerStyle(.menu)

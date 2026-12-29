@@ -367,7 +367,6 @@
 "Simular AirDrop (Progreso → Éxito)" = "Simulate AirDrop (Progress → Success)";
 "Simular Soltar Archivo (Card Pop-Up)" = "Simulate File Drop (Card Pop-Up)";
 "Sin internet" = "No internet";
-"Sin notch" = "No notch";
 "Sin tipos activos (arrastra un archivo desde Finder para probar)" = "No active types (drag a file from Finder to test)";
 "Sistema" = "System";
 "Slider Brillo (75%)" = "Brightness Slider (75%)";
@@ -536,7 +535,7 @@
 "Arrastra un archivo hacia el notch para guardarlo aquí." = "Drag a file to the notch to keep it here.";
 "Arriba" = "Up";
 "Auto" = "Auto";
-"Automática: en el notch de la MacBook (o en la pantalla principal si no tiene). Sin notch: en tu monitor externo. Sigue al puntero: en la pantalla donde estés." = "Automatic: on the MacBook's notch (or the main display if there isn't one). Without notch: on your external display. Follows pointer: on whichever display you're using.";
+"Cuando conectas un monitor. En todas: cada pantalla tiene la suya, y se abre en la que toques. También lo cambias desde el ícono de la barra de menús." = "For when you connect a display. On all of them: each display has its own, and it opens on the one you click. You can also change it from the menu bar icon.";
 "Avisos" = "Alerts";
 "Avisos de WhatsApp Web (en Safari o Chrome) con quién te escribe y qué dice." = "WhatsApp Web alerts (in Safari or Chrome) showing who's writing and what they say.";
 "Avisos de iMessage y SMS en la isla." = "iMessage and SMS alerts on the island.";
@@ -670,7 +669,10 @@
 "Oscurecer el fondo" = "Dim the Background";
 "Oscuro" = "Dark";
 "Pantalla bloqueada" = "Lock Screen";
-"Pantallas sin notch" = "Displays Without a Notch";
+"Pantallas" = "Displays";
+"En pantallas sin notch" = "On Displays Without a Notch";
+"En las dos" = "On both";
+"En todas" = "On all of them";
 "Para que los controles se lean mejor sobre fondos claros." = "So the controls are easier to read on light backgrounds.";
 "Para ver el mensaje con WhatsApp en una pestaña de fondo, activa en Safari → Ajustes → Desarrollador → \"Permitir JavaScript desde Apple Events\" (en Chrome: Ver → Desarrollador)." = "To see the message with WhatsApp in a background tab, turn on Safari → Settings → Developer → \"Allow JavaScript from Apple Events\" (in Chrome: View → Developer).";
 "Pausa después del volumen o el brillo" = "Pause After Volume or Brightness";
@@ -701,7 +703,6 @@
 "Si tu fondo de pantalla es claro, sube el contraste solo." = "If your wallpaper is light, contrast goes up automatically.";
 "Si ya tienes esa app a la vista, su bolita no aparece (como en el iPhone)." = "If that app is already in view, its bubble doesn't appear (like on iPhone).";
 "Siempre visible" = "Always Visible";
-"Sigue al puntero" = "Follows Pointer";
 "Sin él no salen el volumen, el brillo ni los avisos de otras apps." = "Without it, volume, brightness and alerts from other apps won't show.";
 "Sonido al cambiar el volumen" = "Sound When Changing Volume";
 "Sólo fuerte" = "Loud only";

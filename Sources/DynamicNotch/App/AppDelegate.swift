@@ -510,6 +510,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         ProceduralMotionEngine.shared.startPrefetchingTempo()
         // Notch oculto mientras se ve algo a pantalla completa
         FullScreenMediaMonitor.shared.start()
+        // Una isla en cada pantalla, si se eligió
+        TwinIslands.shared.start()
         // Vidrio legible: detecta si detrás del notch hay algo claro (regular) o el fondo de pantalla (clear)
         BackdropBrightnessMonitor.shared.start()
         

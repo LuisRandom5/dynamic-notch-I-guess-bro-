@@ -110,6 +110,7 @@ public struct AudioVisualizer: View {
 
     @ObservedObject private var appState = AppState.shared
     @ObservedObject private var location = PlaybackLocation.shared
+    @ObservedObject private var appSwitch = AppSwitch.shared
 
     private var isMoving: Bool { isPlaying && isShown && !(followsMusic && location.isElsewhere) }
     
@@ -159,7 +160,7 @@ public struct AudioVisualizer: View {
     
     public var body: some View {
         // Sincronizado al refresco de pantalla: cada cuadro lee el motor una vez, sin timers ni animaciones encadenadas
-        TimelineView(.animation(minimumInterval: 1.0 / max(15, framesPerSecond), paused: !isAnimating)) { context in
+        TimelineView(.animation(minimumInterval: 1.0 / max(15, framesPerSecond), paused: !isAnimating || appSwitch.isHappening)) { context in
             let heights = barHeights(at: context.date)
             // HStack centrado verticalmente: las barras crecen simétricamente hacia arriba y hacia abajo
             HStack(alignment: .center, spacing: 0) {

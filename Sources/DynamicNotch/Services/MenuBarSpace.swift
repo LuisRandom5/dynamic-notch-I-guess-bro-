@@ -43,7 +43,7 @@ final class MenuBarSpace: ObservableObject {
     static let peekTime: TimeInterval = 3
     /// Al estorbar se quita de inmediato; para volver espera a que te quedes en una app
     static let returnDelay: TimeInterval = 0.25
-    /// Mientras otra app pasa al frente, macOS puede dejar de pintar la isla unos 0.6 s (medido con Safari) y el movimiento
+    /// Mientras otra app pasa al frente, macOS puede congelar la isla (ver AppSwitch) y el movimiento
     /// se veía como un corte. Empezando cuando ya llegó, se ve completo.
     static let activationTime: TimeInterval = 0.25
 
@@ -52,9 +52,10 @@ final class MenuBarSpace: ObservableObject {
     private var known: [String: Free] = [:]
     private static let knownKey = "menuBarSpaceKnown"
     /// Las medidas dependen de la pantalla y de la forma de la isla
-    private var knownPlace: String {
-        let island = ScreenService.shared.currentGeometry
-        return "\(Int(island.screenBounds.width))x\(Int(island.width))"
+    private var knownPlace: String { Self.place(ScreenService.shared.currentGeometry) }
+
+    private static func place(_ island: SurfaceGeometry) -> String {
+        "\(Int(island.screenBounds.width))x\(Int(island.width))"
     }
 
     private func loadKnown() {
@@ -79,8 +80,25 @@ final class MenuBarSpace: ObservableObject {
     private func remember(_ free: Free, for id: String) {
         guard known[id] != free else { return }
         known[id] = free
-        UserDefaults.standard.set([knownPlace: known.mapValues(Self.saved)], forKey: Self.knownKey)
+        // Las de otras pantallas se conservan: las usan las islas gemelas, y sirven al volver
+        var all = UserDefaults.standard.dictionary(forKey: Self.knownKey) ?? [:]
+        if all.count > 5, all[knownPlace] == nil { all.removeAll() }
+        all[knownPlace] = known.mapValues(Self.saved)
+        UserDefaults.standard.set(all, forKey: Self.knownKey)
     }
+
+    /// Lugar libre junto a la isla gemela de otra pantalla: lo último que se midió ahí con la app de ahora. Sin medida, se
+    /// supone que cabe (un monitor casi siempre tiene lugar de sobra).
+    func lastKnown(on island: SurfaceGeometry) -> Free {
+        guard let id = NSWorkspace.shared.menuBarOwningApplication?.bundleIdentifier else { return Free() }
+        let place = (UserDefaults.standard.dictionary(forKey: Self.knownKey) as? [String: [String: [Double]]])?[Self.place(island)]
+        guard AppState.shared.yieldsToMenus else { return Self.adjusted(Free(), to: style(for: id)) }
+        var free = place?[id].flatMap(Self.free(saved:)) ?? Free()
+        if let iconsWidth { free.right = min(free.right, max(0, island.screenBounds.maxX - iconsWidth + MenuBarIcons.padding - island.notchBoundsInScreen.maxX)) }
+        return Self.adjusted(free, to: style(for: id))
+    }
+    /// Lo que ocupan los íconos desde la orilla derecha: lo mismo en todas las pantallas
+    private var iconsWidth: CGFloat?
     private var waiting: (value: Free, work: DispatchWorkItem)?
     private var gatheredAt = Date.distantPast
 
@@ -126,6 +144,12 @@ final class MenuBarSpace: ObservableObject {
             .sink { [weak self] _ in
                 DispatchQueue.main.async {
                     self?.loadKnown() // las otras eran de otra pantalla u otra forma
+                    // Los íconos ocupan lo mismo en todas las pantallas
+                    if let self, let iconsWidth = self.iconsWidth {
+                        let island = ScreenService.shared.currentGeometry
+                        self.iconsFree = max(0, island.screenBounds.maxX - iconsWidth + MenuBarIcons.padding - island.notchBoundsInScreen.maxX)
+                    }
+                    self?.applyKnown()
                     self?.iconsReadAt = .distantPast
                     self?.refresh()
                 }
@@ -183,7 +207,8 @@ final class MenuBarSpace: ObservableObject {
             let rest = geometry.notchBoundsInScreen.offsetBy(dx: -geometry.screenBounds.minX, dy: 0)
             let free = Self.free(menus: relative, island: rest)
             DispatchQueue.main.async {
-                guard let self else { return }
+                // Si se mudó de pantalla mientras tanto, la medida es de la otra
+                guard let self, geometry == ScreenService.shared.currentGeometry else { return }
                 if let id { self.remember(free, for: id) }
                 // Si mientras se medía cambiaste de app, esta medida ya no aplica
                 if NSWorkspace.shared.menuBarOwningApplication?.processIdentifier == pid { self.receive(free, for: id) }
@@ -214,8 +239,10 @@ final class MenuBarSpace: ObservableObject {
         let apps = NSWorkspace.shared.runningApplications.filter { $0.activationPolicy != .prohibited }.map(\.processIdentifier)
         queue.async { [weak self] in
             guard let self else { return }
-            let free = self.icons.leftmost(after: island.midX, apps: apps, screens: screens, rightEdge: geometry.screenBounds.maxX).map { max(0, $0 + MenuBarIcons.padding - island.maxX) } ?? .infinity
+            let first = self.icons.leftmost(after: island.midX, apps: apps, screens: screens, rightEdge: geometry.screenBounds.maxX)
+            let free = first.map { max(0, $0 + MenuBarIcons.padding - island.maxX) } ?? .infinity
             DispatchQueue.main.async {
+                self.iconsWidth = first.map { geometry.screenBounds.maxX - $0 }
                 guard free != self.iconsFree else { return }
                 self.iconsFree = free
                 DNDLogger.log("MenuBarSpace: los íconos de la barra dejan \(free) a la derecha")
@@ -272,6 +299,11 @@ final class MenuBarSpace: ObservableObject {
         waiting = nil
         guard value != free else { return }
         if animated { return apply(value) }
+        snap(to: value)
+    }
+
+    /// Acomodarse de una vez, sin movimiento: la isla está cerrada o no se ve
+    private func snap(to value: Free) {
         free = value
         let target = Self.wings(value, wingWidth: NotchTuning.compactWingWidth)
         DNDLogger.log("MenuBarSpace: al llegar, libre a la izquierda \(value.left), a la derecha \(value.right) → \(target)")
@@ -291,6 +323,13 @@ final class MenuBarSpace: ObservableObject {
         let value = Self.adjusted(actual, to: style(for: id))
         if DesktopSwipe.shared.isSwiping {
             held = value
+            return
+        }
+        // Cambiando de pantalla: llega ya acomodada (TwinIslands)
+        if TwinIslands.shared.isTrading {
+            waiting?.work.cancel()
+            waiting = nil
+            if value != free { snap(to: value) }
             return
         }
         if value == waiting?.value { return }
