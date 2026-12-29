@@ -8,11 +8,13 @@ struct SyncedLyricsView: View {
     @ObservedObject var lyrics: LyricsService
     var isPlaying: Bool
 
+    @ObservedObject private var appState = AppState.shared
     @StateObject private var browsing = LyricsBrowsing()
     @StateObject private var ruler = LyricsRuler()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     static let fontSize: CGFloat = 34
+    static var font: NSFont { .systemFont(ofSize: fontSize, weight: .bold) }
     static let spacing: CGFloat = 26
     /// Dónde se detiene la línea que suena
     private static let anchor: CGFloat = 0.34
@@ -20,14 +22,15 @@ struct SyncedLyricsView: View {
     var body: some View {
         GeometryReader { geo in
             let items = lyrics.items, current = lyrics.currentItem
-            let tops = ruler.tops(items: items, lines: lyrics.lines, width: geo.size.width, current: current)
+            let glass = appState.usesGlassLyrics && GlassText.isAvailable ? appState.glassTextWhiteness : nil
+            let tops = ruler.tops(items: items, lines: lyrics.lines, width: geo.size.width, current: current, isGlass: glass != nil)
             let base = geo.size.height * Self.anchor - (tops.indices.contains(current) ? tops[current] : 0) + browsing.offset
             ZStack(alignment: .topLeading) {
                 ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                     let y = base + tops[index]
                     // Sólo lo que se ve (y un poco más, para que entre ya en movimiento)
                     if y > -260, y < geo.size.height + 320 {
-                        row(item, index: index, current: current)
+                        row(item, index: index, current: current, width: geo.size.width, glass: glass)
                             .frame(width: geo.size.width, alignment: .topLeading)
                             .offset(y: y)
                             .animation(browsing.isBrowsing ? nil : advance(index - current), value: current)
@@ -53,11 +56,11 @@ struct SyncedLyricsView: View {
     }
 
     @ViewBuilder
-    private func row(_ item: LyricsTiming.Item, index: Int, current: Int) -> some View {
+    private func row(_ item: LyricsTiming.Item, index: Int, current: Int, width: CGFloat, glass: Double?) -> some View {
         let isCurrent = index == current
         if let place = item.line, lyrics.lines.indices.contains(place) {
             let line = lyrics.lines[place]
-            LyricLineView(line: line, item: item, lyrics: lyrics, isCurrent: isCurrent, isPlaying: isPlaying) {
+            LyricLineView(line: line, item: item, lyrics: lyrics, isCurrent: isCurrent, isPlaying: isPlaying, width: width, glass: glass) {
                 browsing.reset()
                 lyrics.seekToLine(line)
             }
@@ -78,6 +81,9 @@ private struct LyricLineView: View {
     let lyrics: LyricsService
     let isCurrent: Bool
     let isPlaying: Bool
+    let width: CGFloat
+    /// Qué tan blanco es el vidrio; nil = letras normales
+    let glass: Double?
     let onTap: () -> Void
     @State private var isHovered = false
 
@@ -105,6 +111,16 @@ private struct LyricLineView: View {
 
     @ViewBuilder
     private func text(progress: Double) -> some View {
+        // Un emoji no tiene contorno: esa línea va normal
+        if let glass, !line.text.unicodeScalars.contains(where: \.properties.isEmojiPresentation) {
+            GlassLyricLine(layout: .of(line.text, font: SyncedLyricsView.font, width: width), progress: progress, isCurrent: isCurrent, whiteness: glass)
+        } else {
+            plainText(progress: progress)
+        }
+    }
+
+    @ViewBuilder
+    private func plainText(progress: Double) -> some View {
         let label = Text(line.text)
             .font(.system(size: SyncedLyricsView.fontSize, weight: .bold))
             .foregroundStyle(.white)
@@ -203,14 +219,15 @@ private struct InstrumentalDots: View {
 private final class LyricsRuler: ObservableObject {
     static let dotsHeight: CGFloat = 34
     private var heights: [CGFloat] = []
-    private var measured: (items: [LyricsTiming.Item], width: CGFloat) = ([], 0)
+    private var measured: (items: [LyricsTiming.Item], width: CGFloat, isGlass: Bool) = ([], 0, false)
 
-    func tops(items: [LyricsTiming.Item], lines: [LyricLine], width: CGFloat, current: Int) -> [CGFloat] {
-        if measured.items != items || measured.width != width {
-            measured = (items, width)
-            let font = NSFont.systemFont(ofSize: SyncedLyricsView.fontSize, weight: .bold)
+    func tops(items: [LyricsTiming.Item], lines: [LyricLine], width: CGFloat, current: Int, isGlass: Bool) -> [CGFloat] {
+        if measured.items != items || measured.width != width || measured.isGlass != isGlass {
+            measured = (items, width, isGlass)
+            let font = SyncedLyricsView.font
             heights = items.map { item in
                 guard let place = item.line, lines.indices.contains(place) else { return Self.dotsHeight }
+                if isGlass { return GlyphLayout.of(lines[place].text, font: font, width: width).size.height }
                 let size = NSAttributedString(string: lines[place].text, attributes: [.font: font])
                     .boundingRect(with: CGSize(width: max(40, width - 2), height: .greatestFiniteMagnitude), options: [.usesLineFragmentOrigin, .usesFontLeading])
                 return ceil(size.height)

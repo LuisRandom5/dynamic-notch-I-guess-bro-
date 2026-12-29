@@ -30,6 +30,8 @@ public struct AmbientMusicCanvasView: View {
     @State private var nextTick: Int = 0
     /// El reloj y las letras aparecen cuando la carátula y el fondo ya van llegando a su lugar
     @State private var contentRevealed: Bool = false
+    /// Qué tan clara es la portada donde va la hora
+    @State private var coverBrightness: Double = 0
 
     private let clockTimer = Timer.publish(every: 1.0, on: .main, in: .common).autoconnect()
 
@@ -78,7 +80,7 @@ public struct AmbientMusicCanvasView: View {
             }
 
             VStack(spacing: 0) {
-                LockClockView(date: currentDate)
+                LockClockView(date: currentDate, backdrop: showsLivingCover ? coverBrightness : 0)
                     .padding(.top, 54)
                     .opacity(contentRevealed ? 1 : 0)
 
@@ -109,6 +111,9 @@ public struct AmbientMusicCanvasView: View {
         .animation(.easeInOut(duration: 0.5), value: showsLivingCover)
         .environment(\.colorScheme, .dark)
         .onReceive(clockTimer) { currentDate = $0 }
+        .onChange(of: track.artwork, initial: true) { _, artwork in
+            coverBrightness = artwork.map(LivingCoverView.brightnessBehindClock) ?? 0
+        }
         // La letra sigue lo que se OYE: el retraso depende de la salida (los AirPods suenan un poco después)
         .onChange(of: audioService.currentDeviceName, initial: true) { _, _ in AudioSpectrumEngine.shared.measureOutputLatency() }
         .onAppear {

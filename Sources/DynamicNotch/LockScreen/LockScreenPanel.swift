@@ -10,6 +10,9 @@ import SwiftUI
 public final class LockScreenPanel: NSPanel {
     public override var canBecomeKey: Bool { false }
     public override var canBecomeMain: Bool { false }
+
+    /// Nunca es la ventana activa, y macOS apaga el vidrio (gris y sin brillos) en las que no lo están; igual que en NotchPanel
+    @objc public func _hasActiveAppearance() -> Bool { true }
     
     public init(contentRect: NSRect) {
         super.init(

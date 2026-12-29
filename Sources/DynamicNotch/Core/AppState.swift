@@ -607,6 +607,22 @@ public final class AppState: ObservableObject {
         didSet { UserDefaults.standard.set(usesLivingCover, forKey: "usesLivingCover") }
     }
 
+    /// Vista grande: la hora de vidrio, como la de la pantalla bloqueada de macOS (GlassText)
+    @Published var usesGlassClock: Bool = UserDefaults.standard.object(forKey: "usesGlassClock") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(usesGlassClock, forKey: "usesGlassClock") }
+    }
+    /// Vista grande: la línea que suena, de vidrio
+    @Published var usesGlassLyrics: Bool = UserDefaults.standard.object(forKey: "usesGlassLyrics") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(usesGlassLyrics, forKey: "usesGlassLyrics") }
+    }
+    /// 0 = se ve lo de atrás, 1 = casi blanco
+    @Published var glassTextWhiteness: Double = UserDefaults.standard.object(forKey: "glassTextWhiteness") as? Double ?? 0.4 {
+        didSet { UserDefaults.standard.set(glassTextWhiteness, forKey: "glassTextWhiteness") }
+    }
+    @Published var lockClockWeight: LockClock.Weight = UserDefaults.standard.string(forKey: "lockClockWeight").flatMap(LockClock.Weight.init) ?? .medium {
+        didSet { UserDefaults.standard.set(lockClockWeight.rawValue, forKey: "lockClockWeight") }
+    }
+
     @Published public var isLockScreenTestArmed: Bool = false
     @Published public var enableLockScreenPlayer: Bool = UserDefaults.standard.object(forKey: "enableLockScreenPlayer") != nil
         ? UserDefaults.standard.bool(forKey: "enableLockScreenPlayer")

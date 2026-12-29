@@ -461,6 +461,27 @@ public struct SettingsView: View {
                                   "En la vista grande, la portada llena la pantalla y se mueve suavemente.",
                                   isOn: $appState.usesLivingCover)
                 }
+                if GlassText.isAvailable {
+                    SettingToggle("Hora de vidrio",
+                                  "En la vista grande, la hora se ve como la de tu pantalla bloqueada.",
+                                  isOn: $appState.usesGlassClock)
+                    SettingToggle("Letra de vidrio",
+                                  "La línea que suena es de vidrio y se va llenando de blanco.",
+                                  isOn: $appState.usesGlassLyrics)
+                    if appState.usesGlassClock || appState.usesGlassLyrics {
+                        SettingSlider("Transparencia del vidrio", nil,
+                                      value: Binding(get: { 1 - appState.glassTextWhiteness }, set: { appState.glassTextWhiteness = 1 - $0 }),
+                                      range: 0...1, step: 0.05, minLabel: "Casi blanco", maxLabel: "Transparente",
+                                      display: { "\(Int(($0 * 100).rounded())) %" })
+                    }
+                }
+                SettingPicker("Grosor de la hora", nil, selection: $appState.lockClockWeight) { weight in
+                    switch weight {
+                    case .thin: return "Delgada"
+                    case .medium: return "Media"
+                    case .thick: return "Gruesa"
+                    }
+                }
                 SettingToggle("Ocultar la canción",
                               "No muestra la portada ni el nombre de la canción mientras está bloqueado.",
                               isOn: $appState.lockScreenHideMediaDetails)

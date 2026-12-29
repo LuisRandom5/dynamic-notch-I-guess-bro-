@@ -1129,3 +1129,16 @@
 "Activa el Modo de bajo consumo" = "Turns on Low Power Mode";
 "Activando…" = "Turning on…";
 "Activado" = "On";
+
+/* Vidrio en la vista grande */
+"Hora de vidrio" = "Glass clock";
+"En la vista grande, la hora se ve como la de tu pantalla bloqueada." = "In the large view, the clock looks like the one on your Lock Screen.";
+"Letra de vidrio" = "Glass lyrics";
+"La línea que suena es de vidrio y se va llenando de blanco." = "The current line is glass and fills with white.";
+"Transparencia del vidrio" = "Glass transparency";
+"Casi blanco" = "Almost white";
+"Transparente" = "Transparent";
+"Grosor de la hora" = "Clock weight";
+"Delgada" = "Thin";
+"Media" = "Medium";
+"Gruesa" = "Heavy";

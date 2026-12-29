@@ -14,6 +14,20 @@ struct LivingCoverView: NSViewRepresentable {
 
     static let isAvailable = MTLCreateSystemDefaultDevice() != nil
 
+    /// 0 = negro, 1 = blanco, en la franja de arriba al centro (con la portada llenando la pantalla, ahí cae la hora)
+    static func brightnessBehindClock(_ image: NSImage) -> Double {
+        let side = 20
+        var pixels = [UInt8](repeating: 0, count: side * side)
+        guard let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil),
+              let context = CGContext(data: &pixels, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side,
+                                      space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return 0 }
+        context.interpolationQuality = .medium
+        context.draw(cgImage, in: CGRect(x: 0, y: 0, width: side, height: side))
+        // La mitad más clara manda: basta con que unos números caigan sobre algo blanco para que no se lean
+        let behind = (1..<5).flatMap { row in (6..<14).map { Int(pixels[row * side + $0]) } }.sorted(by: >).prefix(16)
+        return Double(behind.reduce(0, +)) / Double(behind.count) / 255
+    }
+
     func makeCoordinator() -> LivingCoverRenderer { LivingCoverRenderer() }
 
     func makeNSView(context: Context) -> MTKView {
