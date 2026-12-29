@@ -408,6 +408,12 @@ public final class AgentIPCService {
             }
             sendHTTPResponse(connection: connection, statusCode: 200, statusText: "OK", jsonObject: info)
             
+        case ("GET", "/debug/menu-space"):
+            // Diagnóstico: cuánto lugar deja cada app, los íconos y si la barra está escondida
+            var info: [String: Any] = [:]
+            DispatchQueue.main.sync { info = MenuBarSpace.shared.diagnostics }
+            sendHTTPResponse(connection: connection, statusCode: 200, statusText: "OK", jsonObject: info)
+            
         case ("POST", "/debug/desktop-swipe"):
             // Diagnóstico: el gesto de cambiar de escritorio sin cambiarlo ({"step": "began" | "landed" | "cancelled"})
             let json = (try? JSONSerialization.jsonObject(with: bodyData)) as? [String: Any]

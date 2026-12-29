@@ -10,8 +10,23 @@ import Combine
 public final class AppVisibilityMonitor: ObservableObject {
     public static let shared = AppVisibilityMonitor()
 
+    /// Lo que se sabe: de las que faltan en `checked` todavía no se ha visto si están a la vista
+    struct Reading: Equatable {
+        var visible: Set<String> = []
+        var checked: Set<String> = []
+
+        /// La primera vez de una app se cree lo que se ve; después, un cambio tiene que repetirse (evita parpadeos)
+        func next(seen: Set<String>, targets: Set<String>, confirms: Bool) -> Reading {
+            let new = targets.subtracting(checked)
+            var visible = confirms ? seen : self.visible.intersection(targets)
+            visible = visible.subtracting(new).union(seen.intersection(new))
+            return Reading(visible: visible, checked: targets)
+        }
+    }
+    @Published private(set) var reading = Reading()
+
     /// Apps (bundle id) que el usuario tiene a la vista
-    @Published public private(set) var visibleBundleIds: Set<String> = []
+    public var visibleBundleIds: Set<String> { reading.visible }
 
     private let queue = DispatchQueue(label: "com.luisrandom.DynamicNotch.AppVisibility", qos: .utility)
     private var timer: PacedTimer?
@@ -33,7 +48,8 @@ public final class AppVisibilityMonitor: ObservableObject {
             // disparaba varias revisiones
             observers.forEach { NSWorkspace.shared.notificationCenter.removeObserver($0) }
             observers.removeAll()
-            if !visibleBundleIds.isEmpty { visibleBundleIds = [] }
+            pendingVisible = nil
+            if reading != Reading() { reading = Reading() }
             return
         }
         if timer == nil {
@@ -59,14 +75,20 @@ public final class AppVisibilityMonitor: ObservableObject {
 
     private func refresh() {
         let targets = watched
-        guard !targets.isEmpty, !SystemIdleState.isScreenUnavailable else { return }
+        guard !targets.isEmpty else { return }
+        guard !SystemIdleState.isScreenUnavailable else {
+            // Nadie ve nada: que ninguna actividad se quede esperando la primera lectura
+            if reading.checked != targets { reading = reading.next(seen: [], targets: targets, confirms: false) }
+            return
+        }
         let pidsByBundle: [String: Set<pid_t>] = Dictionary(uniqueKeysWithValues: targets.map { id in
             (id, Set(NSRunningApplication.runningApplications(withBundleIdentifier: id).map(\.processIdentifier)))
         })
         queue.async { [weak self] in
             let visible = Self.visibleBundles(pidsByBundle: pidsByBundle)
             DispatchQueue.main.async {
-                guard let self = self else { return }
+                guard let self = self, targets == self.watched else { return }
+                if self.reading.checked != targets { self.reading = self.reading.next(seen: visible, targets: targets, confirms: false) }
                 guard visible != self.visibleBundleIds else {
                     self.pendingVisible = nil
                     return
@@ -75,7 +97,7 @@ public final class AppVisibilityMonitor: ObservableObject {
                 // escritorio, Mission Control, minimizar) no hace brincar la bolita
                 if self.pendingVisible == visible {
                     self.pendingVisible = nil
-                    self.visibleBundleIds = visible
+                    self.reading = self.reading.next(seen: visible, targets: targets, confirms: true)
                 } else {
                     self.pendingVisible = visible
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in self?.refresh() }

@@ -590,10 +590,11 @@ public final class ActivityCenter: ObservableObject {
         let watched = Set(activeActivities.compactMap { ActivitySourceApp.bundleId(for: $0) })
         AppVisibilityMonitor.shared.watch(AppState.shared.hideActivityWhileAppVisible ? watched : [])
         guard AppState.shared.hideActivityWhileAppVisible else { return activeActivities }
-        let visible = AppVisibilityMonitor.shared.visibleBundleIds
-        guard !visible.isEmpty else { return activeActivities }
+        let reading = AppVisibilityMonitor.shared.reading
         return activeActivities.filter { activity in
-            guard let bundleId = ActivitySourceApp.bundleId(for: activity), visible.contains(bundleId) else { return true }
+            // Sin saber aún si su app está a la vista, espera (unas centésimas): antes salía y se volvía a esconder
+            guard let bundleId = ActivitySourceApp.bundleId(for: activity),
+                  reading.visible.contains(bundleId) || !reading.checked.contains(bundleId) else { return true }
             return activity.isUrgent || expandedActivity?.id == activity.id || fusingActivityId == activity.id
         }
     }
@@ -603,7 +604,7 @@ public final class ActivityCenter: ObservableObject {
     /// Recalcular cuando el usuario empieza o deja de ver la app de alguna actividad
     public func startObservingAppVisibility() {
         guard appVisibilityObserver == nil else { return }
-        appVisibilityObserver = AppVisibilityMonitor.shared.$visibleBundleIds
+        appVisibilityObserver = AppVisibilityMonitor.shared.$reading
             .removeDuplicates()
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.recalculateRoles() }

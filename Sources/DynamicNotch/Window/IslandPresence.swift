@@ -129,7 +129,7 @@ extension IslandPresence {
 
 /// En qué escritorios está cada ventana. macOS no lo dice con funciones públicas; si algún día faltan éstas, no se revisa y
 /// queda la otra comprobación (que esté en pantalla).
-private enum Spaces {
+enum Spaces {
     private typealias Connection = @convention(c) () -> Int32
     private typealias CopySpaces = @convention(c) (Int32, Int32, CFArray) -> Unmanaged<CFArray>?
     private typealias CopyDisplays = @convention(c) (Int32) -> Unmanaged<CFArray>?
@@ -145,6 +145,18 @@ private enum Spaces {
     static func spaces(of window: NSWindow) -> [Int]? {
         guard let connection, let copySpaces, window.windowNumber > 0 else { return nil }
         return copySpaces(connection, 7, [window.windowNumber] as CFArray)?.takeRetainedValue() as? [Int]
+    }
+
+    /// El escritorio que se ve en la pantalla de la isla es de una app a pantalla completa (tipo 4)
+    static var isFullScreen: Bool {
+        guard let connection, let copyDisplays,
+              let displays = copyDisplays(connection)?.takeRetainedValue() as? [[String: Any]] else { return false }
+        let screen = ScreenService.shared.targetScreen ?? NSScreen.main
+        let number = screen?.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID
+        let id = number.flatMap { CGDisplayCreateUUIDFromDisplayID($0)?.takeRetainedValue() }.map { CFUUIDCreateString(nil, $0) as String }
+        // Con un solo grupo de escritorios para todas las pantallas, macOS lo llama "Main"
+        let display = displays.first { $0["Display Identifier"] as? String == id } ?? (displays.count == 1 ? displays[0] : nil)
+        return ((display?["Current Space"] as? [String: Any])?["type"] as? Int) == 4
     }
 
     static func userSpacesByDisplay() -> [[Int]]? {

@@ -7,6 +7,9 @@ import Combine
 ///
 /// Se leen por accesibilidad (sólo la posición de los menús) al cambiar de app y, por si la app cambia los suyos, cada
 /// tanto mientras la isla muestra algo. Sin permiso de accesibilidad se supone que hay lugar.
+///
+/// Vale para cualquier app. A la derecha también cuentan los íconos de la barra (MenuBarIcons), y si la barra está escondida,
+/// como en pantalla completa, todo el espacio es de la isla (MenuBarVisibility).
 final class MenuBarSpace: ObservableObject {
     static let shared = MenuBarSpace()
 
@@ -96,6 +99,14 @@ final class MenuBarSpace: ObservableObject {
     private let queue = DispatchQueue(label: "com.luisrandom.DynamicNotch.MenuBarSpace", qos: .userInitiated)
     private var cancellables: Set<AnyCancellable> = []
     private var timer: PacedTimer?
+    private let icons = MenuBarIcons()
+    /// Lugar hasta el primer ícono de la derecha
+    private var iconsFree: CGFloat = .infinity
+    private var iconsReadAt = Date.distantPast
+    private var bar = MenuBarVisibility()
+    private var barTimer: PacedTimer?
+    /// Lo último medido, para acomodarse si cambian los íconos o se esconde la barra
+    private var latest: (menus: Free, id: String?)?
 
     private init() {}
 
@@ -115,6 +126,7 @@ final class MenuBarSpace: ObservableObject {
             .sink { [weak self] _ in
                 DispatchQueue.main.async {
                     self?.loadKnown() // las otras eran de otra pantalla u otra forma
+                    self?.iconsReadAt = .distantPast
                     self?.refresh()
                 }
             }
@@ -130,6 +142,21 @@ final class MenuBarSpace: ObservableObject {
             .debounce(for: .seconds(0.9), scheduler: DispatchQueue.main)
             .sink { [weak self] _ in self?.peek() }
             .store(in: &cancellables)
+        for name in [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification] {
+            NSWorkspace.shared.notificationCenter.publisher(for: name)
+                // Su ícono tarda un poco en salir
+                .debounce(for: .seconds(2), scheduler: DispatchQueue.main)
+                .sink { [weak self] _ in
+                    self?.queue.async { self?.icons.forgetOwners() }
+                    self?.iconsReadAt = .distantPast
+                    self?.refresh()
+                }
+                .store(in: &cancellables)
+        }
+        NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.activeSpaceDidChangeNotification)
+            .sink { [weak self] _ in self?.checkBar() }
+            .store(in: &cancellables)
+        checkBar()
         timer = PacedTimer(every: 8, saving: 30) { [weak self] in
             guard AppState.shared.mode != .idle || !ActivityCenter.shared.activeActivities.isEmpty else { return }
             self?.refresh()
@@ -139,6 +166,8 @@ final class MenuBarSpace: ObservableObject {
 
     func refresh() {
         guard AppState.shared.yieldsToMenus else { return receive(Free(), for: NSWorkspace.shared.menuBarOwningApplication?.bundleIdentifier) }
+        checkBar()
+        readIcons()
         guard !SystemIdleState.isScreenUnavailable, let app = NSWorkspace.shared.menuBarOwningApplication else { return }
         let geometry = ScreenService.shared.currentGeometry
         let screens = NSScreen.screens.map(\.frame)
@@ -167,9 +196,64 @@ final class MenuBarSpace: ObservableObject {
         // Con algo elegido para la app no hace falta esperar a medirla
         if let value = AppState.shared.yieldsToMenus ? known[id] : Free() {
             receive(value, for: id)
-        } else if style(for: id) != .automatic {
+        } else if style(for: id) != .automatic || bar.isHidden {
             receive(Free(), for: id)
         }
+    }
+
+    // MARK: - Íconos y barra escondida
+
+    private func readIcons() {
+        // Casi nunca cambian: al ir y venir entre apps no se vuelven a leer
+        guard Date().timeIntervalSince(iconsReadAt) > 5, !SystemIdleState.isScreenUnavailable else { return }
+        iconsReadAt = Date()
+        let island = ScreenService.shared.currentGeometry.notchBoundsInScreen
+        // Los procesos sin interfaz (cada pestaña de Safari es uno) no tienen íconos y tardan en contestar
+        let apps = NSWorkspace.shared.runningApplications.filter { $0.activationPolicy != .prohibited }.map(\.processIdentifier)
+        queue.async { [weak self] in
+            guard let self else { return }
+            let free = self.icons.leftmost(after: island.midX, apps: apps).map { max(0, $0 - island.maxX) } ?? .infinity
+            DispatchQueue.main.async {
+                guard free != self.iconsFree else { return }
+                self.iconsFree = free
+                DNDLogger.log("MenuBarSpace: los íconos de la barra dejan \(free) a la derecha")
+                self.reapply()
+            }
+        }
+    }
+
+    private func checkBar() {
+        let screen = ScreenService.shared.currentGeometry.screenBounds, mouse = NSEvent.mouseLocation
+        let distance = screen.contains(CGPoint(x: mouse.x, y: mouse.y - 1)) ? screen.maxY - mouse.y : .infinity
+        let new = bar.updated(hidesItself: MenuBarVisibility.hidesItselfNow, distance: distance)
+        // Sólo mientras se esconda sola hace falta estar al pendiente del cursor
+        if new.hidesItself, barTimer == nil {
+            barTimer = PacedTimer(every: 0.25, saving: 0.4) { [weak self] in self?.checkBar() }
+        } else if !new.hidesItself {
+            barTimer?.invalidate()
+            barTimer = nil
+        }
+        guard new != bar else { return }
+        let changed = new.isHidden != bar.isHidden
+        bar = new
+        if changed {
+            DNDLogger.log("MenuBarSpace: la barra \(new.isHidden ? "está escondida → todo el espacio es de la isla" : "está a la vista")")
+            reapply()
+        }
+    }
+
+    private func reapply() {
+        if let latest { receive(latest.menus, for: latest.id) }
+    }
+
+    var diagnostics: [String: Any] {
+        ["apps": known.mapValues(Self.saved), "icons": min(Double(iconsFree), Self.unlimited), "barHidden": bar.isHidden,
+         "hidesItself": bar.hidesItself, "free": Self.saved(free), "wings": "\(wings)"]
+    }
+
+    /// Lo que de verdad queda libre con esos menús
+    static func actual(menus: Free, icons: CGFloat, barIsHidden: Bool) -> Free {
+        barIsHidden ? Free() : Free(left: menus.left, right: min(menus.right, icons))
     }
 
     private func style(for id: String?) -> IslandAppStyle {
@@ -200,7 +284,9 @@ final class MenuBarSpace: ObservableObject {
     }
 
     private func receive(_ measured: Free, for id: String?) {
-        let value = Self.adjusted(measured, to: style(for: id))
+        latest = (measured, id)
+        let actual = AppState.shared.yieldsToMenus ? Self.actual(menus: measured, icons: iconsFree, barIsHidden: bar.isHidden) : Free()
+        let value = Self.adjusted(actual, to: style(for: id))
         if DesktopSwipe.shared.isSwiping {
             held = value
             return
@@ -383,21 +469,11 @@ final class MenuBarSpace: ObservableObject {
         let app = AXUIElementCreateApplication(pid)
         // Una app trabada no detiene nada: se queda lo último que se supo
         AXUIElementSetMessagingTimeout(app, 0.4)
-        guard let bar = attribute(app, kAXMenuBarAttribute), CFGetTypeID(bar) == AXUIElementGetTypeID(),
-              let menus = attribute(bar as! AXUIElement, kAXChildrenAttribute) as? [AXUIElement] else { return nil }
-        return menus.compactMap(frame)
-    }
-
-    private static func attribute(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
-        var value: CFTypeRef?
-        return AXUIElementCopyAttributeValue(element, name as CFString, &value) == .success ? value : nil
-    }
-
-    private static func frame(_ element: AXUIElement) -> CGRect? {
-        guard let position = attribute(element, kAXPositionAttribute), CFGetTypeID(position) == AXValueGetTypeID(),
-              let size = attribute(element, kAXSizeAttribute), CFGetTypeID(size) == AXValueGetTypeID() else { return nil }
-        var origin = CGPoint.zero, extent = CGSize.zero
-        guard AXValueGetValue(position as! AXValue, .cgPoint, &origin), AXValueGetValue(size as! AXValue, .cgSize, &extent) else { return nil }
-        return CGRect(origin: origin, size: extent)
+        let bar = AXReader.value(app, kAXMenuBarAttribute)
+        // Contesta que no tiene menús (algunos juegos y herramientas): hay lugar. Antes se quedaba la medida de la app anterior
+        if bar.error == .noValue || bar.error == .attributeUnsupported { return [] }
+        guard let bar = bar.value, CFGetTypeID(bar) == AXUIElementGetTypeID(),
+              let menus = AXReader.children(bar as! AXUIElement) else { return nil }
+        return menus.compactMap(AXReader.frame)
     }
 }

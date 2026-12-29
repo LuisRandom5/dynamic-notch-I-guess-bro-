@@ -82,4 +82,48 @@ import Testing
         #expect(!MenuBarSpace.keepsASide(from: .both, to: .none))
         #expect(!MenuBarSpace.keepsASide(from: .both, to: .both))
     }
+
+    /// Los íconos de la derecha también estorban, y con la barra escondida no estorba nada
+    @Test func iconsCountAndAHiddenBarDoesNot() {
+        let safari = MenuBarSpace.Free(left: 25)
+        #expect(MenuBarSpace.actual(menus: safari, icons: 136, barIsHidden: false) == MenuBarSpace.Free(left: 25, right: 136))
+        #expect(MenuBarSpace.actual(menus: .init(left: 9, right: 8), icons: 136, barIsHidden: false).right == 8)
+        #expect(MenuBarSpace.actual(menus: safari, icons: 20, barIsHidden: true) == MenuBarSpace.Free())
+        #expect(MenuBarSpace.wings(.init(left: 200, right: 20), wingWidth: 42) == .leftOnly)
+    }
+
+    @Test func findsTheFirstIcon() {
+        let icons = [CGRect(x: 1305, y: 0, width: 145, height: 33), CGRect(x: 962, y: 4, width: 36, height: 24),
+                     CGRect(x: 840, y: -40, width: 30, height: 24), // no cupo: macOS lo deja fuera
+                     CGRect(x: 100, y: 4, width: 30, height: 24)]
+        #expect(MenuBarIcons.leftmost(icons, after: 735) == 962)
+        #expect(MenuBarIcons.leftmost([], after: 735) == nil)
+    }
+
+    /// En pantalla completa la barra baja al llevar el cursor arriba, y se queda mientras sigas en ella
+    @Test func theBarComesDownWithTheCursor() {
+        var bar = MenuBarVisibility().updated(hidesItself: true, distance: 500)
+        #expect(bar.isHidden)
+        bar = bar.updated(hidesItself: true, distance: 30)
+        #expect(bar.isHidden) // de paso cerca, pero sin llegar a la orilla
+        bar = bar.updated(hidesItself: true, distance: 1)
+        #expect(!bar.isHidden)
+        bar = bar.updated(hidesItself: true, distance: 30)
+        #expect(!bar.isHidden)
+        #expect(bar.updated(hidesItself: true, distance: 200).isHidden)
+        #expect(!MenuBarVisibility().updated(hidesItself: false, distance: 500).isHidden)
+    }
+}
+
+struct AppVisibilityReadingTests {
+    /// La primera vez se cree de inmediato (la bolita de Claude salía y se escondía); los cambios se confirman
+    @Test func theFirstLookCountsAtOnce() {
+        var reading = AppVisibilityMonitor.Reading()
+        reading = reading.next(seen: ["claude"], targets: ["claude"], confirms: false)
+        #expect(reading.visible == ["claude"] && reading.checked == ["claude"])
+        reading = reading.next(seen: [], targets: ["claude", "teams"], confirms: false)
+        #expect(reading.visible == ["claude"] && reading.checked == ["claude", "teams"])
+        reading = reading.next(seen: [], targets: ["claude", "teams"], confirms: true)
+        #expect(reading.visible.isEmpty)
+    }
 }
