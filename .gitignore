@@ -11,3 +11,4 @@ coverage/
 *.xcworkspace
 
 .build-beta/
+.swiftpm/

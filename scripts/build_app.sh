@@ -53,6 +53,8 @@ mkdir -p "${STAGE_BUNDLE}/Contents/Resources"
 # Copy binary
 cp -X -f "${BUILD_PATH}/release/DynamicNotch" "${STAGE_BUNDLE}/Contents/MacOS/DynamicNotch"
 chmod +x "${STAGE_BUNDLE}/Contents/MacOS/DynamicNotch"
+# Sin los datos para depurar: traen las rutas de esta Mac, con el nombre del usuario. En la beta, tampoco los símbolos internos
+if [ "${BETA}" = "1" ]; then strip -S -x "${STAGE_BUNDLE}/Contents/MacOS/DynamicNotch"; else strip -S "${STAGE_BUNDLE}/Contents/MacOS/DynamicNotch"; fi
 
 # Copy resources without extended attributes
 if [ -d "${PROJECT_DIR}/Resources" ]; then
@@ -62,6 +64,7 @@ fi
 # Puente de "lo que está sonando": biblioteca que carga /usr/bin/perl (ver Bridge/MediaRemoteBridge.swift)
 xcrun swiftc -O -emit-library -module-name DNMediaBridge "${PROJECT_DIR}/Bridge/MediaRemoteBridge.swift" \
     -target arm64-apple-macosx14.0 -o "${STAGE_BUNDLE}/Contents/Resources/MediaRemoteBridge.dylib"
+strip -S -x "${STAGE_BUNDLE}/Contents/Resources/MediaRemoteBridge.dylib"
 
 # Create Info.plist
 cat << 'EOF' > "${STAGE_BUNDLE}/Contents/Info.plist"
