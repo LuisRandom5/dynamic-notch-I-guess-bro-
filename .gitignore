@@ -12,3 +12,6 @@ coverage/
 
 .build-beta/
 .swiftpm/
+
+# Copias que hace iCloud dentro de Documentos
+DynamicNotch [0-9]*.app/
