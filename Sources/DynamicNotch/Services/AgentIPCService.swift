@@ -680,6 +680,35 @@ public final class AgentIPCService {
             sendHTTPResponse(connection: connection, statusCode: 200, statusText: "OK",
                              jsonObject: ["identity": AirPodsAssetService.currentIdentity.map { "\($0.product)-\($0.variant)" } ?? "-"])
 
+        case ("POST", "/debug/headphones"):
+            // Diagnóstico: {"name": "WH-1000XM5", "productId": "0x2017", "battery": 70} como si se acabaran de conectar
+            let json = ((try? JSONSerialization.jsonObject(with: bodyData)) as? [String: Any]) ?? [:]
+            let name = json["name"] as? String ?? "WH-1000XM5"
+            let productId = json["productId"] as? String ?? ""
+            let accessory = HeadphoneAccessory.detect(name: name, vendorId: productId.isEmpty ? "" : "0x004C",
+                                                      productId: productId, classKind: .overEar)
+            DispatchQueue.main.async {
+                AirPodsActivityProvider.shared.publishAirPodsActivity(
+                    name: name, batteryLevel: json["battery"] as? Int ?? 0, leftPercent: json["left"] as? Int,
+                    rightPercent: json["right"] as? Int, casePercent: json["case"] as? Int,
+                    isConnecting: true, accessory: accessory, isBatteryKnown: json["battery"] != nil)
+            }
+            sendHTTPResponse(connection: connection, statusCode: 200, statusText: "OK",
+                             jsonObject: ["model": accessory?.subtitle ?? "-", "symbol": accessory?.symbol ?? "-"])
+
+        case ("POST", "/debug/headphones-pointer"):
+            // Diagnóstico: {"action": "enter" | "leave" | "tap"} sobre el aviso, sin mover el puntero de verdad
+            let action = ((try? JSONSerialization.jsonObject(with: bodyData)) as? [String: Any])?["action"] as? String
+            DispatchQueue.main.async {
+                switch action {
+                case "enter": AppState.shared.handleMouseEnter()
+                case "leave": AppState.shared.handleMouseLeave()
+                case "tap": ActivityCenter.shared.handleTap()
+                default: break
+                }
+            }
+            sendHTTPResponse(connection: connection, statusCode: 200, statusText: "OK", jsonObject: ["action": action ?? "-"])
+
         case ("GET", "/debug/airpods-ble"):
             // Diagnóstico: escucha 8 s el aviso Bluetooth de los AirPods y devuelve la última lectura
             AirPodsBLEMonitor.shared.scan(for: 8)

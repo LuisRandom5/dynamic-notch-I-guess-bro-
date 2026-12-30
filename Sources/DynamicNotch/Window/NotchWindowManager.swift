@@ -285,7 +285,8 @@ public final class NotchWindowManager: ObservableObject {
             case .sliderPill:
                 updateHitArea(width: geom.width + 296, height: max(50, geom.height + 14))
             case .airpodsPill:
-                updateHitArea(width: geom.width + 116, height: max(44, geom.height + 10))
+                updateHitArea(width: geom.width + 116, height: max(44, geom.height + 10)
+                              + (ActivityCenter.shared.isPeekingHeadphones ? AirPodsActivityProvider.peekHeight : 0))
             case .card:
                 let w = ActivityCenter.shared.customCardWidth ?? 430
                 let h = ActivityCenter.shared.customCardHeight ?? 130
@@ -372,6 +373,17 @@ public final class NotchWindowManager: ObservableObject {
                 DispatchQueue.main.async {
                     self?.updateHitAreaForCurrentState()
                     self?.handleModeForGlobalClickMonitor(newMode)
+                }
+            }
+            .store(in: &cancellables)
+            
+        // Al asomarse los audífonos crece lo que responde al puntero y al clic
+        AppState.shared.$isHovered
+            .removeDuplicates()
+            .sink { [weak self] _ in
+                DispatchQueue.main.async {
+                    guard ActivityCenter.shared.currentActivity?.style == .airpodsPill else { return }
+                    self?.updateHitAreaForCurrentState()
                 }
             }
             .store(in: &cancellables)

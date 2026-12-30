@@ -23,16 +23,13 @@ private final class BluetoothDeviceObserver: NSObject {
         let name = device.name ?? device.nameOrAddress ?? "AirPods"
         DNDLogger.log("BluetoothDeviceObserver: Hardware Bluetooth connected -> '\(name)', isConnected=\(device.isConnected())")
         
-        let isAirPods = name.localizedCaseInsensitiveContains("AirPods") ||
-                        name.localizedCaseInsensitiveContains("Beats")
-                        
-        if isAirPods {
-            DispatchQueue.main.async {
-                BluetoothAudioService.shared.handleAirPodsConnected(name: name)
-            }
+        let classKind = HeadphoneAccessory.kind(major: device.deviceClassMajor, minor: device.deviceClassMinor)
+        DispatchQueue.main.async {
+            // Aquí dentro y no antes: macOS avisa de lo ya conectado mientras el servicio todavía se está creando
+            guard BluetoothAudioService.shared.handleAudioConnected(name: name, classKind: classKind) else { return }
+            // Sólo los de audio: al apagarse un mouse se olvidaban los AirPods conectados
+            device.register(forDisconnectNotification: self, selector: #selector(self.deviceDisconnected(notification:device:)))
         }
-        
-        device.register(forDisconnectNotification: self, selector: #selector(deviceDisconnected(notification:device:)))
     }
     
     @objc func deviceDisconnected(notification: IOBluetoothUserNotification, device: IOBluetoothDevice) {
@@ -54,6 +51,25 @@ public final class BluetoothAudioService: ObservableObject {
     public var currentAirPodsModel: AirPodsModel { currentModel }
     /// Código de producto Bluetooth del modelo conectado (p. ej. "0x2019"); vacío si no se conoce
     @Published public private(set) var currentProductId: String = ""
+
+    /// Recién conectados y todavía sin saber qué modelo son (la primera vez que se emparejan)
+    public private(set) var isIdentifyingModel = false
+    /// Código de producto de cada AirPods emparejado con esta Mac, por nombre: así se sabe el modelo al instante al
+    /// conectarlos ("AirPods Pro de Ana" no dice si son Pro, Pro 2 o Pro 3)
+    private var pairedProductIds: [String: String] = [:]
+    /// Audio Bluetooth de otras marcas que se ha visto, por nombre
+    private var accessories: [String: HeadphoneAccessory] = [:]
+    /// Lo que dijo macOS de cada aparato emparejado (código de fábrica)
+    private var pairedDevices: [String: BluetoothReportDevice] = [:]
+
+    /// Modelo para escribirlo en la tarjeta; nil si no es seguro (mejor nada que otro modelo)
+    public var confirmedModelName: String? {
+        if let model = AirPodsModel.known(productId: currentProductId) { return L(model.rawValue) }
+        switch currentModel {
+        case .beatsStudio, .beatsSolo, .beatsFit: return currentModel.rawValue
+        default: return nil
+        }
+    }
 
     /// Diagnóstico (/debug/airpods-model): hacer como si estuvieran conectados otros AirPods
     public func simulateModel(productId: String) {
@@ -78,13 +94,109 @@ public final class BluetoothAudioService: ObservableObject {
         checkConnectedHardware()
         startMonitoringAudioDevices()
         BluetoothDeviceObserver.shared.startObserving()
+        loadPairedModels()
+    }
+
+    /// Qué AirPods están emparejados, y su animación lista desde antes de conectarlos
+    private func loadPairedModels() {
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            guard let output = Self.bluetoothReport() else { return }
+            let devices = BluetoothReportDevice.parse(output)
+            let paired = devices.filter { $0.isAirPods && !$0.productId.isEmpty }
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.pairedDevices = Dictionary(devices.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
+                self.pairedProductIds = Dictionary(paired.map { ($0.name, $0.productId) }, uniquingKeysWith: { first, _ in first })
+                let known = paired.filter { AirPodsModel.known(productId: $0.productId) != nil }
+                if self.currentProductId.isEmpty,
+                   let device = known.first(where: { $0.name == self.currentDeviceName }) ?? (self.isAirPodsConnected ? nil : known.first) {
+                    self.currentProductId = device.productId
+                    self.currentModel = AirPodsModel.detect(from: device.name, productId: device.productId)
+                }
+                for device in known {
+                    let model = AirPodsModel.detect(from: device.name, productId: device.productId)
+                    AirPodsAssetService.shared.prefetch(AirPodsAssetService.identity(productId: device.productId, model: model))
+                }
+            }
+        }
+    }
+
+    /// Se conectó algo por Bluetooth: AirPods, otra marca o nada que ver (false)
+    @discardableResult
+    func handleAudioConnected(name: String, classKind: HeadphoneAccessory.Kind?, isInitialCheck: Bool = false) -> Bool {
+        if isAirPods(name) {
+            let recent = Date().timeIntervalSince(lastAlertTime) < alertCooldown ? lastAlertedDeviceName : nil
+            guard !Self.isAirPodsAlias(name, paired: Set(pairedProductIds.keys), announced: recent) else { return true }
+            handleAirPodsConnected(name: name, isInitialCheck: isInitialCheck)
+            return true
+        }
+        let paired = pairedDevices[name]
+        guard let accessory = HeadphoneAccessory.detect(name: name, vendorId: paired?.vendorId ?? "",
+                                                        productId: paired?.productId ?? "", classKind: classKind)
+                ?? accessories[name] else { return false }
+        accessories[name] = accessory
+        if AppState.shared.announcesOtherHeadphones, shouldAnnounce(name, isInitialCheck: isInitialCheck) {
+            DNDLogger.log("BluetoothAudioService: audio de otra marca conectado (\(accessory.subtitle))")
+            announce(accessory, name: name)
+        }
+        return true
+    }
+
+    /// Los mismos AirPods llegan con varios nombres en unos segundos ("AirPods Pro de Ana", "AirPods Pro" y
+    /// "… - Find My"): sólo cuenta el emparejado. Si no, el aviso salía varias veces y con otro modelo. Pura, con pruebas
+    static func isAirPodsAlias(_ name: String, paired: Set<String>, announced: String?) -> Bool {
+        if name.hasSuffix("- Find My") { return true }
+        guard let announced, announced != name else { return false }
+        return !paired.contains(name) && paired.contains(announced)
+    }
+
+    /// Por el nombre o, si se lo cambiaron, por su código
+    private func isAirPods(_ name: String) -> Bool {
+        name.localizedCaseInsensitiveContains("AirPods") || pairedProductIds[name] != nil
+    }
+
+    /// Ícono de audífonos de otra marca (para el selector de salida); nil si no se conocen
+    public func accessorySymbol(for name: String) -> String? { accessories[name]?.symbol }
+
+    private func announce(_ accessory: HeadphoneAccessory, name: String) {
+        AirPodsActivityProvider.shared.publishAirPodsActivity(name: name, batteryLevel: 0, isConnecting: true,
+                                                              accessory: accessory, isBatteryKnown: false)
+        readBattery(of: name, accessory: accessory, delays: [0.3, 4])
+    }
+
+    /// Muchos dicen su batería unos segundos después de conectarse: se pregunta dos veces y, si no la dan, no se pone
+    private func readBattery(of name: String, accessory: HeadphoneAccessory, delays: [TimeInterval]) {
+        guard let delay = delays.first else { return }
+        DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + delay) { [weak self] in
+            let device = Self.bluetoothReport().map(BluetoothReportDevice.parse)?.first { $0.isConnected && $0.name == name }
+            DispatchQueue.main.async {
+                guard let self else { return }
+                var accessory = accessory
+                if let device {
+                    self.pairedDevices[name] = device
+                    // La primera vez que se emparejan, aquí se sabe el modelo exacto
+                    accessory = HeadphoneAccessory.detect(name: name, vendorId: device.vendorId, productId: device.productId,
+                                                          classKind: accessory.kind) ?? accessory
+                    self.accessories[name] = accessory
+                }
+                // Si ya la cerró o se conectó otra cosa, no se vuelve a mostrar
+                guard ActivityCenter.shared.activeActivities.contains(where: { $0.airpodsState?.name == name }) else { return }
+                if let level = device?.primary {
+                    AirPodsActivityProvider.shared.publishAirPodsActivity(
+                        name: name, batteryLevel: level, leftPercent: device?.left, rightPercent: device?.right,
+                        casePercent: device?.caseLevel, isConnecting: true, accessory: accessory)
+                } else {
+                    self.readBattery(of: name, accessory: accessory, delays: Array(delays.dropFirst()))
+                }
+            }
+        }
     }
     
     private func checkConnectedHardware() {
         if let paired = IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice] {
             for dev in paired where dev.isConnected() {
                 let devName = dev.name ?? dev.nameOrAddress ?? ""
-                if devName.localizedCaseInsensitiveContains("AirPods") || devName.localizedCaseInsensitiveContains("Beats") {
+                if devName.localizedCaseInsensitiveContains("AirPods") {
                     let detected = AirPodsModel.detect(from: devName)
                     self.currentModel = detected
                     self.currentDeviceName = devName
@@ -106,44 +218,46 @@ public final class BluetoothAudioService: ObservableObject {
     }
     
     public func handleAirPodsConnected(name: String, isInitialCheck: Bool = false) {
-        let detected = AirPodsModel.detect(from: name)
+        // El código de estos, no el de los que estaban antes
+        let productId = pairedProductIds[name] ?? ""
+        let detected = AirPodsModel.detect(from: name, productId: productId)
         self.currentModel = detected
+        self.currentProductId = productId
         self.currentDeviceName = name
         self.isAirPodsConnected = true
         
-        guard AppState.shared.enableAirPodsAnimation else { return }
-        
+        guard shouldAnnounce(name, isInitialCheck: isInitialCheck) else { return }
+        DNDLogger.log("BluetoothAudioService.handleAirPodsConnected: Disparando alerta de conexión para '\(name)' (\(detected.rawValue))")
+        fetchBatteryAndTriggerAlert(deviceName: name)
+    }
+
+    /// Una vez por conexión: no al arrancar, ni dos veces por el mismo aparato en un minuto
+    private func shouldAnnounce(_ name: String, isInitialCheck: Bool) -> Bool {
+        guard AppState.shared.enableAirPodsAnimation else { return false }
         // Si es el escaneo de arranque o ya está conectado como salida actual, solo registrar sin alertar
         if isInitialCheck || Date().timeIntervalSince(monitoringStartedAt) < launchGracePeriod {
-            self.lastConnectedDevice = name
-            self.lastAlertedDeviceName = name
-            return
+            lastConnectedDevice = name
+            lastAlertedDeviceName = name
+            return false
         }
-        
-        // Si es exactamente el mismo dispositivo ya conectado, no disparar repetidamente
-        if name == lastConnectedDevice && !lastConnectedDevice.isEmpty {
-            return
-        }
-        
+        if name == lastConnectedDevice { return false }
         let now = Date()
-        let elapsed = now.timeIntervalSince(lastAlertTime)
-        
-        // Cooldown: si ya se mostró la animación hace menos de 60 segundos para el mismo dispositivo, omitir
-        if elapsed < alertCooldown && name == lastAlertedDeviceName {
-            DNDLogger.log("BluetoothAudioService.handleAirPodsConnected: en cooldown (\(Int(elapsed))s < \(Int(alertCooldown))s). Omitiendo alerta para '\(name)'")
-            self.lastConnectedDevice = name
-            return
-        }
-        
-        DNDLogger.log("BluetoothAudioService.handleAirPodsConnected: Disparando alerta de conexión para '\(name)' (\(detected.rawValue))")
-        self.lastConnectedDevice = name
-        self.lastAlertedDeviceName = name
-        self.lastAlertTime = now
-        self.fetchBatteryAndTriggerAlert(deviceName: name)
+        let isRepeated = now.timeIntervalSince(lastAlertTime) < alertCooldown && name == lastAlertedDeviceName
+        lastConnectedDevice = name
+        guard !isRepeated else { return false }
+        lastAlertedDeviceName = name
+        lastAlertTime = now
+        return true
     }
     
     public func handleAirPodsDisconnected(name: String) {
         DNDLogger.log("BluetoothAudioService.handleAirPodsDisconnected: '\(name)'")
+        // La copia de Buscar va y viene por su cuenta
+        if name.hasSuffix("- Find My") { return }
+        if accessories[name] != nil {
+            if lastConnectedDevice == name { lastConnectedDevice = "" }
+            return
+        }
         if lastConnectedDevice == name || lastConnectedDevice.localizedCaseInsensitiveContains("AirPods") {
             self.lastConnectedDevice = ""
             self.isAirPodsConnected = false
@@ -190,7 +304,7 @@ public final class BluetoothAudioService: ObservableObject {
             for dev in paired {
                 if dev.isConnected() {
                     let devName = dev.name ?? dev.nameOrAddress ?? ""
-                    if devName.localizedCaseInsensitiveContains("AirPods") || devName.localizedCaseInsensitiveContains("Beats") {
+                    if devName.localizedCaseInsensitiveContains("AirPods") {
                         DNDLogger.log("BluetoothAudioService: Paired AirPods already connected on launch: '\(devName)'")
                         self.lastConnectedDevice = devName
                         self.lastAlertedDeviceName = devName
@@ -255,9 +369,8 @@ public final class BluetoothAudioService: ObservableObject {
         
         DNDLogger.log("BluetoothAudioService.checkDefaultOutputDevice: Active output device is '\(name)', last reported: '\(lastConnectedDevice)'")
         
-        // 1. Comprobar si el dispositivo por defecto/activo es AirPods o Beats
-        let isAirPodsDevice = name.localizedCaseInsensitiveContains("AirPods") || name.localizedCaseInsensitiveContains("Beats")
-        if isAirPodsDevice {
+        // 1. AirPods, o cualquier audio Bluetooth (algunos no avisan por IOBluetooth y sólo aparecen aquí)
+        if isAirPods(name) {
             if isInitialCheck {
                 self.lastConnectedDevice = name
                 self.lastAlertedDeviceName = name
@@ -266,6 +379,8 @@ public final class BluetoothAudioService: ObservableObject {
             }
             return
         }
+        // Un coche o una tele no dicen qué son: sin tipo conocido no hay aviso
+        if Self.isBluetooth(deviceID), handleAudioConnected(name: name, classKind: nil, isInitialCheck: isInitialCheck) { return }
         
         // 2. Si la salida activa NO son AirPods (ej. altavoces del Mac), resetear
         if !self.lastConnectedDevice.isEmpty {
@@ -274,16 +389,25 @@ public final class BluetoothAudioService: ObservableObject {
         }
     }
     
+    private static func isBluetooth(_ deviceID: AudioDeviceID) -> Bool {
+        var address = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyTransportType,
+                                                 mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+        var transport: UInt32 = 0
+        var size = UInt32(MemoryLayout<UInt32>.size)
+        guard AudioObjectGetPropertyData(deviceID, &address, 0, nil, &size, &transport) == noErr else { return false }
+        return transport == kAudioDeviceTransportTypeBluetooth || transport == kAudioDeviceTransportTypeBluetoothLE
+    }
+
     public struct ConnectedAirPodsDetails {
         public let deviceName: String
         public let modelName: String
-        public let primaryBattery: Int
+        public let primaryBattery: Int?
         public let leftBattery: Int?
         public let rightBattery: Int?
         public let caseBattery: Int?
     }
     
-    public func queryConnectedAirPods() -> ConnectedAirPodsDetails? {
+    private static func bluetoothReport() -> String? {
         let task = Process()
         task.executableURL = URL(fileURLWithPath: "/usr/sbin/system_profiler")
         task.arguments = ["SPBluetoothDataType"]
@@ -294,65 +418,29 @@ public final class BluetoothAudioService: ObservableObject {
         guard (try? task.run()) != nil else { return nil }
         task.waitUntilExit()
         let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        guard let output = String(data: data, encoding: .utf8) else { return nil }
-        
-        return parseAirPodsDetails(from: output)
+        return String(data: data, encoding: .utf8)
+    }
+
+    public func queryConnectedAirPods(named name: String? = nil) -> ConnectedAirPodsDetails? {
+        Self.bluetoothReport().flatMap { parseAirPodsDetails(from: $0, named: name) }
     }
     
-    private func parseAirPodsDetails(from text: String) -> ConnectedAirPodsDetails? {
-        guard let connectedRange = text.range(of: "Connected:") else { return nil }
-        let connectedSection: String
-        if let notConnectedRange = text.range(of: "Not Connected:", range: connectedRange.upperBound..<text.endIndex) {
-            connectedSection = String(text[connectedRange.upperBound..<notConnectedRange.lowerBound])
-        } else {
-            connectedSection = String(text[connectedRange.upperBound...])
-        }
-        
-        // Buscar el bloque de AirPods dentro de Connected
-        let lines = connectedSection.components(separatedBy: .newlines)
-        var currentDevice = ""
-        var isTargetDevice = false
-        var deviceLines: [String] = []
-        
-        for line in lines {
-            let trimmed = line.trimmingCharacters(in: .whitespaces)
-            if trimmed.isEmpty { continue }
-            
-            // Un nombre de dispositivo está precedido por 10 o 14 espacios y termina en ':'
-            if line.hasPrefix("          ") && !line.hasPrefix("              ") && trimmed.hasSuffix(":") {
-                let name = String(trimmed.dropLast())
-                if isTargetDevice { break }
-                if name.localizedCaseInsensitiveContains("AirPods") || name.localizedCaseInsensitiveContains("Beats") {
-                    currentDevice = name
-                    isTargetDevice = true
-                }
-            } else if isTargetDevice {
-                deviceLines.append(trimmed)
-            }
-        }
-        
-        guard isTargetDevice && !currentDevice.isEmpty else { return nil }
-        let deviceBlock = deviceLines.joined(separator: "\n")
-        
-        // Extraer baterías (claves en macOS moderno)
-        let left = extractBattery(from: deviceBlock, key: "Left Battery Level:")
-            ?? extractBattery(from: deviceBlock, key: "Battery Level (Left):")
-        let right = extractBattery(from: deviceBlock, key: "Right Battery Level:")
-            ?? extractBattery(from: deviceBlock, key: "Battery Level (Right):")
-        let caseB = extractBattery(from: deviceBlock, key: "Case Battery Level:")
-            ?? extractBattery(from: deviceBlock, key: "Battery Level (Case):")
-        let single = extractBattery(from: deviceBlock, key: "Battery Level (Single):")
-            ?? extractBattery(from: deviceBlock, key: "Battery Level:")
-        
-        // Extraer Product ID para identificar el modelo exacto
-        let productId = extractProductId(from: deviceBlock)
+    private func parseAirPodsDetails(from text: String, named name: String?) -> ConnectedAirPodsDetails? {
+        let connected = BluetoothReportDevice.parse(text).filter { $0.isConnected && $0.isAirPods }
+        guard let device = connected.first(where: { $0.name == name }) ?? connected.first else { return nil }
+        let currentDevice = device.name
+        let productId = device.productId
         let detectedModel = AirPodsModel.detect(from: currentDevice, productId: productId)
         let model = detectedModel.rawValue
         
         DispatchQueue.main.async { [weak self] in
             guard let self = self else { return }
             self.currentModel = detectedModel
-            if !productId.isEmpty { self.currentProductId = productId }
+            if !productId.isEmpty {
+                self.currentProductId = productId
+                self.pairedProductIds[currentDevice] = productId
+            }
+            self.isIdentifyingModel = false
             self.currentDeviceName = currentDevice
             self.isAirPodsConnected = true
             DNDLogger.log("BluetoothAudioService: Modelo confirmado por ProductID (\(productId)) -> \(detectedModel.rawValue) (\(detectedModel.symbolName))")
@@ -360,77 +448,57 @@ public final class BluetoothAudioService: ObservableObject {
             AirPodsAssetService.shared.prefetch(AirPodsAssetService.identity(productId: productId, model: detectedModel))
         }
         
-        var primary = 100
-        if let l = left, let r = right {
-            primary = max(l, r)
-        } else if let s = single {
-            primary = s
-        } else if let l = left {
-            primary = l
-        } else if let r = right {
-            primary = r
-        }
-        
         return ConnectedAirPodsDetails(
             deviceName: currentDevice,
             modelName: model,
-            primaryBattery: primary,
-            leftBattery: left,
-            rightBattery: right,
-            caseBattery: caseB
+            primaryBattery: device.primary,
+            leftBattery: device.left,
+            rightBattery: device.right,
+            caseBattery: device.caseLevel
         )
     }
     
     private func fetchBatteryAndTriggerAlert(deviceName: String) {
         DNDLogger.log("BluetoothAudioService.fetchBatteryAndTriggerAlert for: \(deviceName)")
         
+        isIdentifyingModel = currentProductId.isEmpty && deviceName.localizedCaseInsensitiveContains("AirPods")
         // 1. Mostrar de inmediato la animación de las alas del Notch para 0 ms de retardo
         DispatchQueue.main.async {
             AirPodsActivityProvider.shared.publishAirPodsActivity(
                 name: deviceName,
-                batteryLevel: 95,
-                duration: 13.0
+                batteryLevel: 0,
+                duration: 13.0,
+                isConnecting: true,
+                isBatteryKnown: false
             )
         }
         
         // 2. Consultar system_profiler en segundo plano para obtener porcentajes reales
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             guard let self = self else { return }
-            let details = self.queryConnectedAirPods()
+            let details = self.queryConnectedAirPods(named: deviceName)
             
             let displayName = details?.deviceName ?? deviceName
-            let primaryBattery = details?.primaryBattery ?? 95
+            let primaryBattery = details?.primaryBattery
             let leftBat = details?.leftBattery
             let rightBat = details?.rightBattery
             let caseBat = details?.caseBattery
             
-            DNDLogger.log("BluetoothAudioService.fetchBatteryAndTriggerAlert details queried: \(displayName), bat=\(primaryBattery)%, L=\(leftBat ?? -1), R=\(rightBat ?? -1), C=\(caseBat ?? -1)")
+            DNDLogger.log("BluetoothAudioService.fetchBatteryAndTriggerAlert details queried: \(displayName), bat=\(primaryBattery ?? -1)%, L=\(leftBat ?? -1), R=\(rightBat ?? -1), C=\(caseBat ?? -1)")
             
             DispatchQueue.main.async {
+                self.isIdentifyingModel = false
                 AirPodsActivityProvider.shared.publishAirPodsActivity(
                     name: displayName,
-                    batteryLevel: primaryBattery,
+                    batteryLevel: primaryBattery ?? 0,
                     leftPercent: leftBat,
                     rightPercent: rightBat,
                     casePercent: caseBat,
-                    duration: 13.0
+                    duration: 13.0,
+                    isConnecting: true,
+                    isBatteryKnown: primaryBattery != nil
                 )
             }
         }
-    }
-    
-    private func extractProductId(from text: String) -> String {
-        guard let range = text.range(of: "Product ID:") else { return "" }
-        let substring = text[range.upperBound...]
-        let line = substring.components(separatedBy: .newlines).first ?? ""
-        return line.trimmingCharacters(in: .whitespaces)
-    }
-    
-    private func extractBattery(from text: String, key: String) -> Int? {
-        guard let range = text.range(of: key) else { return nil }
-        let substring = text[range.upperBound...]
-        let line = substring.components(separatedBy: .newlines).first ?? ""
-        let digits = line.filter { $0.isNumber }
-        return Int(digits)
     }
 }

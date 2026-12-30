@@ -541,6 +541,15 @@ public struct SettingsView: View {
                           "La isla muestra tus AirPods y su batería. Toca la isla para ver cada auricular y el estuche.",
                           isOn: $appState.enableAirPodsAnimation)
             if appState.enableAirPodsAnimation {
+                SettingToggle("Abrir la tarjeta al conectarlos",
+                              "La tarjeta grande sale sola unos segundos, como en el iPhone. Apagado, pasa el puntero para asomarte y haz clic para abrirla.",
+                              isOn: $appState.airPodsOpenCardOnConnect)
+                SettingToggle("Tarjeta transparente",
+                              "Se ve lo que hay detrás de la isla mientras muestra tus audífonos. No aplica con la isla en negro.",
+                              isOn: $appState.airPodsClearCard)
+                SettingToggle("Audífonos de otras marcas",
+                              "También Beats, Sony, JBL, Bose y demás audífonos o bocinas Bluetooth. La batería sale si el aparato la dice.",
+                              isOn: $appState.announcesOtherHeadphones)
                 SettingToggle("Animaciones oficiales de Apple",
                               "Son las de la tarjeta del iPhone. Tu Mac las descarga de Apple, unos 10 MB por modelo; Dynamic Notch no las incluye. Al apagarlo se borran y se ve el ícono de tu modelo.",
                               isOn: Binding(get: { airPodsArt.choice == .allowed }, set: { airPodsArt.setEnabled($0) }))

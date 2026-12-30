@@ -58,13 +58,16 @@ public final class AirPodsAssetService {
         case "0x200f": return "AirPods1,2"
         case "0x2013": return "AirPods1,3"
         case "0x2019": return "AirPods1,4"
-        case "0x201a", "0x201b", "0x201e": return "AirPods1,5"
+        case "0x201b", "0x201e", "0x2020": return "AirPods1,5"
+        case "0x2030": return "AirPods3,7"
+        case "0x2036": return "AirPods3,8"
         case "0x200e": return "AirPodsPro1,1"
-        case "0x2014": return "AirPodsPro1,2"
-        case "0x2024": return "AirPodsPro1,3"
-        case "0x2027": return "AirPods3,7"
+        // El número del paquete engaña: comparando sus imágenes, "AirPodsPro1,3" son los Pro 3 y "AirPods3,7" y
+        // "AirPods3,8" los AirPods 5. Los Pro 2 comparten uno, con Lightning o USB-C
+        case "0x2014", "0x2024": return "AirPodsPro1,2"
+        case "0x2027": return "AirPodsPro1,3"
         case "0x200a": return "AirPodsMax1,1"
-        case "0x201f": return "AirPodsMax1,2"
+        case "0x201f", "0x202d": return "AirPodsMax1,2"
         default: break
         }
         switch model {
@@ -75,8 +78,10 @@ public final class AirPodsAssetService {
         case .airPods4ANC: return "AirPods1,5"
         case .airPodsPro1: return "AirPodsPro1,1"
         case .airPodsPro2: return "AirPodsPro1,2"
-        case .airPodsPro3: return "AirPods3,7"
+        case .airPodsPro3: return "AirPodsPro1,3"
+        case .airPods5: return "AirPods3,7"
         case .airPodsMax: return "AirPodsMax1,1"
+        case .airPodsMax2: return "AirPodsMax1,2"
         case .beatsStudio, .beatsSolo, .beatsFit, .beatsEarphones: return nil
         }
     }
@@ -90,6 +95,7 @@ public final class AirPodsAssetService {
 
     /// La del aviso: la que pidió el banco de pruebas o, si no, los AirPods conectados
     public static func identity(for state: AirPodsActivityState?) -> Identity? {
+        if state?.accessory != nil { return nil }
         if let product = state?.assetProduct {
             return Identity(product: product, variant: state?.assetVariant ?? (product.hasPrefix("AirPodsMax") ? "Silver" : "White"))
         }
@@ -118,7 +124,9 @@ public final class AirPodsAssetService {
 
     /// Los AirPods conectados ahora (o los últimos que se detectaron)
     public static var currentIdentity: Identity? {
-        identity(productId: BluetoothAudioService.shared.currentProductId, model: BluetoothAudioService.shared.currentAirPodsModel)
+        // Mientras se averigua el modelo no se adivina: se bajaría la animación de otros
+        if BluetoothAudioService.shared.isIdentifyingModel { return nil }
+        return identity(productId: BluetoothAudioService.shared.currentProductId, model: BluetoothAudioService.shared.currentAirPodsModel)
     }
 
     /// Video ya guardado (nil si todavía no se ha bajado; en ese caso empieza a bajarlo)

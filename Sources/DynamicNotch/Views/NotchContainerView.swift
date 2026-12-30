@@ -343,7 +343,8 @@ public struct NotchContainerView: View {
                         darknessOpacity: appState.glassDarknessOpacity,
                         stretch: 0,
                         verticalStretch: 0,
-                        isExpanded: isSurfaceExpanded,
+                        // Asomada también: si no, el centro quedaba negro hasta abajo
+                        isExpanded: isSurfaceExpanded || activityCenter.isPeekingHeadphones,
                         topBleed: shapeTopBleed,
                         trailingImpulse: activityCenter.pillImpulse,
                         cameraCenterOffset: -attachedOffsetX,
@@ -354,6 +355,7 @@ public struct NotchContainerView: View {
                         // Si al cerrar quedan alas de cristal (música), el vidrio se queda: la forma se encoge hasta ellas
                         isDissolving: isCollapsing && activityCenter.expandedActivity == nil
                             && !(appState.glassWingsEnabled && appState.shouldShowCompact),
+                        prefersClear: showsClearHeadphones,
                         surfaceWidth: cardExpandedWidth,
                         surfaceHeight: cardExpandedHeight
                     )

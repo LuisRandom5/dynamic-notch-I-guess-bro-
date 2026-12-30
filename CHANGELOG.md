@@ -2,6 +2,15 @@
 
 ## 2.1 — en preparación
 
+### AirPods: ahora sí los tuyos
+- Al conectarlos salen a los lados del notch. Pasa el puntero y se asoman el nombre, el modelo ("AirPods Pro 3") y la batería; haz clic y se abre la tarjeta, con el estuche abriéndose y la batería de cada parte. En Ajustes › AirPods puedes hacer que la tarjeta salga sola.
+- Los AirPods Pro 3 ya salen con su animación (salía la de otro modelo), y se reconocen los AirPods 5 y los AirPods Max 2.
+- La animación se baja desde antes, así que ya está lista la primera vez que los conectas.
+- Si el estuche está casi vacío, la isla chica lo marca en rojo y al pasar el puntero dice cuánto le queda.
+- **También otras marcas:** Beats, Sony, JBL, Bose, Samsung y demás audífonos o bocinas Bluetooth salen con su marca, su dibujo animado y su batería, si el aparato la dice. Se apaga en Ajustes › AirPods.
+- **Tarjeta transparente:** mientras muestra tus audífonos, la isla deja ver lo que hay detrás. Se apaga en el mismo lugar.
+- Los AirPods se reconocen aunque les hayas cambiado el nombre, y ya no se inventa un 95 % mientras se lee la batería.
+
 ### Pantalla bloqueada
 - La portada llena la pantalla y se mueve: la persona se separa del fondo y cada uno va a su ritmo.
 - La letra se llena mientras cantan y las líneas suben una tras otra. Se quita y se pone con un botón.
