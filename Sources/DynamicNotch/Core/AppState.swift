@@ -484,6 +484,7 @@ public final class AppState: ObservableObject {
     }() {
         didSet {
             UserDefaults.standard.set(appearanceMode.rawValue, forKey: "notchAppearanceMode")
+            if appearanceMode != .pureOLED { UserDefaults.standard.set(appearanceMode.rawValue, forKey: "lastGlassMode") }
             DispatchQueue.main.async {
                 NotchWindowManager.shared.panel?.appearance = NSAppearance(named: .darkAqua) // siempre oscura: el vidrio clear en apariencia clara se ve esmerilado
             }
@@ -499,16 +500,22 @@ public final class AppState: ObservableObject {
         return appearanceMode
     }
     
-    public var isLiquidGlassEnabled: Bool {
-        get { effectiveAppearanceMode != .pureOLED }
+    /// ¿Se ve vidrio ahora? (con "Reducir transparencia" de macOS no, aunque esté elegido)
+    public var isLiquidGlassEnabled: Bool { effectiveAppearanceMode != .pureOLED }
+
+    /// Interruptor "Liquid Glass": apagado, toda la isla es negra; al encenderlo regresa el cristal que tenías
+    public var usesLiquidGlass: Bool {
+        get { appearanceMode != .pureOLED }
         set {
-            guard newValue != (effectiveAppearanceMode != .pureOLED) else { return }
-            if !newValue {
-                appearanceMode = .pureOLED
-            } else if appearanceMode == .pureOLED {
-                appearanceMode = .darkGlass
-            }
+            guard newValue != usesLiquidGlass else { return }
+            appearanceMode = newValue
+                ? Self.glassMode(remembered: UserDefaults.standard.string(forKey: "lastGlassMode")) : .pureOLED
         }
+    }
+
+    /// Pura, con pruebas
+    static func glassMode(remembered: String?) -> NotchAppearanceMode {
+        remembered.flatMap(NotchAppearanceMode.init(rawValue:)).flatMap { $0 == .pureOLED ? nil : $0 } ?? .darkGlass
     }
     
     // Opacidad de tinte en Cristal Oscuro: rango 0%-85%, DEFAULT 38% (0.38) para preservar profundidad óptica de Glass.regular

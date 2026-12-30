@@ -265,20 +265,22 @@ public struct SettingsView: View {
     @ViewBuilder
     private var appearanceSection: some View {
         SettingsGroup("Estilo") {
-            HStack(spacing: 12) {
-                StyleCard(title: "Negro", detail: "Se funde con la cámara", mode: .pureOLED, selection: $appState.appearanceMode) {
-                    Color.black
+            SettingToggle("Liquid Glass",
+                          "La isla es de cristal y deja ver lo que hay detrás. Apagado, toda la isla es negra y se funde con la cámara.",
+                          isOn: $appState.usesLiquidGlass)
+            if appState.usesLiquidGlass {
+                HStack(spacing: 12) {
+                    StyleCard(title: "Cristal oscuro", detail: "Transparente y oscuro", mode: .darkGlass, selection: $appState.appearanceMode) {
+                        LinearGradient(colors: [.black.opacity(0.7), .black.opacity(0.92)], startPoint: .topLeading, endPoint: .bottomTrailing)
+                    }
+                    StyleCard(title: "Cristal claro", detail: "Lo más transparente", mode: .clearGlass, selection: $appState.appearanceMode) {
+                        LinearGradient(colors: [.white.opacity(0.55), .white.opacity(0.22)], startPoint: .topLeading, endPoint: .bottomTrailing)
+                    }
                 }
-                StyleCard(title: "Cristal oscuro", detail: "Transparente y oscuro", mode: .darkGlass, selection: $appState.appearanceMode) {
-                    LinearGradient(colors: [.black.opacity(0.7), .black.opacity(0.92)], startPoint: .topLeading, endPoint: .bottomTrailing)
-                }
-                StyleCard(title: "Cristal claro", detail: "Lo más transparente", mode: .clearGlass, selection: $appState.appearanceMode) {
-                    LinearGradient(colors: [.white.opacity(0.55), .white.opacity(0.22)], startPoint: .topLeading, endPoint: .bottomTrailing)
-                }
+                .padding(.vertical, 4)
             }
-            .padding(.vertical, 4)
 
-            if glassManager.isReduceTransparencyActive {
+            if appState.usesLiquidGlass, glassManager.isReduceTransparencyActive {
                 Notice(icon: "exclamationmark.triangle.fill", color: .orange,
                        text: "\"Reducir transparencia\" está activado en macOS, así que la isla se ve en negro.")
             }
@@ -544,9 +546,12 @@ public struct SettingsView: View {
                 SettingToggle("Abrir la tarjeta al conectarlos",
                               "La tarjeta grande sale sola unos segundos, como en el iPhone. Apagado, pasa el puntero para asomarte y haz clic para abrirla.",
                               isOn: $appState.airPodsOpenCardOnConnect)
-                SettingToggle("Tarjeta transparente",
-                              "Se ve lo que hay detrás de la isla mientras muestra tus audífonos. No aplica con la isla en negro.",
-                              isOn: $appState.airPodsClearCard)
+                // Con la isla en negro no hay nada que transparentar
+                if appState.usesLiquidGlass {
+                    SettingToggle("Tarjeta transparente",
+                                  "Se ve lo que hay detrás de la isla mientras muestra tus audífonos.",
+                                  isOn: $appState.airPodsClearCard)
+                }
                 SettingToggle("Audífonos de otras marcas",
                               "También Beats, Sony, JBL, Bose y demás audífonos o bocinas Bluetooth. La batería sale si el aparato la dice.",
                               isOn: $appState.announcesOtherHeadphones)

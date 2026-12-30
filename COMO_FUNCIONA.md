@@ -513,7 +513,7 @@ Nada de la tele está en la beta (`BuildFlavor.hasTVSupport`).
 
 ## 18. Aspecto y animaciones
 
-**Tres estilos** (`NotchAppearanceMode`): negro puro, cristal oscuro y cristal claro. Con "Reducir transparencia" o "Aumentar contraste" de macOS siempre es negro. El vidrio es el Liquid Glass de Apple, desde macOS 26.
+**Tres estilos** (`NotchAppearanceMode`): negro puro, cristal oscuro y cristal claro. El interruptor "Liquid Glass" (Ajustes › Apariencia y menú de la barra, `usesLiquidGlass`) pasa a negro y, al encenderlo, regresa el cristal que tenías. Con "Reducir transparencia" o "Aumentar contraste" de macOS siempre es negro. El vidrio es el Liquid Glass de Apple, desde macOS 26.
 
 **Reglas que evitan errores feos:**
 

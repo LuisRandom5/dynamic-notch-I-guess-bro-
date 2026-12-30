@@ -11,6 +11,9 @@
 - **Tarjeta transparente:** mientras muestra tus audífonos, la isla deja ver lo que hay detrás. Se apaga en el mismo lugar.
 - Los AirPods se reconocen aunque les hayas cambiado el nombre, y ya no se inventa un 95 % mientras se lee la batería.
 
+### Liquid Glass opcional
+- Un interruptor "Liquid Glass" en Ajustes › Apariencia y en el menú de la barra. Apagado, toda la isla es negra; al encenderlo regresa el cristal que tenías.
+
 ### Pantalla bloqueada
 - La portada llena la pantalla y se mueve: la persona se separa del fondo y cada uno va a su ritmo.
 - La letra se llena mientras cantan y las líneas suben una tras otra. Se quita y se pone con un botón.
