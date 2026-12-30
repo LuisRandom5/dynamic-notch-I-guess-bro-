@@ -118,13 +118,13 @@ public final class ActivityCenter: ObservableObject {
     /// Alerta de la Isla Dinámica: ante una actualización importante (terminó, necesita atención), la
     /// actividad se expande un momento para mostrarla y regresa sola a su lugar. Sólo si nada más ocupa el
     /// notch (no interrumpe al usuario).
-    public func presentAlert(id: String, duration: TimeInterval? = nil) {
+    public func presentAlert(id: String, duration: TimeInterval? = nil, evenIfHovered: Bool = false) {
         guard AppState.shared.liveActivityAlertsEnabled else { return }
         let duration = duration ?? AppState.shared.liveActivityAlertDuration
         guard let activity = activeActivities.first(where: { $0.id == id }),
               expandedActivity == nil, !isFusing,
               AppState.shared.mode != .expanded, AppState.shared.mode != .shelf,
-              !AppState.shared.isHovered else { return }
+              evenIfHovered || !AppState.shared.isHovered else { return }
         if secondaryActivities.contains(where: { $0.id == id }) {
             // Bolita: se funde con el notch y muestra su tarjeta
             alertingActivityId = id
@@ -141,6 +141,12 @@ public final class ActivityCenter: ObservableObject {
         }
     }
     
+    /// Puntero sobre el aviso de audífonos: la isla baja un poco y enseña nombre y batería (el clic abre la tarjeta)
+    public var isPeekingHeadphones: Bool {
+        guard let current = currentActivity, current.style == .airpodsPill else { return false }
+        return AppState.shared.isHovered && expandedActivity == nil && dismissingActivityId != current.id
+    }
+
     /// El usuario tocó: la tarjeta abierta por una alerta pasa a ser suya (no se cierra sola)
     public func cancelAlertAutoCollapse() {
         alertingActivityId = nil
@@ -730,6 +736,13 @@ public final class ActivityCenter: ObservableObject {
         if let duration = activity.duration, duration > 0 {
             let timer = Timer.scheduledTimer(withTimeInterval: duration, repeats: false) { [weak self] _ in
                 DispatchQueue.main.async {
+                    // Audífonos: si los está viendo (puntero encima o tarjeta abierta) no se van; espera a que termine
+                    if let self, activity.style == .airpodsPill, var current = self.activeActivities.first(where: { $0.id == activity.id }),
+                       AppState.shared.isHovered || self.expandedActivity?.id == activity.id {
+                        current.duration = 1.5
+                        self.rescheduleTimer(for: current)
+                        return
+                    }
                     if NotificationActivityProvider.shared.currentNotificationId == activity.id &&
                         NotificationActivityProvider.shared.isQuickReplyExpanded {
                         return

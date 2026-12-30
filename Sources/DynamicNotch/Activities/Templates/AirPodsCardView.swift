@@ -7,6 +7,20 @@ struct AirPodsCardView: View {
     let state: AirPodsActivityState
     @ObservedObject private var ble = AirPodsBLEMonitor.shared
 
+    /// Ya terminó el estuche abriéndose
+    @State private var introEnded = false
+    /// Las partes ya entraron (una tras otra)
+    @State private var partsShown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Dura el estuche abriéndose (se detiene abierto de frente, antes de girar); después entra la batería de cada parte
+    private static let introDuration = 2.4
+
+    /// Video del estuche abriéndose, sólo recién conectados
+    private var introURL: URL? {
+        guard state.isConnecting, !introEnded, !reduceMotion else { return nil }
+        return AirPodsAssetService.shared.clipURL(.connectEngage, for: identity)
+    }
+
     private var identity: AirPodsAssetService.Identity? { AirPodsAssetService.identity(for: state) }
 
     /// Lectura Bluetooth reciente del mismo modelo (trae si algo está cargando)
@@ -22,12 +36,9 @@ struct AirPodsCardView: View {
         } trailing: {
             EmptyView()
         } center: {
-            Text(state.name)
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(.white)
-                .lineLimit(1)
+            HeadphonesCardTitle(state: state)
         } bottom: {
-            HStack(alignment: .bottom, spacing: 22) {
+            HStack(alignment: .bottom, spacing: 18) {
                 if let identity, identity.product.hasPrefix("AirPodsMax") {
                     VStack(spacing: 6) {
                         if let loop = AirPodsAssetService.shared.clipURL(.maxLoop, for: identity) {
@@ -39,25 +50,48 @@ struct AirPodsCardView: View {
                                 .foregroundStyle(.white.opacity(0.9))
                                 .frame(width: 96, height: 70)
                         }
-                        Text("\(state.batteryLevel)%")
+                        Text(state.isBatteryKnown ? state.levelText(state.batteryLevel) : "—")
                             .font(.system(size: 12, weight: .semibold, design: .rounded).monospacedDigit())
-                            .foregroundStyle(state.batteryLevel <= 20 ? DesignTokens.red : .white.opacity(0.85))
+                            .foregroundStyle(state.isBatteryKnown && state.batteryLevel <= 20 ? DesignTokens.red : .white.opacity(0.85))
                     }
                 } else {
                     part(images: ["ProxCard_L"], symbol: BluetoothAudioService.shared.currentAirPodsLeftSymbol,
                          level: reading?.left ?? state.leftPercent, charging: reading?.leftCharging ?? false)
+                        .modifier(PartEntrance(shown: partsShown, order: 0, x: 14))
                     part(images: [(reading?.caseCharging ?? false) ? "ProxCard_case-closed-charging" : "ProxCard_case-closed-charged",
                                   "ProxCard_case-closed"],
                          symbol: BluetoothAudioService.shared.currentAirPodsCaseSymbol,
                          level: reading?.caseLevel ?? state.casePercent, charging: reading?.caseCharging ?? false)
+                        .modifier(PartEntrance(shown: partsShown, order: 1, x: 0))
                     part(images: ["ProxCard_R"], symbol: BluetoothAudioService.shared.currentAirPodsLeftSymbol,
                          level: reading?.right ?? state.rightPercent, charging: reading?.rightCharging ?? false, mirrored: true)
+                        .modifier(PartEntrance(shown: partsShown, order: 2, x: -14))
                 }
             }
             .frame(maxWidth: .infinity)
+            .opacity(introURL == nil ? 1 : 0)
+            .overlay {
+                if let introURL {
+                    ProxCardVideoView(url: introURL, rate: 1, zoom: 1.35, holdAt: 1.85)
+                        .frame(width: 124, height: 64)
+                        .id(introURL.path)
+                        .transition(.opacity)
+                        .task {
+                            try? await Task.sleep(for: .seconds(Self.introDuration))
+                            guard !Task.isCancelled else { return }
+                            withAnimation(.easeInOut(duration: 0.35)) { introEnded = true }
+                            partsShown = true
+                        }
+                }
+            }
             .padding(.bottom, 4)
         }
-        .onAppear { AirPodsBLEMonitor.shared.scan(for: 6) }
+        .onAppear {
+            AirPodsBLEMonitor.shared.scan(for: 6)
+            if introURL == nil { partsShown = true }
+        }
+        // Si el video se va por otra razón, las partes no se quedan escondidas
+        .onChange(of: introURL == nil) { _, ended in if ended { partsShown = true } }
     }
 
     @ViewBuilder
@@ -72,12 +106,12 @@ struct AirPodsCardView: View {
                         .aspectRatio(contentMode: .fit)
                 } else {
                     Image(systemName: symbol)
-                        .font(.system(size: 26, weight: .regular))
+                        .font(.system(size: 23, weight: .regular))
                         .foregroundStyle(.white.opacity(0.9))
                         .scaleEffect(x: mirrored ? -1 : 1)
                 }
             }
-            .frame(width: 52, height: 46)
+            .frame(width: 44, height: 38)
 
             HStack(spacing: 3) {
                 if charging {
@@ -85,10 +119,27 @@ struct AirPodsCardView: View {
                         .font(.system(size: 9, weight: .bold))
                         .foregroundStyle(DesignTokens.green)
                 }
-                Text(level.map { "\($0)%" } ?? "—")
+                Text(level.map(AirPodsActivityState.airPodsLevelText) ?? "—")
                     .font(.system(size: 12, weight: .semibold, design: .rounded).monospacedDigit())
                     .foregroundStyle(level.map { $0 <= 20 } ?? false ? DesignTokens.red : .white.opacity(0.85))
             }
         }
+    }
+}
+
+/// Cada parte sale del centro (de donde estaba el estuche) y se acomoda en su lugar
+private struct PartEntrance: ViewModifier {
+    let shown: Bool
+    let order: Int
+    let x: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        let visible = shown || reduceMotion
+        content
+            .scaleEffect(visible ? 1 : 0.7)
+            .offset(x: visible ? 0 : x)
+            .opacity(visible ? 1 : 0)
+            .animation(reduceMotion ? nil : .spring(response: 0.48, dampingFraction: 0.7).delay(Double(order) * 0.08), value: shown)
     }
 }

@@ -447,12 +447,18 @@ macOS no deja poner cosas ahí con funciones públicas. `LockScreen/LockScreenSk
 | **Volumen y brillo** (`VolumeInterceptorService`, `BrightnessService`) | Intercepta las teclas y esconde el aviso de macOS | Necesita el permiso de Accesibilidad |
 | **Carga** (`ChargingActivityProvider`) | macOS avisa | Batería sin contorno: color oscuro y lo cargado encima, como el iPhone |
 | **Batería baja** (`LowBatteryCardView`) | Al cruzar 20, 10 y 5 % | Un solo aviso aunque cruce varios. Tocarla activa el ahorro (abajo) |
-| **AirPods** (`BluetoothAudioService`, `AirPodsBLEMonitor`) | Bluetooth | Las animaciones son de Apple: sólo se bajan si la persona acepta y **nunca van en el repositorio** |
+| **AirPods** (`BluetoothAudioService`, `AirPodsBLEMonitor`) | Bluetooth | Las animaciones son de Apple: sólo se bajan si la persona acepta y **nunca van en el repositorio**. El modelo sale del código de producto, no del nombre (abajo) |
 | **Bloq Mayús, red, VPN, cámara, micrófono, Concentración** (`SystemStatusActivityProvider`) | macOS avisa o se consulta | La cámara y el micrófono nunca se abren |
 | **Próxima reunión** (`CalendarActivityProvider`) | Calendario | Viene apagado; pide permiso al encenderlo |
 | **Descargas** (`DownloadsActivityProvider`) | El progreso que publican Safari y otras apps | Una sola bolita para todas |
 | **AirDrop** (`AirDropTransferMonitor`, `AirDropObserverService`) | El registro de macOS y la carpeta Descargas | |
 | **Temporizador y cronómetro** (`TimerActivityProvider`) | Propio, con la hora real | Le deja el notch a la música y se va a bolita |
+
+**Qué AirPods son:** el nombre lo pone la persona y no dice la generación. Al arrancar se lee el código de producto de los emparejados (`BluetoothAudioService.loadPairedModels`) y se baja su animación, si la aceptó. Los códigos están en `AirPodsModel.known` y salen de los que declara macOS en CoreTypes. El nombre del paquete de Apple engaña: `AirPodsPro1,3` son los Pro 3 y `AirPods3,7` los AirPods 5; para uno nuevo, compara sus imágenes. Si el modelo no es seguro, no se escribe. Al conectar salen las alas; con el puntero la isla baja un poco y enseña nombre y batería (`ActivityCenter.isPeekingHeadphones`), y el clic abre la tarjeta. Mientras la ves no se va. El mismo par llega con varios nombres al conectarse; `isAirPodsAlias` deja sólo uno. La batería viene de 10 en 10 hacia arriba (3 % llega como 10), también en `system_profiler` y `pmset`: por eso hasta 10 se escribe "≤10%", y el estuche con 20 o menos sale en rojo en el ala. Que la tarjeta salga sola 8 s es opcional y viene apagado (`airPodsOpenCardOnConnect`). Sin mover el puntero se prueba con `POST /debug/headphones-pointer` (`enter`, `tap`, `leave`).
+
+**Otras marcas** (`Services/HeadphoneAccessory.swift`, `Activities/Templates/HeadphonesCardView.swift`): Beats, Sony, JBL y demás van por el mismo aviso, con `accessory` en el estado. Son audífonos si lo dice su clase Bluetooth o su nombre; coches, teles y micrófonos no cuentan. La marca sale del nombre o del código del fabricante, y si no es segura no se escribe. Para agregar una, ponla en `brands`. Los dibujos son SF Symbols, sin fotos de nadie. La batería se pregunta dos veces (a los 0.3 y 4 s) y, si no la dan, sale "Conectado". El reporte de macOS lo lee `BluetoothReportDevice.parse`. Se prueba con `POST /debug/headphones` y `{"name": "WH-1000XM5", "battery": 70}`.
+
+**Tarjeta transparente** (`airPodsClearCard`): con audífonos en pantalla, `DynamicNotchBackgroundView.prefersClear` usa siempre el vidrio `clear` con poco velo, también sobre fondos claros. Por eso el texto lleva sombra (`clearCardShadow`), en el contenido y nunca en el vidrio.
 
 **Modo de bajo consumo** (`Services/LowPowerMode.swift`): una app no puede encenderlo. Si hay un atajo llamado "Modo de bajo consumo" en Atajos, lo ejecuta; si no, abre los Ajustes de batería.
 

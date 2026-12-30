@@ -115,6 +115,8 @@ public struct DynamicNotchBackgroundView: View {
     public var isDissolving: Bool = false
     /// Isla flotante (sin cámara detrás): vidrio en toda la forma y también en reposo
     public var isFloatingSurface: Bool = false
+    /// Aviso de audífonos: el vidrio más transparente, también sobre fondos claros
+    public var prefersClear: Bool = false
     /// Ancho de la superficie (el del marco que le da el contenedor): decide si el notch cerrado tiene alas
     public var surfaceWidth: CGFloat = 0
     /// Alto de la superficie: con el ancho, viaja en la forma como dato animable (ver ElasticPillShape.surfaceSize)
@@ -133,12 +135,14 @@ public struct DynamicNotchBackgroundView: View {
         cameraCenterOffset: CGFloat = 0,
         isFloatingSurface: Bool = false,
         isDissolving: Bool = false,
+        prefersClear: Bool = false,
         surfaceWidth: CGFloat = 0,
         surfaceHeight: CGFloat = 0
     ) {
         self.surfaceWidth = surfaceWidth
         self.surfaceHeight = surfaceHeight
         self.isFloatingSurface = isFloatingSurface
+        self.prefersClear = prefersClear
         self.trailingImpulse = trailingImpulse
         self.cameraCenterOffset = cameraCenterOffset
         self.isDissolving = isDissolving
@@ -202,7 +206,10 @@ public struct DynamicNotchBackgroundView: View {
                         // Piso de 2 % (imperceptible): el vidrio lo compone macOS DETRÁS de la ventana, así que con
                         // velo 0 los píxeles de la tarjeta quedaban 100 % transparentes y macOS dejaba pasar los
                         // archivos arrastrados (y clics) a la ventana de abajo, salvo donde había texto o iconos
-                        let veilOpacity = hasGlassWings
+                        // Audífonos: casi sin velo; sobre algo claro, el justo para leer el texto blanco sin esmerilar
+                        let veilOpacity = prefersClear
+                            ? (backdrop.isBackdropBright ? 0.34 : (hasGlassWings ? 0.12 : 0.03))
+                            : hasGlassWings
                             ? max(0.30, NotchGlassMetrics.veilOpacity(for: mode))
                             : max(0.02, NotchGlassMetrics.veilOpacity(for: mode))
                         
@@ -214,7 +221,7 @@ public struct DynamicNotchBackgroundView: View {
                                 // ventana clara o un fondo claro: desenfoca lo de atrás y ajusta la luminosidad para que
                                 // el texto blanco se lea (guía de Apple: clear sólo sobre contenido visual)
                                 Color.clear
-                                    .glassEffect(backdrop.isBackdropBright ? Glass.regular : Glass.clear, in: pillShape)
+                                    .glassEffect(backdrop.isBackdropBright && !prefersClear ? Glass.regular : Glass.clear, in: pillShape)
                                     .glassEffectTransition(.materialize)
                                 
                                 // Relleno y no recorte de un color: el recorte no cubría lo que el borde se ensancha

@@ -53,7 +53,9 @@ struct AirPodsExpandedView: View {
 
     var body: some View {
         let identity = AirPodsAssetService.identity(for: state)
-        if let identity, art.choice == .unasked || (startedHere && art.download != .idle) {
+        if let accessory = state.accessory {
+            HeadphonesCardView(state: state, accessory: accessory)
+        } else if let identity, art.choice == .unasked || (startedHere && art.download != .idle) {
             AirPodsArtQuestion(name: state.name, symbol: BluetoothAudioService.shared.currentAirPodsSymbol, download: art.download) {
                 startedHere = true
                 art.allow(for: identity)

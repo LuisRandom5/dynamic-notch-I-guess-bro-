@@ -1012,6 +1012,14 @@
 "Reiniciar" = "Reset";
 
 /* Animaciones oficiales de los AirPods */
+"Abrir la tarjeta al conectarlos" = "Open the Card When They Connect";
+"La tarjeta grande sale sola unos segundos, como en el iPhone. Apagado, pasa el puntero para asomarte y haz clic para abrirla." = "The large card appears by itself for a few seconds, like on the iPhone. When off, hover to peek and click to open it.";
+"AirPods (1.ª generación)" = "AirPods (1st generation)";
+"AirPods (2.ª generación)" = "AirPods (2nd generation)";
+"AirPods (3.ª generación)" = "AirPods (3rd generation)";
+"AirPods 4 con ANC" = "AirPods 4 with ANC";
+"AirPods Pro (1.ª generación)" = "AirPods Pro (1st generation)";
+"AirPods Pro (2.ª generación)" = "AirPods Pro (2nd generation)";
 "La isla muestra tus AirPods y su batería. Toca la isla para ver cada auricular y el estuche." = "The island shows your AirPods and their battery. Click the island to see each earbud and the case.";
 "Animaciones oficiales de Apple" = "Official Apple Animations";
 "Son las de la tarjeta del iPhone. Tu Mac las descarga de Apple, unos 10 MB por modelo; Dynamic Notch no las incluye. Al apagarlo se borran y se ve el ícono de tu modelo." = "The ones from the iPhone card. Your Mac downloads them from Apple, about 10 MB per model; Dynamic Notch doesn't include them. Turning this off deletes them and shows your model's icon.";
@@ -1148,3 +1156,11 @@
 "Pon música y muévelo: el cambio se ve al momento." = "Play some music and move it: the change shows right away.";
 "Como el iPhone" = "Like iPhone";
 "Muy exageradas" = "Very exaggerated";
+"Tarjeta transparente" = "Transparent Card";
+"Se ve lo que hay detrás de la isla mientras muestra tus audífonos. No aplica con la isla en negro." = "See what's behind the island while it shows your headphones. Doesn't apply when the island is black.";
+"Audífonos de otras marcas" = "Other Headphone Brands";
+"También Beats, Sony, JBL, Bose y demás audífonos o bocinas Bluetooth. La batería sale si el aparato la dice." = "Also Beats, Sony, JBL, Bose and other Bluetooth headphones or speakers. Battery appears if the device reports it.";
+"Bocina" = "Speaker";
+"Audífonos" = "Headphones";
+"Izq." = "Left";
+"Der." = "Right";

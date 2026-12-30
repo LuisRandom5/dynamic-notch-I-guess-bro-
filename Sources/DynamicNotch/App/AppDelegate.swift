@@ -267,7 +267,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
                 leftPercent: 100,
                 rightPercent: 100,
                 casePercent: 100,
-                duration: 13.0
+                duration: 13.0,
+                isConnecting: true
             )
         }
         

@@ -179,7 +179,9 @@ extension NotchContainerView {
                 return geometry.height
             }
             switch activity.style {
-            case .pill, .sliderPill, .airpodsPill:
+            case .airpodsPill:
+                return geometry.height + (activityCenter.isPeekingHeadphones ? AirPodsActivityProvider.peekHeight : 0)
+            case .pill, .sliderPill:
                 return geometry.height
             case .card:
                 if notificationProvider.isNotificationActive && activity.id.hasPrefix("notification_") {
@@ -262,7 +264,9 @@ extension NotchContainerView {
                 return 17
             }
             switch activity.style {
-            case .pill, .sliderPill, .airpodsPill:
+            case .airpodsPill:
+                return activityCenter.isPeekingHeadphones ? 24 : 17
+            case .pill, .sliderPill:
                 return 17
             case .card:
                 if notificationProvider.isNotificationActive && activity.id.hasPrefix("notification_") {
@@ -455,6 +459,13 @@ extension NotchContainerView {
     /// porque tiene que fundirse con la cámara física; desplegado, es del mismo vidrio que las bolitas.
     var isGlassSurfaceVisible: Bool {
         appState.effectiveAppearanceMode != .pureOLED
+    }
+    
+    /// Lo que se ve ahora es el aviso de audífonos, y se pidió transparente
+    var showsClearHeadphones: Bool {
+        guard appState.airPodsClearCard else { return false }
+        if let expanded = activityCenter.expandedActivity { return expanded.style == .airpodsPill }
+        return !isSurfaceExpanded && activityCenter.currentActivity?.style == .airpodsPill
     }
     
     var snapStretch: CGFloat {
