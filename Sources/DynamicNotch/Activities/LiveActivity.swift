@@ -62,6 +62,26 @@ public struct AirPodsActivityState: Equatable {
     /// Para probar otro modelo sin cambiar los AirPods conectados (banco de pruebas): producto y color de Apple
     public var assetProduct: String? = nil
     public var assetVariant: String? = nil
+    /// "AirPods Pro 3"; nil si no se sabe con seguridad
+    public var modelName: String? = nil
+    /// Se acaban de conectar: la tarjeta empieza con el estuche abriéndose
+    public var isConnecting = false
+    /// Audífonos o bocina de otra marca; nil si son AirPods
+    public var accessory: HeadphoneAccessory? = nil
+    /// false: el aparato no dice su batería (o todavía no se sabe) y no se inventa un número
+    public var isBatteryKnown = true
+
+    /// El estuche casi vacío: se avisa también en la isla chica, donde sólo cabe la batería de los audífonos
+    public var isCaseLow: Bool { casePercent.map { $0 <= 20 } ?? false }
+
+    /// Los AirPods dicen su batería de 10 en 10, hacia arriba: con 3 % reportan 10. Decir "10%" engaña
+    public static func airPodsLevelText(_ level: Int) -> String {
+        (1...10).contains(level) ? "≤10%" : "\(level)%"
+    }
+
+    func levelText(_ level: Int) -> String {
+        accessory == nil ? Self.airPodsLevelText(level) : "\(level)%"
+    }
     
     public init(
         name: String,

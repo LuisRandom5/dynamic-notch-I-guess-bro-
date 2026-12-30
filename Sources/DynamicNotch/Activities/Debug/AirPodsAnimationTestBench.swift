@@ -16,10 +16,10 @@ struct AirPodsAnimationTestBench: View {
         ("AirPods1,4", "AirPods 4"),
         ("AirPods1,5", "AirPods 4 con ANC"),
         ("AirPodsPro1,1", "AirPods Pro"),
-        ("AirPodsPro1,2", "AirPods Pro 2 (Lightning)"),
-        ("AirPodsPro1,3", "AirPods Pro 2 (USB-C)"),
-        ("AirPods3,7", "AirPods Pro 3"),
-        ("AirPods3,8", "AirPods Pro 3 (variante)"),
+        ("AirPodsPro1,2", "AirPods Pro 2"),
+        ("AirPodsPro1,3", "AirPods Pro 3"),
+        ("AirPods3,7", "AirPods 5"),
+        ("AirPods3,8", "AirPods 5 (variante)"),
         ("AirPodsMax1,1", "AirPods Max (Lightning)"),
         ("AirPodsMax1,2", "AirPods Max (USB-C)")
     ]

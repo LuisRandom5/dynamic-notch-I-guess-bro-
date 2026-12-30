@@ -10,11 +10,15 @@ public struct ActivityAlertConfiguration: Equatable {
     /// Si estás usando la isla la alerta no se expande (para no interrumpir), pero esto hace que suene igual:
     /// para lo que no puede esperar, como la puerta del refri abierta o la ropa lista
     public var soundWhenBusy: Bool
+    /// Se expande aunque el puntero esté sobre la isla cerrada: para lo que la persona acaba de hacer y quiere ver
+    /// (conectar sus AirPods). Con la isla abierta tampoco interrumpe
+    public var evenIfHovered: Bool
 
-    public init(sound: Bool = false, duration: TimeInterval? = nil, soundWhenBusy: Bool = false) {
+    public init(sound: Bool = false, duration: TimeInterval? = nil, soundWhenBusy: Bool = false, evenIfHovered: Bool = false) {
         self.sound = sound
         self.duration = duration
         self.soundWhenBusy = soundWhenBusy
+        self.evenIfHovered = evenIfHovered
     }
 }
 

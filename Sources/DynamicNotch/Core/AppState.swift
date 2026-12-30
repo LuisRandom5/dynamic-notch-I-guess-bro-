@@ -484,6 +484,7 @@ public final class AppState: ObservableObject {
     }() {
         didSet {
             UserDefaults.standard.set(appearanceMode.rawValue, forKey: "notchAppearanceMode")
+            if appearanceMode != .pureOLED { UserDefaults.standard.set(appearanceMode.rawValue, forKey: "lastGlassMode") }
             DispatchQueue.main.async {
                 NotchWindowManager.shared.panel?.appearance = NSAppearance(named: .darkAqua) // siempre oscura: el vidrio clear en apariencia clara se ve esmerilado
             }
@@ -499,16 +500,22 @@ public final class AppState: ObservableObject {
         return appearanceMode
     }
     
-    public var isLiquidGlassEnabled: Bool {
-        get { effectiveAppearanceMode != .pureOLED }
+    /// ¿Se ve vidrio ahora? (con "Reducir transparencia" de macOS no, aunque esté elegido)
+    public var isLiquidGlassEnabled: Bool { effectiveAppearanceMode != .pureOLED }
+
+    /// Interruptor "Liquid Glass": apagado, toda la isla es negra; al encenderlo regresa el cristal que tenías
+    public var usesLiquidGlass: Bool {
+        get { appearanceMode != .pureOLED }
         set {
-            guard newValue != (effectiveAppearanceMode != .pureOLED) else { return }
-            if !newValue {
-                appearanceMode = .pureOLED
-            } else if appearanceMode == .pureOLED {
-                appearanceMode = .darkGlass
-            }
+            guard newValue != usesLiquidGlass else { return }
+            appearanceMode = newValue
+                ? Self.glassMode(remembered: UserDefaults.standard.string(forKey: "lastGlassMode")) : .pureOLED
         }
+    }
+
+    /// Pura, con pruebas
+    static func glassMode(remembered: String?) -> NotchAppearanceMode {
+        remembered.flatMap(NotchAppearanceMode.init(rawValue:)).flatMap { $0 == .pureOLED ? nil : $0 } ?? .darkGlass
     }
     
     // Opacidad de tinte en Cristal Oscuro: rango 0%-85%, DEFAULT 38% (0.38) para preservar profundidad óptica de Glass.regular
@@ -523,6 +530,19 @@ public final class AppState: ObservableObject {
     }
     @Published public var enableTrackpadSwipe: Bool = UserDefaults.standard.object(forKey: "enableTrackpadSwipe") != nil ? UserDefaults.standard.bool(forKey: "enableTrackpadSwipe") : true {
         didSet { UserDefaults.standard.set(enableTrackpadSwipe, forKey: "enableTrackpadSwipe") }
+    }
+    /// Al conectar los audífonos la tarjeta se abre sola unos segundos. Apagado de fábrica: salen las alas, con el
+    /// puntero se asoma el nombre y con un clic se abre la tarjeta
+    @Published public var airPodsOpenCardOnConnect: Bool = UserDefaults.standard.object(forKey: "airPodsOpenCardOnConnect") as? Bool ?? false {
+        didSet { UserDefaults.standard.set(airPodsOpenCardOnConnect, forKey: "airPodsOpenCardOnConnect") }
+    }
+    /// También los audífonos y bocinas Bluetooth que no son AirPods
+    @Published public var announcesOtherHeadphones: Bool = UserDefaults.standard.object(forKey: "announcesOtherHeadphones") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(announcesOtherHeadphones, forKey: "announcesOtherHeadphones") }
+    }
+    /// Al conectar audífonos, la isla usa el vidrio más transparente (en negro puro no aplica)
+    @Published public var airPodsClearCard: Bool = UserDefaults.standard.object(forKey: "airPodsClearCard") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(airPodsClearCard, forKey: "airPodsClearCard") }
     }
     @Published public var enableAirPodsAnimation: Bool = UserDefaults.standard.object(forKey: "enableAirPodsAnimation") != nil ? UserDefaults.standard.bool(forKey: "enableAirPodsAnimation") : true {
         didSet { UserDefaults.standard.set(enableAirPodsAnimation, forKey: "enableAirPodsAnimation") }

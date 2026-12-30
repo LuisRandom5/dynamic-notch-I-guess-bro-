@@ -155,7 +155,7 @@ public final class AudioDeviceService: NSObject, ObservableObject {
     
     /// Devuelve el icono exacto correspondiente al dispositivo actual conectado (ej: airpods.gen4 para AirPods 4)
     public var currentDeviceIcon: String {
-        if isAirPodsActive {
+        if currentDeviceName.localizedCaseInsensitiveContains("AirPods") {
             return BluetoothAudioService.shared.currentAirPodsSymbol
         }
         return iconForDevice(name: currentDeviceName, isAirPods: false)
@@ -164,7 +164,11 @@ public final class AudioDeviceService: NSObject, ObservableObject {
     /// Devuelve el SF Symbol exacto para cualquier dispositivo de audio por su nombre y tipo
     public func iconForDevice(name: String, isAirPods: Bool = false) -> String {
         let lower = name.lowercased()
-        if isAirPods || lower.contains("airpods") || lower.contains("beats") || lower.contains("powerbeats") {
+        if let symbol = BluetoothAudioService.shared.accessorySymbol(for: name) {
+            return symbol
+        } else if !lower.contains("airpods"), let known = HeadphoneAccessory.detect(name: name), known.brand != nil {
+            return known.symbol
+        } else if isAirPods || lower.contains("airpods") || lower.contains("beats") || lower.contains("powerbeats") {
             return BluetoothAudioService.shared.symbolForDeviceName(name)
         } else if lower.contains("headphone") || lower.contains("auricular") || lower.contains("auriculares") || lower.contains("cascos") {
             return "headphones"

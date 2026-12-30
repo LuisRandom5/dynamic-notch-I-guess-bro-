@@ -81,12 +81,31 @@ public struct ActivityAirPodsPillView: View {
     }
     
     public var body: some View {
+        VStack(spacing: 0) {
+            wings
+            if center.isPeekingHeadphones {
+                HeadphonesPeekRow(state: airpodsState)
+                    .frame(height: AirPodsActivityProvider.peekHeight, alignment: .top)
+                    .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: -6)).animation(.easeOut(duration: 0.22).delay(0.08)),
+                                            removal: .opacity.animation(.easeOut(duration: 0.1))))
+            }
+        }
+        .contentShape(Rectangle())
+    }
+
+    private var caseSymbol: String {
+        airpodsState.accessory?.caseSymbol ?? BluetoothAudioService.shared.currentAirPodsCaseSymbol
+    }
+
+    private var wings: some View {
         HStack(spacing: 0) {
             // Ala Izquierda (Leading): Animación de los AirPods girando en bucle ampliada a tamaño óptimo (30x26)
             ZStack {
                 if let wing = officialWingVideo {
                     // Un poco más chicos que el alto de la isla, como el ícono del iPhone
                     wing.frame(width: 31, height: 29)
+                } else if let accessory = airpodsState.accessory {
+                    HeadphonesSymbolWing(accessory: accessory)
                 } else {
                     AirPodsSymbolWing(model: BluetoothAudioService.shared.currentAirPodsModel)
                 }
@@ -102,7 +121,21 @@ public struct ActivityAirPodsPillView: View {
                 )
             
             // Ala Derecha (Trailing): Círculo de batería en verde (>30%) o rojo (<=29%), limpio sin números ni rayo
+            HStack(spacing: 4) {
+            if airpodsState.isCaseLow {
+                Image(systemName: caseSymbol)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(DesignTokens.red)
+                    .transition(.scale(scale: 0.5).combined(with: .opacity))
+            }
+            // Sin batería conocida: una palomita, no un número inventado
             ZStack {
+                Image(systemName: "checkmark.circle.fill")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(appleBatteryGreen)
+                    .opacity(airpodsState.isBatteryKnown ? 0 : 1)
+
+                Group {
                 Circle()
                     .stroke(Color.white.opacity(0.18), lineWidth: 2.2)
                     .frame(width: 15, height: 15)
@@ -115,7 +148,11 @@ public struct ActivityAirPodsPillView: View {
                     )
                     .rotationEffect(.degrees(-90))
                     .frame(width: 15, height: 15)
+                }
+                .opacity(airpodsState.isBatteryKnown ? 1 : 0)
             }
+            }
+            .animation(.easeInOut(duration: 0.35), value: airpodsState)
             .frame(width: wingWidth, height: screenService.currentGeometry.height)
             .contentShape(Rectangle())
         }
@@ -128,5 +165,40 @@ public struct ActivityAirPodsPillView: View {
                 batteryRingProgress = 1.0
             }
         }
+    }
+}
+
+/// Lo que se asoma al pasar el puntero: nombre arriba, modelo y batería abajo
+struct HeadphonesPeekRow: View {
+    let state: AirPodsActivityState
+
+    private var detail: String {
+        let battery = state.isBatteryKnown ? state.levelText(state.batteryLevel) : L("Conectado")
+        guard let model = state.modelName, model != state.name else { return battery }
+        return "\(model) · \(battery)"
+    }
+
+    var body: some View {
+        VStack(spacing: 1) {
+            Text(state.name)
+                .font(.system(size: 12.5, weight: .semibold))
+                .foregroundStyle(.white)
+            HStack(spacing: 6) {
+                Text(detail)
+                    .foregroundStyle(.white.opacity(0.75))
+                if let level = state.casePercent {
+                    Text("\(L("Estuche")) \(state.levelText(level))")
+                        .foregroundStyle(state.isCaseLow ? DesignTokens.red : .white.opacity(0.75))
+                        .layoutPriority(1)
+                }
+            }
+            .font(.system(size: 11, weight: .medium))
+            .monospacedDigit()
+        }
+        .lineLimit(1)
+        .truncationMode(.middle)
+        .padding(.horizontal, 18)
+        .frame(maxWidth: .infinity)
+        .clearCardShadow()
     }
 }

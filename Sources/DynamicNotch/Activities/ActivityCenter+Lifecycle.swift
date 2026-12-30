@@ -17,7 +17,7 @@ extension ActivityCenter {
                 return
             }
             let app = AppState.shared
-            let userIsBusy = self.expandedActivity != nil || self.isFusing || app.isHovered
+            let userIsBusy = self.expandedActivity != nil || self.isFusing || (app.isHovered && !configuration.evenIfHovered)
                 || app.mode == .expanded || app.mode == .shelf
             guard ActivityLifecycle.shouldAlert(enabled: app.liveActivityAlertsEnabled, isUrgent: isUrgent,
                                                 userIsBusy: userIsBusy, lastAlertAt: self.lastAlertAt[id], now: Date()) else {
@@ -35,7 +35,7 @@ extension ActivityCenter {
             if configuration.sound && app.liveActivityAlertSound {
                 NSSound(named: "Tink")?.play()
             }
-            self.presentAlert(id: id, duration: configuration.duration)
+            self.presentAlert(id: id, duration: configuration.duration, evenIfHovered: configuration.evenIfHovered)
         }
     }
     

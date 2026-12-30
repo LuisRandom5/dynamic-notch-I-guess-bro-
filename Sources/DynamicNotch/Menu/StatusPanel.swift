@@ -156,6 +156,10 @@ struct StatusPanelView: View {
                         get: { appState.enableHaptics },
                         set: { appState.enableHaptics = $0; HapticService.shared.isEnabled = $0 }))
                 }
+                GridRow {
+                    ToggleTile(icon: "circle.lefthalf.filled", title: "Liquid Glass", isOn: $appState.usesLiquidGlass)
+                        .gridCellColumns(2)
+                }
             }
 
             ActionTile(icon: isOpen ? "chevron.up" : "chevron.down",
